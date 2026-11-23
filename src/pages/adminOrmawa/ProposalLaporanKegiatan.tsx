@@ -1,69 +1,101 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { SidebarAdmin } from './components/SidebarAdmin';
 
-interface DokumenItem {
-  id: number;
-  kegiatan: string;
-  dokumen: 'Proposal' | 'Laporan';
-  tahunAkademik: string;
-  status: 'Menunggu' | 'Revisi' | 'Disetujui';
-  tanggalPengajuan: string;
-  catatan?: string;
-  fileUrl: string;
-}
+import type {
+  DokumenItem,
+  RolePengirim,
+} from '../../types/dokumen';
+
+import { ambilSemuaDokumen } from '../../utils/dokumenStorage';
 
 export const ProposalLaporanKegiatan: React.FC = () => {
   const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
 
-  const [daftarDokumen] = useState<DokumenItem[]>([
-    {
-      id: 1,
-      kegiatan: 'Bakti Sosial',
-      dokumen: 'Proposal',
-      tahunAkademik: '2026/2027',
-      status: 'Menunggu',
-      tanggalPengajuan: '14 Oktober 2026',
-      catatan: 'Dokumen sedang dalam antrean verifikasi oleh Biro Kemahasiswaan.',
-      fileUrl: 'Proposal_Bakti_Sosial_2026.pdf',
-    },
-    {
-      id: 2,
-      kegiatan: 'Pekan Seni',
-      dokumen: 'Laporan',
-      tahunAkademik: '2026/2027',
-      status: 'Revisi',
-      tanggalPengajuan: '20 Oktober 2026',
-      catatan: 'Perlu melampirkan bukti kuitansi konsumsi dan daftar presensi peserta.',
-      fileUrl: 'LPJ_Pekan_Seni_2026.pdf',
-    },
-    {
-      id: 3,
-      kegiatan: 'Seminar Kepemimpinan Mahasiswa',
-      dokumen: 'Proposal',
-      tahunAkademik: '2026/2027',
-      status: 'Disetujui',
-      tanggalPengajuan: '05 September 2026',
-      catatan: 'Proposal telah disetujui. Silakan lanjut ke tahap pencairan dana.',
-      fileUrl: 'Proposal_Seminar_Kepemimpinan.pdf',
-    },
-    {
-      id: 4,
-      kegiatan: 'Festival Olahraga Kampus',
-      dokumen: 'Laporan',
-      tahunAkademik: '2026/2027',
-      status: 'Disetujui',
-      tanggalPengajuan: '28 September 2026',
-      catatan: 'Laporan pertanggungjawaban lengkap dan memenuhi syarat.',
-      fileUrl: 'LPJ_Festival_Olahraga.pdf',
-    },
-  ]);
+// Menentukan Ormawa berdasarkan halaman yang sedang dibuka
+const prefix = window.location.pathname.split('/')[1] || 'bem';
+
+const pengirimAktif: RolePengirim =
+  prefix === 'bpm'
+    ? 'BPM'
+    : prefix === 'mpm'
+      ? 'MPM'
+      : 'BEM';
+
+// Mengambil dokumen dari penyimpanan bersama
+const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
+
+
+  useEffect(() => {
+    const muatDokumen = () => {
+      // 1. Ambil data terbaru dari penyimpanan bersama
+      const dokumenBersama = ambilSemuaDokumen();
+
+      // 2. Ambil data lama sebagai cadangan/migrasi
+      const prefix = window.location.pathname.split('/')[1] || 'bem';
+      const storageKey = `sibeo_dokumen_${prefix}`;
+
+      let dokumenLama: DokumenItem[] = [];
+
+      try {
+        dokumenLama = JSON.parse(
+          localStorage.getItem(storageKey) || '[]'
+        ) as DokumenItem[];
+      } catch (error) {
+        console.error('Gagal membaca data dokumen lama:', error);
+      }
+
+      // 3. Gabungkan data dengan prioritas pada penyimpanan bersama
+      const dokumenGabungan = new Map<number, DokumenItem>();
+
+      dokumenLama.forEach((item) => {
+        dokumenGabungan.set(item.id, item);
+      });
+
+      dokumenBersama.forEach((item) => {
+        dokumenGabungan.set(item.id, item);
+      });
+
+      // 4. Ambil hanya dokumen milik Ormawa yang sedang login
+      const hasilAkhir = Array.from(dokumenGabungan.values()).filter(
+        (item) => item.pengirim === pengirimAktif
+      );
+
+      setDaftarDokumen(hasilAkhir);
+    };
+
+    muatDokumen();
+
+    // Memperbarui data jika penyimpanan berubah dari tab lain
+    window.addEventListener('storage', muatDokumen);
+
+    return () => {
+      window.removeEventListener('storage', muatDokumen);
+    };
+  }, [pengirimAktif]);
 
   const [selectedDokumen, setSelectedDokumen] = useState<DokumenItem | null>(null);
   const [showModal, setShowModal] = useState(false);
 
+  const [showTambahModal, setShowTambahModal] = useState(false);
+  const [jenisDokumenBaru, setJenisDokumenBaru] = useState<'Proposal' | 'Laporan' | null>(null);
+
+  const navigate = useNavigate();
+
   const handlePeriksa = (item: DokumenItem) => {
     setSelectedDokumen(item);
     setShowModal(true);
+  };
+
+  const handleTambahDokumen = () => {
+    if (!jenisDokumenBaru) return;
+  
+    const prefix = window.location.pathname.split('/')[1] || 'ormawa';
+  
+    navigate(`/${prefix}/pengumpulan?jenis=${jenisDokumenBaru}`);
+  
+    setShowTambahModal(false);
+    setJenisDokumenBaru(null);
   };
 
   const filteredDokumen = daftarDokumen.filter(
@@ -90,14 +122,25 @@ export const ProposalLaporanKegiatan: React.FC = () => {
               </h1>
             </div>
 
-            {/* Judul & Subjudul Halaman */}
-            <div className="mb-6">
-              <h2 className="text-2xl font-bold text-gray-900">
-                Proposal &amp; Laporan Kegiatan
-              </h2>
-              <p className="text-xs text-gray-500 mt-1">
-                Periksa dokumen yang dikirim ormawa dan pantau status pengumpulan.
-              </p>
+            
+            {/* Judul & Tombol Tambah Dokumen */}
+            <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">
+                  Proposal &amp; Laporan Kegiatan
+                </h2>
+                <p className="text-xs text-gray-500 mt-1">
+                  Kelola dokumen kegiatan dan pantau status pemeriksaannya.
+                </p>
+              </div>
+
+              <button
+                onClick={() => setShowTambahModal(true)}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#1B437C] hover:bg-[#15345F] text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
+              >
+                <span className="text-base">+</span>
+                Tambah Dokumen
+              </button>
             </div>
 
             {/* Card Filter Tahun Akademik (GLASSMORPHISM) */}
@@ -131,7 +174,8 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                       <th className="py-3 px-4">KEGIATAN</th>
                       <th className="py-3 px-4">DOKUMEN</th>
                       <th className="py-3 px-4">TAHUN AKADEMIK</th>
-                      <th className="py-3 px-4 text-center">STATUS</th>
+                      <th className="py-3 px-4 text-center">STATUS MPM</th>
+                      <th className="py-3 px-4 text-center">STATUS BIRO</th>
                       <th className="py-3 px-4 text-right">AKSI</th>
                     </tr>
                   </thead>
@@ -148,36 +192,54 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                           <td className="py-3.5 px-4 text-gray-500">
                             {doc.tahunAkademik}
                           </td>
+                          {/* STATUS MPM */}
                           <td className="py-3.5 px-4 text-center">
-                            {doc.status === 'Menunggu' && (
-                              <span className="inline-block px-3 py-1 bg-amber-100 text-amber-800 text-[11px] font-semibold rounded-full">
-                                Menunggu
-                              </span>
-                            )}
-                            {doc.status === 'Revisi' && (
-                              <span className="inline-block px-3 py-1 bg-blue-100 text-blue-700 text-[11px] font-semibold rounded-full">
-                                Revisi
-                              </span>
-                            )}
-                            {doc.status === 'Disetujui' && (
-                              <span className="inline-block px-3 py-1 bg-emerald-100 text-emerald-700 text-[11px] font-semibold rounded-full">
-                                Disetujui
-                              </span>
-                            )}
+                            <span
+                              className={`inline-block px-3 py-1 text-[11px] font-semibold rounded-full ${
+                                doc.statusMPM === 'Menunggu'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : doc.statusMPM === 'Diteruskan'
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : doc.statusMPM === 'Revisi'
+                                      ? 'bg-blue-100 text-blue-700'
+                                      : 'bg-gray-100 text-gray-600'
+                              }`}
+                            >
+                              {doc.statusMPM}
+                            </span>
+                          </td>
+
+                          {/* STATUS BIRO */}
+                          <td className="py-3.5 px-4 text-center">
+                            <span
+                              className={`inline-block px-3 py-1 text-[11px] font-semibold rounded-full ${
+                                doc.statusBiro === 'Menunggu'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : doc.statusBiro === 'Disetujui'
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : doc.statusBiro === 'Revisi'
+                                      ? 'bg-blue-100 text-blue-700'
+                                      : doc.statusBiro === 'Ditolak'
+                                        ? 'bg-red-100 text-red-700'
+                                        : 'bg-gray-100 text-gray-600'
+                              }`}
+                            >
+                              {doc.statusBiro}
+                            </span>
                           </td>
                           <td className="py-3.5 px-4 text-right">
                             <button
                               onClick={() => handlePeriksa(doc)}
                               className="text-blue-600 hover:text-blue-800 font-bold text-xs cursor-pointer transition underline-offset-2 hover:underline"
                             >
-                              Periksa
+                              Lihat Detail
                             </button>
                           </td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-gray-400">
+                        <td colSpan={6} className="py-8 text-center text-gray-400">
                           Tidak ada dokumen untuk tahun akademik {tahunAkademik}.
                         </td>
                       </tr>
@@ -215,7 +277,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4 animate-in fade-in zoom-in duration-200 border border-gray-100">
             <div className="flex justify-between items-center border-b border-gray-100 pb-3">
               <div>
-                <h3 className="text-base font-bold text-gray-900">Detail Pemeriksaan Dokumen</h3>
+                <h3 className="text-base font-bold text-gray-900">Detail Dokumen</h3>
                 <p className="text-xs text-gray-500">{selectedDokumen.kegiatan}</p>
               </div>
               <button 
@@ -241,20 +303,63 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                   <span className="font-semibold text-gray-800">{selectedDokumen.tanggalPengajuan}</span>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-[10px] uppercase font-bold">Status Saat Ini</span>
-                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                    selectedDokumen.status === 'Disetujui' ? 'bg-emerald-100 text-emerald-700' :
-                    selectedDokumen.status === 'Revisi' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-800'
-                  }`}>
-                    {selectedDokumen.status}
+                  <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                    Status Pemeriksaan MPM
+                  </span>
+                  <span className="font-semibold text-gray-800">
+                    {selectedDokumen.statusMPM}
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                    Status Pemeriksaan Biro
+                  </span>
+                  <span className="font-semibold text-gray-800">
+                    {selectedDokumen.statusBiro}
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-gray-400 block text-[10px] uppercase font-bold">
+                    Versi Aktif
+                  </span>
+                  <span className="font-semibold text-gray-800">
+                    v{selectedDokumen.versiAktif}
                   </span>
                 </div>
               </div>
 
+              {selectedDokumen.dokumen === 'Laporan' && (selectedDokumen.terkunci || selectedDokumen.statusBiro === 'Disetujui') && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-semibold">
+                  Laporan ini telah disetujui Biro dan dikunci. File maupun versi baru tidak dapat dikirim.
+                </div>
+              )}
+
+              {selectedDokumen.dokumen === 'Laporan' && selectedDokumen.catatanTambahan && (
+                <div>
+                  <label className="block text-gray-600 font-bold mb-1">Catatan Tambahan Ormawa</label>
+                  <div className="p-3 bg-gray-50 border border-gray-100 rounded-xl text-gray-700 leading-relaxed">
+                    {selectedDokumen.catatanTambahan}
+                  </div>
+                </div>
+              )}
+
               <div>
-                <label className="block text-gray-600 font-bold mb-1">Catatan Verifikator</label>
+                <label className="block text-gray-600 font-bold mb-1">
+                  Catatan Pemeriksaan MPM
+                </label>
                 <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-xl text-gray-700 leading-relaxed">
-                  {selectedDokumen.catatan || 'Belum ada catatan khusus.'}
+                  {selectedDokumen.catatanMPM || 'Belum ada catatan dari MPM.'}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-gray-600 font-bold mb-1">
+                  Catatan Pemeriksaan Biro
+                </label>
+                <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-xl text-gray-700 leading-relaxed">
+                  {selectedDokumen.catatanBiro || 'Belum ada catatan dari Biro.'}
                 </div>
               </div>
 
@@ -272,13 +377,117 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                     Unduh File
                   </button>
                 </div>
+
+
+                {/* ================= RIWAYAT VERSI DOKUMEN ================= */}
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="block text-gray-600 font-bold">
+                      Riwayat Versi Dokumen
+                    </label>
+
+                    <span className="text-[10px] font-semibold text-[#1B437C] bg-blue-50 px-2.5 py-1 rounded-full">
+                      {selectedDokumen.riwayatVersi.length} Versi
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {[...selectedDokumen.riwayatVersi]
+                      .sort((a, b) => b.versi - a.versi)
+                      .map((versi) => (
+                        <div
+                          key={versi.versi}
+                          className="p-3.5 border border-gray-200 rounded-xl bg-white"
+                        >
+                          <div className="flex justify-between items-start gap-3">
+                            <div>
+                              <p className="text-xs font-bold text-gray-800">
+                                Versi {versi.versi}
+                                {versi.versi === selectedDokumen.versiAktif && (
+                                  <span className="ml-2 text-[9px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
+                                    Terbaru
+                                  </span>
+                                )}
+                              </p>
+
+                              <p className="text-[10px] text-gray-400 mt-1">
+                                Dikirim: {versi.tanggalKirim}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2 mt-2">
+                              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700">
+                                MPM: {versi.statusMPM}
+                              </span>
+
+                              <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-gray-100 text-gray-700">
+                                Biro: {versi.statusBiro}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="mt-3 flex items-center gap-2 p-2.5 bg-gray-50 rounded-lg">
+                            <span>📄</span>
+                            <span className="text-[11px] text-gray-700 font-medium break-all">
+                              {versi.namaFile}
+                            </span>
+                          </div>
+
+                          <div className="mt-3 space-y-2">
+                            <div>
+                              <p className="text-[10px] font-bold text-gray-500 mb-1">
+                                Catatan MPM
+                              </p>
+                              <p className="text-[11px] text-gray-600 leading-relaxed">
+                                {versi.catatanMPM || 'Belum ada catatan MPM.'}
+                              </p>
+                            </div>
+
+                            <div>
+                              <p className="text-[10px] font-bold text-gray-500 mb-1">
+                                Catatan Biro
+                              </p>
+                              <p className="text-[11px] text-gray-600 leading-relaxed">
+                                {versi.catatanBiro || 'Belum ada catatan Biro.'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="flex justify-end pt-3 border-t border-gray-100">
+            
+            <div className="flex justify-between items-center pt-3 border-t border-gray-100">
+
+            {(
+              !selectedDokumen.terkunci &&
+              (selectedDokumen.statusBiro === 'Revisi' ||
+                (selectedDokumen.dokumen === 'Proposal' &&
+                  selectedDokumen.statusBiro === 'Belum Dikirim' &&
+                  selectedDokumen.statusMPM === 'Revisi'))
+            ) ? (
+                <button
+                  onClick={() => {
+                    const prefix = window.location.pathname.split('/')[1] || 'ormawa';
+
+                    navigate(
+                      `/${prefix}/revisi?docId=${selectedDokumen.id}`
+                    );
+                  }}
+                  className="px-4 py-2.5 bg-[#1B437C] hover:bg-[#15345F] text-white rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Perbaiki Dokumen
+                </button>
+              ) : (
+                <div />
+              )}
+
               <button
                 onClick={() => setShowModal(false)}
-                className="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition cursor-pointer"
+                className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 Tutup
               </button>
@@ -286,6 +495,116 @@ export const ProposalLaporanKegiatan: React.FC = () => {
           </div>
         </div>
       )}
+
+    
+      {/* ================= MODAL TAMBAH DOKUMEN ================= */}
+      {showTambahModal && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex justify-center items-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 border border-gray-100">
+
+            <div className="flex justify-between items-center border-b border-gray-100 pb-4 mb-5">
+              <div>
+                <h3 className="text-base font-bold text-gray-900">
+                  Tambah Dokumen
+                </h3>
+                <p className="text-xs text-gray-500 mt-1">
+                  Pilih jenis dokumen yang ingin dikumpulkan.
+                </p>
+              </div>
+
+              <button
+                onClick={() => {
+                  setShowTambahModal(false);
+                  setJenisDokumenBaru(null);
+                }}
+                className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <button
+                onClick={() => setJenisDokumenBaru('Proposal')}
+                className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition cursor-pointer ${
+                  jenisDokumenBaru === 'Proposal'
+                    ? 'border-[#1B437C] bg-blue-50'
+                    : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
+                }`}
+              >
+                <div className="w-10 h-10 rounded-lg bg-blue-100 text-[#1B437C] flex items-center justify-center">
+                  <span className="text-lg">📄</span>
+                </div>
+
+                <div>
+                  <p className="text-sm font-bold text-gray-800">
+                    Proposal Kegiatan
+                  </p>
+                  <p className="text-[11px] text-gray-500">
+                    Mengumpulkan proposal kegiatan.
+                  </p>
+                </div>
+
+                <div className="ml-auto">
+                  {jenisDokumenBaru === 'Proposal' && (
+                    <span className="text-[#1B437C] font-bold">✓</span>
+                  )}
+                </div>
+              </button>
+
+              <button
+                onClick={() => setJenisDokumenBaru('Laporan')}
+                className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition cursor-pointer ${
+                  jenisDokumenBaru === 'Laporan'
+                    ? 'border-[#1B437C] bg-blue-50'
+                    : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
+                }`}
+              >
+                <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <span className="text-lg">📋</span>
+                </div>
+
+                <div>
+                  <p className="text-sm font-bold text-gray-800">
+                    Laporan Kegiatan
+                  </p>
+                  <p className="text-[11px] text-gray-500">
+                    Mengumpulkan laporan pertanggungjawaban kegiatan.
+                  </p>
+                </div>
+
+                <div className="ml-auto">
+                  {jenisDokumenBaru === 'Laporan' && (
+                    <span className="text-[#1B437C] font-bold">✓</span>
+                  )}
+                </div>
+              </button>
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => {
+                  setShowTambahModal(false);
+                  setJenisDokumenBaru(null);
+                }}
+                className="px-4 py-2.5 text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition cursor-pointer"
+              >
+                Batal
+              </button>
+
+              <button
+                onClick={handleTambahDokumen}
+                disabled={!jenisDokumenBaru}
+                className="px-5 py-2.5 text-xs font-bold text-white bg-[#1B437C] hover:bg-[#15345F] disabled:bg-gray-300 disabled:cursor-not-allowed rounded-xl transition cursor-pointer"
+              >
+                Lanjutkan
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
 
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Shield, Eye, EyeOff, User, Lock, GraduationCap, Users, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { startSession } from '../../utils/authStorage';
 
 export const LoginOrmawa: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -15,17 +16,13 @@ export const LoginOrmawa: React.FC = () => {
     setLoading(true);
 
     setTimeout(() => {
-      const isMpm = identifier.toLowerCase().includes('mpm') || password === 'mpm123';
-      const isOrmawa = password === 'ormawa123';
+      const role = password === 'mpm123' ? 'mpm' : password === 'bem123' ? 'bem' : password === 'bpm123' ? 'bpm' : '';
 
-      if (isMpm) {
-        localStorage.setItem('mpmToken', 'mpm-token');
-        window.location.href = '/mpm/pengumpulan-laporan';
-      } else if (isOrmawa && identifier.trim().length > 0) {
-        localStorage.setItem('ormawaToken', 'ormawa-token');
-        window.location.href = '/ormawa/dashboard';
+      if (role && identifier.trim().length > 0) {
+        startSession(role as 'bem' | 'bpm' | 'mpm');
+        window.location.href = role === 'mpm' ? '/mpm/pengumpulan-laporan' : `/${role}/dashboard`;
       } else {
-        setError('Email/username atau kata sandi tidak valid. Gunakan sandi: ormawa123 (Ormawa) atau mpm123 (MPM)');
+        setError('Email/username atau kata sandi tidak valid. Gunakan sandi BEM: bem123, BPM: bpm123, atau MPM: mpm123.');
         setLoading(false);
       }
     }, 400);
@@ -50,7 +47,7 @@ export const LoginOrmawa: React.FC = () => {
 
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-600 border border-blue-100">
               <Shield className="w-3.5 h-3.5" />
-              Akses administrator ormawa
+              Akses administrator organisasi mahasiswa
             </span>
           </div>
 
@@ -62,9 +59,9 @@ export const LoginOrmawa: React.FC = () => {
               className="w-20 h-20 object-contain mb-6 rounded-xl bg-white p-1 shadow border border-gray-100"
             />
 
-            <h3 className="text-2xl font-bold text-gray-800">Login Ormawa &amp; MPM</h3>
+            <h3 className="text-2xl font-bold text-gray-800">Login BEM, BPM &amp; MPM</h3>
             <p className="text-xs text-gray-500 mt-1">
-              Masuk untuk mengelola kegiatan ormawa atau pengawasan laporan MPM.
+              Masuk untuk mengelola organisasi mahasiswa atau melakukan pengawasan laporan MPM.
             </p>
 
             {error && (
@@ -101,7 +98,7 @@ export const LoginOrmawa: React.FC = () => {
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan kata sandi (ormawa123 / mpm123)"
+                    placeholder="Masukkan kata sandi sesuai hak akses"
                     className="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 outline-none bg-white"
                     required
                   />
@@ -127,7 +124,10 @@ export const LoginOrmawa: React.FC = () => {
                 <p className="font-semibold text-gray-700">Akun Pengujian Demo:</p>
                 <div className="flex flex-wrap gap-2 text-[10px]">
                   <span className="bg-blue-100/70 text-blue-800 px-2 py-0.5 rounded">
-                    Ormawa: sandi <code className="font-mono font-bold">ormawa123</code>
+                    BEM: sandi <code className="font-mono font-bold">bem123</code>
+                  </span>
+                  <span className="bg-emerald-100/70 text-emerald-800 px-2 py-0.5 rounded">
+                    BPM: sandi <code className="font-mono font-bold">bpm123</code>
                   </span>
                   <span className="bg-amber-100/70 text-amber-800 px-2 py-0.5 rounded">
                     MPM: sandi <code className="font-mono font-bold">mpm123</code>

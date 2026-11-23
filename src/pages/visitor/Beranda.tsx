@@ -1,17 +1,18 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { ambilDataDashboardVisitor } from "../../utils/dashboardStorage";
 
 interface BeasiswaItem {
-  id: number;
+  id: string;
   judul: string;
   kategori: string;
-  tagFilter: 'KIP' | 'VDMI' | 'BI';
+  tagFilter: 'KIP' | 'VDMI' | 'BI' | 'LAINNYA';
   deskripsi: string;
   pengumumanBiro: string;
 }
 
 interface KegiatanItem {
-  id: number;
+  id: string;
   judul: string;
   penyelenggara: string;
   tagFilter: 'MPM' | 'BPM' | 'BEM';
@@ -34,62 +35,35 @@ export const Beranda: React.FC = () => {
     isiFormatBiro: string;
   } | null>(null);
 
-  const beasiswaList: BeasiswaItem[] = [
-    {
-      id: 1,
-      judul: "KIP Kuliah 2026",
-      kategori: "Pemerintah",
-      tagFilter: "KIP",
-      deskripsi: "Bantuan biaya pendidikan penuh dan tunjangan biaya hidup bagi mahasiswa berprestasi dari keluarga prasejahtera.",
-      pengumumanBiro: "PENGUMUMAN RESMI BIRO KEMAHASISWAAN: Seleksi administrasi dan verifikasi berkas fisik KIP Kuliah 2026 wajib melampirkan KHS semester terakhir, slip rekening listrik, serta surat pernyataan keaktifan organisasi. Batas pengumpulan berkas ke loket biro adalah tanggal 28 November 2026."
-    },
-    {
-      id: 2,
-      judul: "Beasiswa Kebanksentralan BI",
-      kategori: "Instansi",
-      tagFilter: "BI",
-      deskripsi: "Program beasiswa Bank Indonesia untuk mahasiswa semester 3-6 dengan IPK memuaskan dan aktif berorganisasi.",
-      pengumumanBiro: "PENGUMUMAN RESMI BIRO KEMAHASISWAAN: Pendaftaran Beasiswa Bank Indonesia (BI) dibuka untuk mahasiswa aktif S1. Syarat utama minimal IPK 3.00, melampirkan surat rekomendasi akademisi, dan bersedia aktif dalam komunitas Generasi Baru Indonesia (GenBI)."
-    },
-    {
-      id: 3,
-      judul: "Beasiswa VDMI (Vanguard Fellowship)",
-      kategori: "Yayasan",
-      tagFilter: "VDMI",
-      deskripsi: "Dukungan finansial dan program pengembangan kepemimpinan bagi mahasiswa terpilih dari yayasan VDMI.",
-      pengumumanBiro: "PENGUMUMAN RESMI BIRO KEMAHASISWAAN: Pengumuman kelayakan penerima beasiswa VDMI tahap wawancara akan dilaksanakan secara daring. Peserta diharapkan menyiapkan transkrip nilai resmi dan esai motivasi dalam bahasa Inggris."
-    }
-  ];
+  const dataDashboard = ambilDataDashboardVisitor();
+  const beasiswaList: BeasiswaItem[] = dataDashboard.beasiswa.map((item) => {
+    const nama = item.nama.toLowerCase();
+    const tagFilter: BeasiswaItem['tagFilter'] = nama.includes('kip') ? 'KIP'
+      : nama.includes('vdmi') ? 'VDMI'
+        : nama.includes('kebanksentralan') || nama.includes('bank indonesia') ? 'BI' : 'LAINNYA';
+    return {
+      id: item.id,
+      judul: item.nama,
+      kategori: item.penyelenggara,
+      tagFilter,
+      deskripsi: item.tentang,
+      pengumumanBiro: `Status pendaftaran: ${item.statusPendaftaran}.\n\nPersyaratan: ${item.persyaratan.length ? item.persyaratan.join(', ') : 'Informasi persyaratan belum diisi.'}\n\nBenefit: ${item.benefit}\n\nTautan resmi: ${item.tautanResmi}`,
+    };
+  });
 
-  const kegiatanList: KegiatanItem[] = [
-    {
-      id: 1,
-      judul: "Bakti Sosial Mahasiswa Peduli",
-      penyelenggara: "BEM Universitas",
-      tagFilter: "BEM",
-      tanggal: "15 November 2026",
-      deskripsi: "Kegiatan pengabdian masyarakat di desa binaan, pembagian paket sembako, dan edukasi kesehatan keluarga.",
-      pengumumanBiro: "CATATAN & PENGUMUMAN BIRO: Seluruh proposal kegiatan bakti sosial yang dikoordinasikan oleh BEM telah diverifikasi dan disetujui untuk dilaksanakan dengan tetap memperhatikan protokol ketertiban kampus."
-    },
-    {
-      id: 2,
-      judul: "Rapat Koordinasi Pengawasan Anggaran",
-      penyelenggara: "BPM Fakultas",
-      tagFilter: "BPM",
-      tanggal: "22 November 2026",
-      deskripsi: "Peninjauan draf laporan pertanggungjawaban kegiatan dan transparansi alokasi dana organisasi mahasiswa.",
-      pengumumanBiro: "CATATAN & PENGUMUMAN BIRO: Sidang pleno terbuka pengawasan anggaran oleh BPM wajib dihadiri oleh seluruh ketua divisi keuangan masing-masing ormawa."
-    },
-    {
-      id: 3,
-      judul: "Sidang Pleno Terbuka Evaluasi Kinerja",
-      penyelenggara: "MPM Kampus",
-      tagFilter: "MPM",
-      tanggal: "30 November 2026",
-      deskripsi: "Sidang akbar tahunan untuk mengevaluasi produk hukum kemahasiswaan dan kinerja eksekutif-legislatif.",
-      pengumumanBiro: "CATATAN & PENGUMUMAN BIRO: Pemberitahuan resmi kepada seluruh ormawa untuk menyerahkan laporan tengah tahun kepengurusan paling lambat 3 hari sebelum sidang dimulai."
-    }
-  ];
+  const kegiatanList: KegiatanItem[] = dataDashboard.pengumuman
+    .filter((item) => item.kategori === 'Kegiatan Ormawa')
+    .map((item) => ({
+      id: item.id,
+      judul: item.judul,
+      penyelenggara: item.namaOrmawa || item.penerbitNama,
+      tagFilter: (item.pemilikOrmawa || (item.namaOrmawa?.toLowerCase().includes('mpm') ? 'mpm' : item.namaOrmawa?.toLowerCase().includes('bpm') ? 'bpm' : 'bem')).toUpperCase() as KegiatanItem['tagFilter'],
+      tanggal: item.tanggalKegiatan
+        ? new Date(`${item.tanggalKegiatan}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+        : new Date(item.tanggalPublikasi).toLocaleDateString('id-ID'),
+      deskripsi: item.isi,
+      pengumumanBiro: item.isi,
+    }));
 
   // Filter Data Beasiswa
   const filteredBeasiswa = beasiswaList.filter(item => {
@@ -138,12 +112,12 @@ export const Beranda: React.FC = () => {
             <Link to="/ormawa" className="text-gray-600 hover:text-blue-600 py-5 transition">
               Ormawa
             </Link>
-            <Link to="/berita-kegiatan" className="text-gray-600 hover:text-blue-600 py-5 transition">
-              Berita &amp; Kegiatan
+            <Link to="/kegiatan-agenda" className="text-gray-600 hover:text-blue-600 py-5 transition">
+              Agenda &amp; Kegiatan
             </Link>
           </nav>
 
-          {/* Tombol Akses Portal Login (Keduanya Polos, Muncul Bar Saat Hover) */}
+          {/* Tombol Akses Portal Login */}
           <div className="flex items-center gap-2">
             <Link 
               to="/ormawa/login" 
@@ -173,7 +147,7 @@ export const Beranda: React.FC = () => {
               Kembangkan Potensimu Lewat Beasiswa &amp; Organisasi Mahasiswa
             </h1>
             <p className="text-sm sm:text-base text-gray-200 leading-relaxed max-w-xl">
-              Satu portal terpadu untuk menemukan kesempatan beasiswa, mengenal organisasi kemahasiswaan kampus, serta memantau berita dan kegiatan terbaru.
+              Satu portal terpadu untuk menemukan kesempatan beasiswa, mengenal organisasi kemahasiswaan kampus, serta memantau agenda dan kegiatan terbaru.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <Link 
@@ -238,7 +212,7 @@ export const Beranda: React.FC = () => {
             </p>
           </div>
 
-          {/* Filter Dropdown Beasiswa (semua, KIP, VDMI, BI) */}
+          {/* Filter Dropdown Beasiswa */}
           <div className="flex items-center gap-2 text-xs">
             <span className="font-bold text-gray-600">Filter:</span>
             <select
@@ -295,19 +269,19 @@ export const Beranda: React.FC = () => {
         </div>
       </section>
 
-      {/* ================= SECTION KEGIATAN & BERITA ORMAWA ================= */}
+      {/* ================= SECTION AGENDA & KEGIATAN ORMAWA ================= */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16 w-full">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-8">
           <div>
             <h2 className="text-2xl font-bold text-gray-900">
-              Kegiatan &amp; Berita Ormawa
+              Agenda &amp; Kegiatan Ormawa
             </h2>
             <p className="text-xs text-gray-500 mt-1">
               Kabar kegiatan mahasiswa terkini berdasarkan pengumuman resmi lembaga kampus.
             </p>
           </div>
 
-          {/* Filter Dropdown Kegiatan & Berita Ormawa (semua, MPM, BPM, BEM) */}
+          {/* Filter Dropdown Agenda & Kegiatan */}
           <div className="flex items-center gap-2 text-xs">
             <span className="font-bold text-gray-600">Filter:</span>
             <select
@@ -433,7 +407,7 @@ export const Beranda: React.FC = () => {
           </div>
 
           <div className="pt-6 border-t border-gray-100 flex flex-col sm:flex-row justify-between items-center text-xs text-gray-400 gap-2">
-            <p>© 2026 SIMPUL · Satu Akses, Beragam Peluang.</p>
+            <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
             <div className="flex items-center gap-4 text-xs">
               <span className="hover:text-gray-600 cursor-pointer">Konten program ilustratif</span>
               <span>•</span>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { endSession } from '../../../utils/authStorage';
 
 interface SidebarAdminProps {
   currentMenu?: string;
@@ -9,45 +10,50 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Deteksi otomatis apakah pengguna berada pada akses akun MPM atau Ormawa
-  const isMpm = location.pathname.startsWith('/mpm');
-  const prefix = isMpm ? '/mpm' : '/ormawa';
+  // Deteksi otomatis hak akses berdasarkan alamat halaman
+  const role = location.pathname.startsWith('/mpm') ? 'mpm' : location.pathname.startsWith('/bpm') ? 'bpm' : location.pathname.startsWith('/bem') ? 'bem' : 'ormawa';
+  const isMpm = role === 'mpm';
+  const prefix = `/${role}`;
 
   const handleLogout = () => {
-    if (isMpm) {
-      localStorage.removeItem('mpmToken');
-    } else {
-      localStorage.removeItem('ormawaToken');
-    }
+    endSession();
     navigate('/ormawa/login');
   };
+
+  const menuAnggota =
+  role === 'bem'
+    ? { key: 'data-anggota-bem', label: 'Data Anggota BEM', path: `${prefix}/data-anggota-bem` }
+    : role === 'bpm'
+      ? { key: 'data-anggota-bpm', label: 'Data Anggota BPM', path: `${prefix}/data-anggota-bpm` }
+      : role === 'mpm'
+        ? { key: 'data-anggota-mpm', label: 'Data Anggota MPM', path: `${prefix}/data-anggota-mpm` }
+        : { key: 'data-ormawa', label: 'Data Ormawa', path: `${prefix}/data-ormawa` };
 
   // Daftar menu yang disesuaikan berdasarkan peran
   const menuList = [
     { key: 'dashboard', label: 'Dashboard', path: `${prefix}/dashboard` },
-    { key: 'data-ormawa', label: 'Data Ormawa', path: `${prefix}/data-ormawa` },
+    menuAnggota,
     { key: 'pengumuman', label: 'Pengumuman', path: `${prefix}/pengumuman` },
+    { key: 'agenda-kegiatan', label: 'Agenda & Kegiatan', path: `${prefix}/agenda-kegiatan` },
     { key: 'proposal', label: 'Proposal & Laporan', path: `${prefix}/proposal` },
-    { key: 'pengumpulan', label: 'Pengumpulan Laporan', path: `${prefix}/pengumpulan` },
-    { key: 'detail-kegiatan', label: 'Detail Kegiatan', path: `${prefix}/detail-kegiatan` },
     { key: 'struktur', label: 'Struktur Kepengurusan', path: `${prefix}/struktur` },
-    { key: 'revisi', label: 'Revisi Dokumen', path: `${prefix}/revisi` },
   ];
-
-  // Item ke-9 khusus: Untuk MPM adalah "Pengumpulan Proposal & Laporan BEM/BPM", untuk Ormawa adalah "Edit Profil"
+  
+  // Item ke-9 khusus: MPM memeriksa proposal BEM/BPM, sedangkan Ormawa lain mengakses Edit Profil
   if (isMpm) {
     menuList.push({
       key: 'pengumpulan-laporan',
-      label: 'Pengumpulan Proposal & Laporan BEM/BPM',
+      label: 'Pemeriksaan Proposal BEM/BPM',
       path: '/mpm/pengumpulan-laporan',
     });
-  } else {
-    menuList.push({
-      key: 'edit-profil',
-      label: 'Edit Profil',
-      path: `${prefix}/edit-profil`,
-    });
   }
+
+  // Semua organisasi, termasuk MPM, dapat mengelola profil organisasinya sendiri.
+  menuList.push({
+    key: 'profil-organisasi',
+    label: 'Profil Organisasi',
+    path: `${prefix}/profil-organisasi`,
+  });
 
   const isItemActive = (item: { key: string; path: string }) => {
     if (currentMenu) {
@@ -68,7 +74,7 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu }) => {
           />
           <div>
             <span className="text-xs font-black text-amber-400 tracking-wider uppercase block">
-              {isMpm ? 'MPM' : 'ORMAWA'}
+              {role.toUpperCase()}
             </span>
             <span className="text-[11px] text-gray-400 block font-normal">
               Portal Manajemen

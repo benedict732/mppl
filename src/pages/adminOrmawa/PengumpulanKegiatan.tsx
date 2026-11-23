@@ -1,27 +1,175 @@
 import React, { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SidebarAdmin } from './components/SidebarAdmin';
+import type {
+  DokumenItem,
+  RolePengirim,
+  AgendaKegiatan,
+} from '../../types/dokumen';
+import {
+  tambahDokumen,
+  ambilSemuaAgenda,
+  tambahLaporanUntukAgenda,
+} from '../../utils/dokumenStorage';
+
 
 export const PengumpulanKegiatan: React.FC = () => {
 
-  const [pilihOrmawa, setPilihOrmawa] = useState('Badan Eksekutif Mahasiswa');
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const prefix = window.location.pathname.split('/')[1] || 'ormawa';
+  const rolePengirim: RolePengirim =
+  prefix === 'bpm'
+    ? 'BPM'
+    : prefix === 'mpm'
+      ? 'MPM'
+      : prefix === 'bem'
+        ? 'BEM'
+        : 'BEM';
+
+  const jenisDariURL = searchParams.get('jenis');
+
+  const jenisDokumenAwal: 'Proposal Kegiatan' | 'Laporan Kegiatan' =
+    jenisDariURL === 'Laporan'
+      ? 'Laporan Kegiatan'
+      : 'Proposal Kegiatan';
+
+  const [pilihOrmawa, setPilihOrmawa] = useState(
+    rolePengirim === 'BEM'
+      ? 'Badan Eksekutif Mahasiswa'
+      : rolePengirim === 'BPM'
+        ? 'Badan Perwakilan Mahasiswa'
+        : 'Majelis Perwakilan Mahasiswa'
+    );
   const [tahunAkademik, setTahunAkademik] = useState('2026 / 2027');
-  const [jenisDokumen, setJenisDokumen] = useState<'Proposal Kegiatan' | 'Laporan Kegiatan'>('Proposal Kegiatan');
+  const [jenisDokumen, setJenisDokumen] = useState<'Proposal Kegiatan' | 'Laporan Kegiatan'>(jenisDokumenAwal);
   const [namaKegiatan, setNamaKegiatan] = useState('Seminar Kepemimpinan Mahasiswa 2026');
   const [lokasi, setLokasi] = useState('Aula utama kampus');
-  const [tanggal, setTanggal] = useState('12 November 2026');
+  const [tanggal, setTanggal] = useState('2026-11-12');
+  const [waktuMulai, setWaktuMulai] = useState('08:00');
+  const [waktuSelesai, setWaktuSelesai] = useState('16:00');
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [daftarAgenda, setDaftarAgenda] = useState<AgendaKegiatan[]>([]);
+  const [agendaDipilih, setAgendaDipilih] = useState('');
+  const [catatanTambahan, setCatatanTambahan] = useState('');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+
+  React.useEffect(() => {
+    const muatAgenda = () => {
+      setDaftarAgenda(ambilSemuaAgenda().filter((agenda) =>
+        agenda.pengirim === rolePengirim &&
+        agenda.statusKegiatan === 'Selesai' &&
+        !agenda.terkunci &&
+        agenda.laporanDokumenId === undefined
+      ));
+    };
+    muatAgenda();
+    window.addEventListener('storage', muatAgenda);
+    return () => window.removeEventListener('storage', muatAgenda);
+  }, [rolePengirim]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setShowSuccessModal(true);
+    const isLaporan = jenisDokumen === 'Laporan Kegiatan';
+  
+    if (!isLaporan && (!waktuMulai || !waktuSelesai || waktuSelesai <= waktuMulai)) {
+      alert('Waktu selesai harus setelah waktu mulai.');
+      return;
+    }
+
+    if (!uploadedFileName) {
+      alert('Silakan pilih dokumen terlebih dahulu.');
+      return;
+    }
+
+    const agendaTerpilih = isLaporan
+      ? daftarAgenda.find((agenda) => agenda.id === agendaDipilih)
+      : undefined;
+
+    if (isLaporan && !agendaTerpilih) {
+      alert('Pilih agenda yang sudah selesai untuk mengirim laporan.');
+      return;
+    }
+  
+    const tanggalSekarang = new Date().toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+  
+    const isMPM = rolePengirim === 'MPM';
+  
+    const dokumenBaru: DokumenItem = {
+      id: Date.now(),
+      pengirim: rolePengirim,
+      kegiatan: agendaTerpilih?.kegiatan ?? namaKegiatan,
+      dokumen: isLaporan ? 'Laporan' : 'Proposal',
+      tahunAkademik: agendaTerpilih?.tahunAkademik ?? tahunAkademik.replace(/\s/g, ''),
+      lokasi: agendaTerpilih?.lokasi ?? lokasi,
+      tanggalPelaksanaan: agendaTerpilih?.tanggalPelaksanaan ?? tanggal,
+      waktuMulai: agendaTerpilih?.waktuMulai ?? waktuMulai,
+      waktuSelesai: agendaTerpilih?.waktuSelesai ?? waktuSelesai,
+  
+      tanggalPengajuan: tanggalSekarang,
+  
+      jalurPengajuan: isLaporan || isMPM
+        ? 'LANGSUNG_BIRO'
+        : 'MELALUI_MPM',
+  
+      statusMPM: isLaporan || isMPM
+        ? 'Tidak Diperlukan'
+        : 'Menunggu',
+  
+      statusBiro: isLaporan || isMPM
+        ? 'Menunggu'
+        : 'Belum Dikirim',
+  
+      fileUrl: uploadedFileName,
+      versiAktif: 1,
+  
+      riwayatVersi: [
+        {
+          versi: 1,
+          tanggalKirim: tanggalSekarang,
+          namaFile: uploadedFileName,
+          statusMPM: isLaporan || isMPM
+            ? 'Tidak Diperlukan'
+            : 'Menunggu',
+          statusBiro: isLaporan || isMPM
+            ? 'Menunggu'
+            : 'Belum Dikirim',
+        },
+      ],
+  
+      riwayatPemeriksaan: [],
+      ...(isLaporan && agendaTerpilih ? { agendaId: agendaTerpilih.id } : {}),
+      ...(isLaporan && catatanTambahan.trim() ? { catatanTambahan: catatanTambahan.trim() } : {}),
+    };
+  
+    try {
+      if (isLaporan && agendaTerpilih) {
+        // Simpan laporan dan relasinya dengan agenda melalui satu fungsi
+        // validasi agar tidak tercipta laporan tanpa agenda yang terhubung.
+        tambahLaporanUntukAgenda(agendaTerpilih.id, dokumenBaru);
+      } else {
+        tambahDokumen(dokumenBaru);
+      }
+      setShowSuccessModal(true);
+    } catch (error) {
+      console.error('Gagal menyimpan dokumen:', error);
+      alert('Dokumen gagal disimpan. Silakan coba kembali.');
+    }
   };
 
   const handleReset = () => {
     setNamaKegiatan('');
     setLokasi('');
     setTanggal('');
+    setWaktuMulai('');
+    setWaktuSelesai('');
     setUploadedFileName('');
+    setAgendaDipilih('');
+    setCatatanTambahan('');
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -45,9 +193,9 @@ export const PengumpulanKegiatan: React.FC = () => {
               <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">
                 Pengumpulan
               </p>
-              <h1 className="text-base font-bold text-gray-900">
-                Pengumpulan Proposal &amp; Laporan Kegiatan
-              </h1>
+              <h2 className="text-2xl font-bold text-gray-900">
+                Pengumpulan {jenisDokumen}
+              </h2>
             </div>
 
             {/* Header Judul Halaman & Subtitle */}
@@ -56,7 +204,7 @@ export const PengumpulanKegiatan: React.FC = () => {
                 Proposal &amp; Laporan Kegiatan
               </h2>
               <p className="text-xs text-gray-500 mt-1">
-                Ajukan proposal dan laporan kegiatan organisasi mahasiswa dalam satu tempat.
+                Lengkapi informasi dan unggah {jenisDokumen.toLowerCase()} kegiatan organisasi mahasiswa.
               </p>
             </div>
 
@@ -67,13 +215,14 @@ export const PengumpulanKegiatan: React.FC = () => {
                   Pilih Ormawa
                 </label>
                 <div className="relative">
-                  <select 
+                  <select disabled
                     value={pilihOrmawa}
                     onChange={(e) => setPilihOrmawa(e.target.value)}
                     className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white/90 text-gray-700 cursor-pointer appearance-none pr-9"
                   >
                     <option value="Badan Eksekutif Mahasiswa">Badan Eksekutif Mahasiswa</option>
                     <option value="Badan Perwakilan Mahasiswa">Badan Perwakilan Mahasiswa</option>
+                    <option value="Majelis Perwakilan Mahasiswa">Majelis Perwakilan Mahasiswa</option>
                   </select>
                   <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">
                     ▼
@@ -158,61 +307,58 @@ export const PengumpulanKegiatan: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Nama Kegiatan */}
-                  <div>
-                    <label className="block font-semibold text-gray-700 mb-1.5">
-                      Nama Kegiatan <span className="text-blue-500">*</span>
-                    </label>
-                    <input 
-                      type="text"
-                      required
-                      value={namaKegiatan}
-                      onChange={(e) => setNamaKegiatan(e.target.value)}
-                      placeholder="Seminar Kepemimpinan Mahasiswa 2026"
-                      className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 text-xs bg-white/90"
-                    />
-                  </div>
-
-                  {/* Grid 2 Kolom: Lokasi & Tanggal Pelaksanaan */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block font-semibold text-gray-700 mb-1.5">
-                        Lokasi <span className="text-blue-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <input 
-                          type="text"
-                          required
-                          value={lokasi}
-                          onChange={(e) => setLokasi(e.target.value)}
-                          placeholder="Aula utama kampus"
-                          className="w-full pl-4 pr-10 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 text-xs bg-white/90"
-                        />
-                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">
-                          📍
-                        </span>
+                  {jenisDokumen === 'Proposal Kegiatan' ? (
+                    <>
+                      {/* Data kegiatan hanya diisi saat mengajukan proposal */}
+                      <div>
+                        <label className="block font-semibold text-gray-700 mb-1.5">
+                          Nama Kegiatan <span className="text-blue-500">*</span>
+                        </label>
+                        <input type="text" required value={namaKegiatan} onChange={(e) => setNamaKegiatan(e.target.value)} placeholder="Nama kegiatan" className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 text-xs bg-white/90" />
                       </div>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-gray-700 mb-1.5">
-                        Tanggal Pelaksanaan <span className="text-blue-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <input 
-                          type="text"
-                          required
-                          value={tanggal}
-                          onChange={(e) => setTanggal(e.target.value)}
-                          placeholder="12 November 2026"
-                          className="w-full pl-4 pr-10 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 text-xs bg-white/90"
-                        />
-                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">
-                          📅
-                        </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1.5">Lokasi <span className="text-blue-500">*</span></label>
+                          <input type="text" required value={lokasi} onChange={(e) => setLokasi(e.target.value)} placeholder="Lokasi kegiatan" className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 text-xs bg-white/90" />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1.5">Tanggal Pelaksanaan <span className="text-blue-500">*</span></label>
+                          <input type="date" required value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 text-xs bg-white/90" />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1.5">Waktu Mulai <span className="text-blue-500">*</span></label>
+                          <input type="time" required value={waktuMulai} onChange={(e) => setWaktuMulai(e.target.value)} className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 text-xs bg-white/90" />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1.5">Waktu Selesai <span className="text-blue-500">*</span></label>
+                          <input type="time" required min={waktuMulai || undefined} value={waktuSelesai} onChange={(e) => setWaktuSelesai(e.target.value)} className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 text-xs bg-white/90" />
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    </>
+                  ) : (
+                    <>
+                      <div>
+                        <label className="block font-semibold text-gray-700 mb-1.5">Pilih Agenda yang Sudah Selesai <span className="text-blue-500">*</span></label>
+                        <select required value={agendaDipilih} onChange={(e) => setAgendaDipilih(e.target.value)} className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-xs bg-white/90">
+                          <option value="">Pilih agenda kegiatan</option>
+                          {daftarAgenda.map((agenda) => (
+                            <option key={agenda.id} value={agenda.id}>{agenda.kegiatan} — {agenda.tanggalPelaksanaan}</option>
+                          ))}
+                        </select>
+                        {daftarAgenda.length === 0 && (
+                          <p className="text-[11px] text-amber-700 mt-2">Belum ada agenda yang berstatus Selesai dan belum memiliki laporan.</p>
+                        )}
+                        {agendaDipilih && (() => {
+                          const agenda = daftarAgenda.find((item) => item.id === agendaDipilih);
+                          return agenda ? <div className="mt-2 p-3 bg-gray-50 rounded-xl text-[11px] text-gray-600">Lokasi: <strong>{agenda.lokasi}</strong><br />Tanggal: <strong>{agenda.tanggalPelaksanaan}</strong><br />Waktu: <strong>{agenda.waktuMulai ?? '-'}–{agenda.waktuSelesai ?? '-'}</strong></div> : null;
+                        })()}
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-gray-700 mb-1.5">Catatan Tambahan (Opsional)</label>
+                        <textarea rows={3} value={catatanTambahan} onChange={(e) => setCatatanTambahan(e.target.value)} placeholder="Tambahkan keterangan untuk laporan jika diperlukan..." className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 text-xs bg-white/90 resize-none" />
+                      </div>
+                    </>
+                  )}
 
                   {/* Upload Dokumen Box (Dashed Area) */}
                   <div>
@@ -259,7 +405,8 @@ export const PengumpulanKegiatan: React.FC = () => {
                     </button>
                     <button 
                       type="submit"
-                      className="flex items-center gap-1.5 px-6 py-2.5 bg-[#1B437C] hover:bg-blue-900 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer"
+                      disabled={jenisDokumen === 'Laporan Kegiatan' && (!agendaDipilih || daftarAgenda.length === 0)}
+                      className="flex items-center gap-1.5 px-6 py-2.5 bg-[#1B437C] hover:bg-blue-900 disabled:bg-gray-300 text-white rounded-xl text-xs font-bold shadow-md transition cursor-pointer disabled:cursor-not-allowed"
                     >
                       <span>⬆️</span>
                       <span>Upload</span>
@@ -300,7 +447,7 @@ export const PengumpulanKegiatan: React.FC = () => {
                     Informasi
                   </h3>
                   <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
-                    Lengkapi pengajuan agar proses verifikasi dokumen berjalan lancar.
+                    {jenisDokumen === 'Laporan Kegiatan' ? 'Pilih agenda yang sudah selesai, lalu unggah laporan pertanggungjawabannya.' : 'Lengkapi pengajuan agar proses verifikasi dokumen berjalan lancar.'}
                   </p>
 
                   <div className="mt-4 space-y-3 text-xs text-gray-600">
@@ -391,11 +538,14 @@ export const PengumpulanKegiatan: React.FC = () => {
             </div>
             <h3 className="text-base font-bold text-gray-900">Dokumen Berhasil Diunggah!</h3>
             <p className="text-xs text-gray-500">
-              {jenisDokumen} "{namaKegiatan}" untuk {pilihOrmawa} ({tahunAkademik}) telah dikirim dan tercatat dalam sistem.
+              {jenisDokumen} "{jenisDokumen === 'Laporan Kegiatan' ? daftarAgenda.find((agenda) => agenda.id === agendaDipilih)?.kegiatan ?? 'Agenda terpilih' : namaKegiatan}" untuk {pilihOrmawa} telah dikirim dan tercatat dalam sistem.
             </p>
             <div className="pt-2">
               <button 
-                onClick={() => setShowSuccessModal(false)}
+                onClick={() => {
+                  setShowSuccessModal(false);
+                  navigate(`/${prefix}/proposal`);
+                }}
                 className="w-full px-5 py-2.5 bg-[#1B437C] hover:bg-blue-900 text-white rounded-xl text-xs font-bold shadow transition cursor-pointer"
               >
                 Tutup

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, User, Lock, GraduationCap, Users, Shield, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { startSession } from '../../utils/authStorage';
 
 export const LoginAdmin: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -16,7 +17,7 @@ export const LoginAdmin: React.FC = () => {
 
     try {
       if (password === 'admin123') {
-        localStorage.setItem('adminToken', 'biro-token');
+        startSession('biro');
         window.location.href = '/biro/dashboard';
       } else {
         setError('Email/username atau kata sandi tidak valid. Gunakan sandi: admin123');
