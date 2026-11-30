@@ -65,10 +65,10 @@ export const Beranda: React.FC = () => {
             <div><span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">UNIVERSITAS</span><span className="text-sm font-extrabold text-[#0B1E36] tracking-tight block">PORTAL KEMAHASISWAAN</span></div>
           </Link>
           <nav className="hidden md:flex items-center gap-8 text-xs font-semibold">
-            <Link to="/" className="text-blue-600 font-bold border-b-2 border-blue-600 py-5 transition">Beranda</Link>
-            <Link to="/beasiswa" className="text-gray-600 hover:text-blue-600 py-5 transition">Beasiswa</Link>
-            <Link to="/ormawa" className="text-gray-600 hover:text-blue-600 py-5 transition">Ormawa</Link>
-            <Link to="/kegiatan-agenda" className="text-gray-600 hover:text-blue-600 py-5 transition">Pengumuman</Link>
+            <Link to="/" className="text-blue-600 font-bold border-b-2 border-blue-600 py-1.5 transition">Beranda</Link>
+            <Link to="/beasiswa" className="text-gray-600 hover:text-blue-600 border-b-2 border-transparent py-1.5 transition">Beasiswa</Link>
+            <Link to="/ormawa" className="text-gray-600 hover:text-blue-600 border-b-2 border-transparent py-1.5 transition">Ormawa</Link>
+            <Link to="/kegiatan-agenda" className="text-gray-600 hover:text-blue-600 border-b-2 border-transparent py-1.5 transition">Pengumuman</Link>
           </nav>
           <div className="flex items-center gap-2">
             <Link to="/ormawa/login" className="px-4 py-2 text-gray-500 hover:text-white hover:bg-[#0B1E36] text-xs font-bold rounded-xl transition">Login Ormawa</Link>
@@ -84,7 +84,7 @@ export const Beranda: React.FC = () => {
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">Kembangkan Potensimu Lewat Beasiswa &amp; Organisasi Mahasiswa</h1>
             <p className="text-sm sm:text-base text-gray-200 leading-relaxed max-w-xl">Satu portal terpadu untuk menemukan informasi beasiswa, mengenal organisasi kemahasiswaan kampus, serta mengikuti pengumuman dan kegiatan terbaru.</p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <Link to="/kegiatan-agenda?kategori=Beasiswa" className="px-6 py-3 bg-amber-400 hover:bg-amber-500 text-gray-900 text-xs font-extrabold rounded-xl shadow-lg transition">Lihat Pengumuman Beasiswa</Link>
+              <Link to="/kegiatan-agenda" className="px-6 py-3 bg-amber-400 hover:bg-amber-500 text-gray-900 text-xs font-extrabold rounded-xl shadow-lg transition">Lihat Pengumuman</Link>
               <Link to="/ormawa" className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold rounded-xl transition">Lihat Organisasi</Link>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SidebarAdmin } from './components/SidebarAdmin';
+import { endSession } from '../../utils/authStorage';
 
 import type {
   DokumenItem,
@@ -12,19 +13,21 @@ import { ambilSemuaDokumen } from '../../utils/dokumenStorage';
 export const ProposalLaporanKegiatan: React.FC = () => {
   const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
 
-// Menentukan Ormawa berdasarkan halaman yang sedang dibuka
-const prefix = window.location.pathname.split('/')[1] || 'bem';
+  // Menentukan Ormawa berdasarkan halaman yang sedang dibuka
+  const prefix = window.location.pathname.split('/')[1] || 'bem';
 
-const pengirimAktif: RolePengirim =
-  prefix === 'bpm'
-    ? 'BPM'
-    : prefix === 'mpm'
-      ? 'MPM'
-      : 'BEM';
+  const pengirimAktif: RolePengirim =
+    prefix === 'bpm'
+      ? 'BPM'
+      : prefix === 'mpm'
+        ? 'MPM'
+        : 'BEM';
 
-// Mengambil dokumen dari penyimpanan bersama
-const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
+  // Mengambil dokumen dari penyimpanan bersama
+  const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
 
+  // State untuk Pop-up Konfirmasi Logout
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   useEffect(() => {
     const muatDokumen = () => {
@@ -82,6 +85,11 @@ const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
 
   const navigate = useNavigate();
 
+  const handleLogout = () => {
+    endSession();
+    window.location.href = '/ormawa/login';
+  };
+
   const handlePeriksa = (item: DokumenItem) => {
     setSelectedDokumen(item);
     setShowModal(true);
@@ -89,11 +97,11 @@ const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
 
   const handleTambahDokumen = () => {
     if (!jenisDokumenBaru) return;
-  
+
     const prefix = window.location.pathname.split('/')[1] || 'ormawa';
-  
+
     navigate(`/${prefix}/pengumpulan?jenis=${jenisDokumenBaru}`);
-  
+
     setShowTambahModal(false);
     setJenisDokumenBaru(null);
   };
@@ -103,184 +111,175 @@ const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
   );
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800 relative">
-      <div className="flex flex-1">
-        
-        {/* ================= SIDEBAR KIRI (ORMAWA / MPM) ================= */}
-        <SidebarAdmin currentMenu="proposal" />
+    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
 
-        {/* ================= KONTEN UTAMA ================= */}
-        <main className="flex-1 p-8 overflow-y-auto flex flex-col justify-between">
+      {/* ================= SIDEBAR KIRI (ORMAWA / MPM) ================= */}
+      <SidebarAdmin
+        currentMenu="proposal"
+        onLogoutClick={() => setIsLogoutModalOpen(true)}
+      />
+
+      {/* ================= KONTEN UTAMA ================= */}
+      <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
+        {/* Header & Tombol Tambah Dokumen */}
+        <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shrink-0">
           <div>
-            {/* Breadcrumb Header */}
-            <div className="mb-6">
-              <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">
-                LAPORAN / VERIFIKASI
-              </p>
-              <h1 className="text-xl font-bold text-gray-900">
-                Proposal &amp; Laporan
-              </h1>
-            </div>
+            <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">
+              LAPORAN / VERIFIKASI
+            </p>
+            <h1 className="text-xl font-bold text-gray-900">
+              Proposal &amp; Laporan Kegiatan
+            </h1>
+            <p className="text-xs text-gray-500 mt-1">
+              Kelola dokumen kegiatan dan pantau status pemeriksaannya.
+            </p>
+          </div>
 
-            
-            {/* Judul & Tombol Tambah Dokumen */}
-            <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-900">
-                  Proposal &amp; Laporan Kegiatan
-                </h2>
-                <p className="text-xs text-gray-500 mt-1">
-                  Kelola dokumen kegiatan dan pantau status pemeriksaannya.
-                </p>
-              </div>
+          <button
+            onClick={() => setShowTambahModal(true)}
+            className="inline-flex items-center justify-center gap-1 px-5 py-2.5 bg-[#1B437C] hover:bg-[#15345F] text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer shrink-0"
+          >
+            <span className="text-base leading-none"></span>
+            <span>Tambah Dokumen</span>
+          </button>
+        </div>
 
-              <button
-                onClick={() => setShowTambahModal(true)}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#1B437C] hover:bg-[#15345F] text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
-              >
-                <span className="text-base">+</span>
-                Tambah Dokumen
-              </button>
-            </div>
+        {/* Card Filter Tahun Akademik (GLASSMORPHISM) */}
+        <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-6 shrink-0">
+          <label className="block text-[11px] font-bold text-gray-700 mb-2">
+            Tahun akademik
+          </label>
+          <div className="max-w-xs">
+            <select
+              value={tahunAkademik}
+              onChange={(e) => setTahunAkademik(e.target.value)}
+              className="w-full px-4 py-2.5 bg-white/90 border border-gray-200/80 rounded-xl text-xs font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-sm transition"
+            >
+              <option value="2026/2027">2026/2027</option>
+              <option value="2025/2026">2025/2026</option>
+              <option value="2024/2025">2024/2025</option>
+            </select>
+          </div>
+        </div>
 
-            {/* Card Filter Tahun Akademik (GLASSMORPHISM) */}
-            <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-6">
-              <label className="block text-[11px] font-bold text-gray-700 mb-2">
-                Tahun akademik
-              </label>
-              <div className="max-w-xs">
-                <select
-                  value={tahunAkademik}
-                  onChange={(e) => setTahunAkademik(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-white/90 border border-gray-200/80 rounded-xl text-xs font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-sm transition"
-                >
-                  <option value="2026/2027">2026/2027</option>
-                  <option value="2025/2026">2025/2026</option>
-                  <option value="2024/2025">2024/2025</option>
-                </select>
-              </div>
-            </div>
+        {/* Card Tabel Daftar Dokumen (GLASSMORPHISM) */}
+        <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-20 shrink-0">
+          <h2 className="text-sm font-bold text-gray-900 mb-4">
+            Daftar dokumen
+          </h2>
 
-            {/* Card Tabel Daftar Dokumen (GLASSMORPHISM) */}
-            <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-8">
-              <h3 className="text-sm font-bold text-gray-900 mb-4">
-                Daftar dokumen
-              </h3>
+          <div className="overflow-x-auto border border-gray-100 rounded-xl bg-white/50">
+            <table className="w-full text-left border-collapse whitespace-nowrap">
+              <thead>
+                <tr className="border-b border-gray-100 bg-gray-50/80 text-[10px] text-gray-400 font-bold uppercase tracking-wider">
+                  <th className="py-3 px-4">KEGIATAN</th>
+                  <th className="py-3 px-4">DOKUMEN</th>
+                  <th className="py-3 px-4">TAHUN AKADEMIK</th>
+                  <th className="py-3 px-4 text-center">STATUS MPM</th>
+                  <th className="py-3 px-4 text-center">STATUS BIRO</th>
+                  <th className="py-3 px-4 text-right">AKSI</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 text-xs">
+                {filteredDokumen.length > 0 ? (
+                  filteredDokumen.map((doc) => (
+                    <tr key={doc.id} className="hover:bg-white/60 transition">
+                      <td className="py-3.5 px-4 font-bold text-gray-900">
+                        {doc.kegiatan}
+                      </td>
+                      <td className="py-3.5 px-4 text-gray-600">
+                        {doc.dokumen}
+                      </td>
+                      <td className="py-3.5 px-4 text-gray-500">
+                        {doc.tahunAkademik}
+                      </td>
+                      {/* STATUS MPM */}
+                      <td className="py-3.5 px-4 text-center">
+                        <span
+                          className={`inline-block px-3 py-1 text-[11px] font-semibold rounded-full ${
+                            doc.statusMPM === 'Menunggu'
+                              ? 'bg-amber-100 text-amber-800'
+                              : doc.statusMPM === 'Diteruskan'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : doc.statusMPM === 'Revisi'
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : 'bg-gray-100 text-gray-600'
+                          }`}
+                        >
+                          {doc.statusMPM}
+                        </span>
+                      </td>
 
-              <div className="overflow-x-auto border border-gray-100 rounded-xl bg-white/50">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-gray-100 bg-gray-50/80 text-[10px] text-gray-400 font-bold uppercase tracking-wider">
-                      <th className="py-3 px-4">KEGIATAN</th>
-                      <th className="py-3 px-4">DOKUMEN</th>
-                      <th className="py-3 px-4">TAHUN AKADEMIK</th>
-                      <th className="py-3 px-4 text-center">STATUS MPM</th>
-                      <th className="py-3 px-4 text-center">STATUS BIRO</th>
-                      <th className="py-3 px-4 text-right">AKSI</th>
+                      {/* STATUS BIRO */}
+                      <td className="py-3.5 px-4 text-center">
+                        <span
+                          className={`inline-block px-3 py-1 text-[11px] font-semibold rounded-full ${
+                            doc.statusBiro === 'Menunggu'
+                              ? 'bg-amber-100 text-amber-800'
+                              : doc.statusBiro === 'Disetujui'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : doc.statusBiro === 'Revisi'
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : doc.statusBiro === 'Ditolak'
+                                    ? 'bg-red-100 text-red-700'
+                                    : 'bg-gray-100 text-gray-600'
+                          }`}
+                        >
+                          {doc.statusBiro}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          onClick={() => handlePeriksa(doc)}
+                          className="text-blue-600 hover:text-blue-800 font-bold text-xs cursor-pointer transition underline-offset-2 hover:underline"
+                        >
+                          Lihat Detail
+                        </button>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 text-xs">
-                    {filteredDokumen.length > 0 ? (
-                      filteredDokumen.map((doc) => (
-                        <tr key={doc.id} className="hover:bg-white/60 transition">
-                          <td className="py-3.5 px-4 font-bold text-gray-900">
-                            {doc.kegiatan}
-                          </td>
-                          <td className="py-3.5 px-4 text-gray-600">
-                            {doc.dokumen}
-                          </td>
-                          <td className="py-3.5 px-4 text-gray-500">
-                            {doc.tahunAkademik}
-                          </td>
-                          {/* STATUS MPM */}
-                          <td className="py-3.5 px-4 text-center">
-                            <span
-                              className={`inline-block px-3 py-1 text-[11px] font-semibold rounded-full ${
-                                doc.statusMPM === 'Menunggu'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : doc.statusMPM === 'Diteruskan'
-                                    ? 'bg-emerald-100 text-emerald-700'
-                                    : doc.statusMPM === 'Revisi'
-                                      ? 'bg-blue-100 text-blue-700'
-                                      : 'bg-gray-100 text-gray-600'
-                              }`}
-                            >
-                              {doc.statusMPM}
-                            </span>
-                          </td>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-gray-400">
+                      Tidak ada dokumen untuk tahun akademik {tahunAkademik}.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
 
-                          {/* STATUS BIRO */}
-                          <td className="py-3.5 px-4 text-center">
-                            <span
-                              className={`inline-block px-3 py-1 text-[11px] font-semibold rounded-full ${
-                                doc.statusBiro === 'Menunggu'
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : doc.statusBiro === 'Disetujui'
-                                    ? 'bg-emerald-100 text-emerald-700'
-                                    : doc.statusBiro === 'Revisi'
-                                      ? 'bg-blue-100 text-blue-700'
-                                      : doc.statusBiro === 'Ditolak'
-                                        ? 'bg-red-100 text-red-700'
-                                        : 'bg-gray-100 text-gray-600'
-                              }`}
-                            >
-                              {doc.statusBiro}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 text-right">
-                            <button
-                              onClick={() => handlePeriksa(doc)}
-                              className="text-blue-600 hover:text-blue-800 font-bold text-xs cursor-pointer transition underline-offset-2 hover:underline"
-                            >
-                              Lihat Detail
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan={6} className="py-8 text-center text-gray-400">
-                          Tidak ada dokumen untuk tahun akademik {tahunAkademik}.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+        {/* ================= FOOTER BAWAH (TANPA BLOK KONTAK KAMPUS) ================= */}
+        <footer className="mt-auto pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo sibeo.jpeg"
+              alt="Logo SI-BEO"
+              className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
+            />
+            <div>
+              <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
+              <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
             </div>
           </div>
 
-          {/* ================= FOOTER BAWAH (TANPA BLOK KONTAK KAMPUS) ================= */}
-          <footer className="pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4">
-            <div className="flex items-center gap-3">
-              <img 
-                src="/logo sibeo.jpeg" 
-                alt="Logo SI-BEO" 
-                className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
-              />
-              <div>
-                <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
-                <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
-              </div>
-            </div>
-
-            <div className="text-center md:text-right text-xs text-gray-400">
-              <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
-            </div>
-          </footer>
-        </main>
-      </div>
+          <div className="text-center md:text-right text-xs text-gray-400">
+            <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
+          </div>
+        </footer>
+      </main>
 
       {/* ================= MODAL DETAIL PEMERIKSAAN DOKUMEN ================= */}
       {showModal && selectedDokumen && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex justify-center items-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4 animate-in fade-in zoom-in duration-200 border border-gray-100">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4 animate-in fade-in zoom-in duration-200 border border-gray-100 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b border-gray-100 pb-3">
               <div>
                 <h3 className="text-base font-bold text-gray-900">Detail Dokumen</h3>
                 <p className="text-xs text-gray-500">{selectedDokumen.kegiatan}</p>
               </div>
-              <button 
+              <button
                 onClick={() => setShowModal(false)}
                 className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition cursor-pointer"
               >
@@ -370,7 +369,7 @@ const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
                     <span className="text-base">📄</span>
                     <span className="font-medium text-gray-800">{selectedDokumen.fileUrl}</span>
                   </div>
-                  <button 
+                  <button
                     onClick={() => alert(`Mengunduh berkas: ${selectedDokumen.fileUrl}`)}
                     className="px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg text-[11px] transition cursor-pointer"
                   >
@@ -378,9 +377,8 @@ const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
                   </button>
                 </div>
 
-
                 {/* ================= RIWAYAT VERSI DOKUMEN ================= */}
-                <div>
+                <div className="mt-4">
                   <div className="flex justify-between items-center mb-2">
                     <label className="block text-gray-600 font-bold">
                       Riwayat Versi Dokumen
@@ -459,16 +457,14 @@ const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
               </div>
             </div>
 
-            
             <div className="flex justify-between items-center pt-3 border-t border-gray-100">
-
-            {(
-              !selectedDokumen.terkunci &&
-              (selectedDokumen.statusBiro === 'Revisi' ||
-                (selectedDokumen.dokumen === 'Proposal' &&
-                  selectedDokumen.statusBiro === 'Belum Dikirim' &&
-                  selectedDokumen.statusMPM === 'Revisi'))
-            ) ? (
+              {(
+                !selectedDokumen.terkunci &&
+                (selectedDokumen.statusBiro === 'Revisi' ||
+                  (selectedDokumen.dokumen === 'Proposal' &&
+                    selectedDokumen.statusBiro === 'Belum Dikirim' &&
+                    selectedDokumen.statusMPM === 'Revisi'))
+              ) ? (
                 <button
                   onClick={() => {
                     const prefix = window.location.pathname.split('/')[1] || 'ormawa';
@@ -496,7 +492,6 @@ const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
         </div>
       )}
 
-    
       {/* ================= MODAL TAMBAH DOKUMEN ================= */}
       {showTambahModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex justify-center items-center z-50 p-4">
@@ -605,6 +600,39 @@ const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
         </div>
       )}
 
+      {/* ================= MODAL KONFIRMASI LOGOUT ================= */}
+      {isLogoutModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center animate-in fade-in zoom-in duration-200 border border-gray-100">
+            <div className="my-3 flex justify-center">
+              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
+                🚪
+              </div>
+            </div>
+            <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
+            <p className="text-xs text-gray-500 mb-5 px-2">
+              Apakah Anda yakin ingin keluar dari sesi admin <br />
+              <span className="font-bold text-gray-800">{pengirimAktif} SI-BEO</span>?
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setIsLogoutModalOpen(false)}
+                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
+              >
+                Ya, Keluar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

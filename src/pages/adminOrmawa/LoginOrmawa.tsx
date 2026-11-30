@@ -20,7 +20,7 @@ export const LoginOrmawa: React.FC = () => {
 
       if (role && identifier.trim().length > 0) {
         startSession(role as 'bem' | 'bpm' | 'mpm');
-        window.location.href = role === 'mpm' ? '/mpm/pengumpulan-laporan' : `/${role}/dashboard`;
+        window.location.href = `/${role}/dashboard`;
       } else {
         setError('Email/username atau kata sandi tidak valid. Gunakan sandi BEM: bem123, BPM: bpm123, atau MPM: mpm123.');
         setLoading(false);
@@ -31,14 +31,14 @@ export const LoginOrmawa: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center items-center p-4">
       <div className="w-full max-w-4xl bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col md:flex-row min-h-[580px]">
-        
+
         {/* SISI KIRI: FORM LOGIN ORMAWA */}
         <div className="w-full md:w-7/12 p-8 md:p-12 flex flex-col justify-between relative bg-white order-1">
-          
+
           {/* Header Kiri: Tombol Kembali di Pojok Kiri & Badge di Geser ke Kanan */}
           <div className="absolute top-6 left-6 right-6 md:left-8 md:right-12 flex justify-between items-center">
-            <Link 
-              to="/" 
+            <Link
+              to="/"
               title="Kembali ke Beranda Visitor"
               className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 flex items-center justify-center shadow-sm transition duration-200 cursor-pointer"
             >
@@ -54,7 +54,7 @@ export const LoginOrmawa: React.FC = () => {
           <div className="flex flex-col items-center mt-12">
             {/* Logo kampus di atas form */}
             <img
-              src="/logo.jpg" 
+              src="/logo.jpg"
               alt="Logo Kampus"
               className="w-20 h-20 object-contain mb-6 rounded-xl bg-white p-1 shadow border border-gray-100"
             />
@@ -179,7 +179,7 @@ export const LoginOrmawa: React.FC = () => {
             <div className="flex items-start gap-3">
               <GraduationCap className="w-5 h-5 text-blue-300 shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs font-semibold">Pengajuan & Laporan</p>
+                <p className="text-xs font-semibold">Pengajuan &amp; Laporan</p>
                 <p className="text-[11px] text-blue-200">Unggah proposal dan pertanggungjawaban</p>
               </div>
             </div>

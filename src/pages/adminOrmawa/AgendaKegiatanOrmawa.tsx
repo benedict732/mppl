@@ -6,6 +6,7 @@ import {
   ambilSemuaDokumen,
   perbaruiAgenda,
 } from '../../utils/dokumenStorage';
+import { endSession } from '../../utils/authStorage';
 
 const getRoleAktif = (): RolePengirim => {
   const prefix = window.location.pathname.split('/')[1];
@@ -53,6 +54,7 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
   const [pencarian, setPencarian] = useState('');
   const [agendaTerpilih, setAgendaTerpilih] = useState<AgendaKegiatan | null>(null);
   const [agendaUntukDiselesaikan, setAgendaUntukDiselesaikan] = useState<AgendaKegiatan | null>(null);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const muatData = useCallback(() => {
     setDaftarAgenda(ambilSemuaAgenda().filter((agenda) => agenda.pengirim === roleAktif));
@@ -64,6 +66,11 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
     window.addEventListener('storage', muatData);
     return () => window.removeEventListener('storage', muatData);
   }, [muatData]);
+
+  const handleLogout = () => {
+    endSession();
+    window.location.href = '/ormawa/login';
+  };
 
   const dokumenById = useMemo(
     () => new Map(daftarDokumen.map((dokumen) => [dokumen.id, dokumen])),
@@ -119,23 +126,26 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
     : undefined;
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex font-sans text-gray-800">
-      <SidebarAdmin currentMenu="agenda-kegiatan" />
+    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+      <SidebarAdmin
+        currentMenu="agenda-kegiatan"
+        onLogoutClick={() => setIsLogoutModalOpen(true)}
+      />
 
-      <main className="flex-1 p-6 md:p-8 overflow-y-auto">
-        <div className="mb-6">
+      <main className="flex-1 min-w-0 h-full overflow-y-auto p-6 md:p-8 flex flex-col">
+        <div className="mb-6 shrink-0">
           <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">
             PENGELOLAAN / KEGIATAN
           </p>
-          <h1 className="text-xl font-bold text-gray-900">Agenda &amp; Kegiatan</h1>
+          <h1 className="text-xl font-bold text-gray-900">Kegiatan</h1>
           <p className="text-xs text-gray-500 mt-1">
             Daftar kegiatan {roleAktif} yang telah disetujui oleh Biro Kemahasiswaan.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 shrink-0">
           <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-            <p className="text-xs text-gray-500">Total Agenda</p>
+            <p className="text-xs text-gray-500">Total Kegiatan</p>
             <p className="text-2xl font-bold text-gray-900 mt-1">{daftarAgenda.length}</p>
           </div>
           <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
@@ -148,11 +158,11 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
           </div>
         </div>
 
-        <section className="bg-white p-5 md:p-6 rounded-2xl border border-gray-100 shadow-sm">
+        <section className="bg-white p-5 md:p-6 rounded-2xl border border-gray-100 shadow-sm mb-20 shrink-0">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
             <div>
-              <h2 className="text-sm font-bold text-gray-900">Daftar Agenda &amp; Kegiatan</h2>
-              <p className="text-xs text-gray-500 mt-1">Agenda dibuat otomatis setelah proposal disetujui Biro.</p>
+              <h2 className="text-sm font-bold text-gray-900">Daftar Kegiatan</h2>
+              <p className="text-xs text-gray-500 mt-1">Kegiatan dibuat otomatis setelah proposal disetujui Biro.</p>
             </div>
             <input
               type="search"
@@ -167,7 +177,7 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
             <table className="w-full text-left border-collapse min-w-[760px]">
               <thead>
                 <tr className="bg-gray-50 text-[10px] text-gray-500 uppercase tracking-wider">
-                  <th className="py-3 px-4">Nama Agenda/Kegiatan</th>
+                  <th className="py-3 px-4">Nama Kegiatan</th>
                   <th className="py-3 px-4">Tanggal &amp; Waktu</th>
                   <th className="py-3 px-4">Lokasi</th>
                   <th className="py-3 px-4 text-center">Status Kegiatan</th>
@@ -184,7 +194,12 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
                   return (
                     <tr key={agenda.id} className="hover:bg-gray-50/70">
                       <td className="py-4 px-4 font-semibold text-gray-900">{agenda.kegiatan}</td>
-                      <td className="py-4 px-4 text-gray-600"><p>{formatTanggal(agenda.tanggalPelaksanaan)}</p><p className="text-[11px] text-gray-500 mt-1">{agenda.waktuMulai && agenda.waktuSelesai ? `${agenda.waktuMulai}–${agenda.waktuSelesai} WITA` : 'Waktu belum tersedia'}</p></td>
+                      <td className="py-4 px-4 text-gray-600">
+                        <p>{formatTanggal(agenda.tanggalPelaksanaan)}</p>
+                        <p className="text-[11px] text-gray-500 mt-1">
+                          {agenda.waktuMulai && agenda.waktuSelesai ? `${agenda.waktuMulai}–${agenda.waktuSelesai} WITA` : 'Waktu belum tersedia'}
+                        </p>
+                      </td>
                       <td className="py-4 px-4 text-gray-600">{agenda.lokasi || '-'}</td>
                       <td className="py-4 px-4 text-center">
                         <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-semibold ${badgeStatus(agenda.statusKegiatan)}`}>
@@ -201,7 +216,7 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setAgendaTerpilih(agenda)}
-                            className="px-3 py-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold"
+                            className="px-3 py-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold cursor-pointer"
                           >
                             Detail
                           </button>
@@ -209,7 +224,7 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setAgendaUntukDiselesaikan(agenda)}
-                              className="px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold"
+                              className="px-3 py-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold cursor-pointer"
                             >
                               Selesaikan
                             </button>
@@ -222,8 +237,8 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
                   <tr>
                     <td colSpan={6} className="py-12 px-4 text-center text-gray-500">
                       {pencarian
-                        ? 'Tidak ada agenda yang sesuai dengan pencarian.'
-                        : 'Belum ada agenda kegiatan. Agenda akan muncul setelah proposal disetujui Biro.'}
+                        ? 'Tidak ada kegiatan yang sesuai dengan pencarian.'
+                        : 'Belum ada kegiatan. Kegiatan akan muncul setelah proposal disetujui Biro.'}
                     </td>
                   </tr>
                 )}
@@ -231,6 +246,19 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
             </table>
           </div>
         </section>
+
+        <footer className="mt-auto pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
+          <div className="flex items-center gap-3">
+            <img src="/logo sibeo.jpeg" alt="Logo SI-BEO" className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100" />
+            <div>
+              <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
+              <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
+            </div>
+          </div>
+          <div className="text-center md:text-right text-xs text-gray-400">
+            <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
+          </div>
+        </footer>
       </main>
 
       {agendaTerpilih && (
@@ -238,16 +266,17 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
           <div className="bg-white w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-xl p-6" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-gray-400 font-bold">Detail Agenda</p>
+                <p className="text-[10px] uppercase tracking-widest text-gray-400 font-bold">Detail Kegiatan</p>
                 <h2 className="text-lg font-bold text-gray-900 mt-1">{agendaTerpilih.kegiatan}</h2>
               </div>
-              <button type="button" onClick={() => setAgendaTerpilih(null)} className="text-gray-400 hover:text-gray-700 text-xl">×</button>
+              <button type="button" onClick={() => setAgendaTerpilih(null)} className="text-gray-400 hover:text-gray-700 text-xl cursor-pointer">×</button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs mb-6">
               <div><p className="text-gray-400 mb-1">Penyelenggara</p><p className="font-semibold">{agendaTerpilih.pengirim}</p></div>
               <div><p className="text-gray-400 mb-1">Tanggal Pelaksanaan</p><p className="font-semibold">{formatTanggal(agendaTerpilih.tanggalPelaksanaan)}</p></div>
-              <div><p className="text-gray-400 mb-1">Waktu Pelaksanaan</p><p className="font-semibold">{agendaTerpilih.waktuMulai && agendaTerpilih.waktuSelesai ? `${agendaTerpilih.waktuMulai}–${agendaTerpilih.waktuSelesai} WITA` : 'Belum tersedia'}</p></div><div><p className="text-gray-400 mb-1">Lokasi</p><p className="font-semibold">{agendaTerpilih.lokasi || '-'}</p></div>
+              <div><p className="text-gray-400 mb-1">Waktu Pelaksanaan</p><p className="font-semibold">{agendaTerpilih.waktuMulai && agendaTerpilih.waktuSelesai ? `${agendaTerpilih.waktuMulai}–${agendaTerpilih.waktuSelesai} WITA` : 'Belum tersedia'}</p></div>
+              <div><p className="text-gray-400 mb-1">Lokasi</p><p className="font-semibold">{agendaTerpilih.lokasi || '-'}</p></div>
               <div><p className="text-gray-400 mb-1">Tahun Akademik</p><p className="font-semibold">{agendaTerpilih.tahunAkademik}</p></div>
               <div><p className="text-gray-400 mb-1">Status Kegiatan</p><span className={`inline-block px-3 py-1 rounded-full font-semibold ${badgeStatus(agendaTerpilih.statusKegiatan)}`}>{agendaTerpilih.statusKegiatan}</span></div>
               <div><p className="text-gray-400 mb-1">Status Laporan</p><span className={`inline-block px-3 py-1 rounded-full font-semibold ${badgeStatus(statusLaporan(laporanTerpilih))}`}>{statusLaporan(laporanTerpilih)}</span></div>
@@ -286,7 +315,7 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
             </div>
 
             <div className="flex justify-end mt-6">
-              <button type="button" onClick={() => setAgendaTerpilih(null)} className="px-5 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-semibold hover:bg-gray-200">Tutup</button>
+              <button type="button" onClick={() => setAgendaTerpilih(null)} className="px-5 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-semibold hover:bg-gray-200 cursor-pointer">Tutup</button>
             </div>
           </div>
         </div>
@@ -300,8 +329,42 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
               Apakah kegiatan <strong>{agendaUntukDiselesaikan.kegiatan}</strong> sudah selesai dilaksanakan? Status ini tidak dapat dikembalikan menjadi Belum Selesai.
             </p>
             <div className="flex justify-end gap-2 mt-6">
-              <button type="button" onClick={() => setAgendaUntukDiselesaikan(null)} className="px-4 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-semibold">Batal</button>
-              <button type="button" onClick={handleTandaiSelesai} className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Ya, Selesaikan</button>
+              <button type="button" onClick={() => setAgendaUntukDiselesaikan(null)} className="px-4 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-semibold cursor-pointer">Batal</button>
+              <button type="button" onClick={handleTandaiSelesai} className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 cursor-pointer">Ya, Selesaikan</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL KONFIRMASI LOGOUT ================= */}
+      {isLogoutModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center animate-in fade-in zoom-in duration-200 border border-gray-100">
+            <div className="my-3 flex justify-center">
+              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
+                🚪
+              </div>
+            </div>
+            <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
+            <p className="text-xs text-gray-500 mb-5 px-2">
+              Apakah Anda yakin ingin keluar dari sesi admin <br />
+              <span className="font-bold text-gray-800">{roleAktif} SI-BEO</span>?
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setIsLogoutModalOpen(false)}
+                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
+              >
+                Ya, Keluar
+              </button>
             </div>
           </div>
         </div>

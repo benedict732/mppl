@@ -113,7 +113,7 @@ export const DataCalonPenerima: React.FC = () => {
       <div className="flex flex-1">
         
         {/* SIDEBAR KIRI */}
-        <aside className="w-64 bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0">
+        <aside className="sticky top-0 h-screen w-64 bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0">
           <div>
             <div className="flex items-center gap-3 mb-6 px-2 pt-2">
               <img 
@@ -171,7 +171,7 @@ export const DataCalonPenerima: React.FC = () => {
               {/* MENU AGENDA & KEGIATAN YANG BARU DITAMBAHKAN */}
               <a href="/biro/agenda-kegiatan" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
                 <span>📅</span>
-                <span>Agenda & Kegiatan</span>
+                <span>Kegiatan</span>
               </a>
 
               <a href="/biro/proposal" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
@@ -206,7 +206,7 @@ export const DataCalonPenerima: React.FC = () => {
         </aside>
 
         {/* AREA KONTEN UTAMA */}
-        <main className="flex-1 p-8 overflow-y-auto">
+        <main className="flex-1 p-8">
           <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">BEASISWA / BASIS DATA</p>

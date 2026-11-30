@@ -108,212 +108,209 @@ export const ManajemenAkun: React.FC = () => {
   const akunTidakAktif = daftarAkun.filter((item) => item.status === 'Tidak Aktif').length;
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800 relative">
-      <div className="flex flex-1">
-        
-        {/* SIDEBAR KIRI */}
-        <aside className="w-64 bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0">
-          <div>
-            <div className="flex items-center gap-3 mb-6 px-2 pt-2">
-              <img 
-                src="/logo.jpg" 
-                alt="Logo Kampus" 
-                className="w-9 h-9 object-contain rounded-lg shrink-0 bg-white p-0.5 shadow"
-              />
-              <div>
-                <span className="text-[10px] font-bold text-blue-300 tracking-wider uppercase block">
-                  KEMAHASISWAAN
-                </span>
-                <span className="text-xs text-gray-400 block mt-0.5">Portal Manajemen</span>
-              </div>
-            </div>
+    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
 
-            <nav className="space-y-1 text-xs">
-              <a href="/biro/dashboard" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>📊</span>
-                <span>Dashboard</span>
-              </a>
-
-              <div>
-                <button
-                  onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
-                  className="w-full flex items-center justify-between px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg text-left transition cursor-pointer"
-                >
-                  <div className="flex items-center gap-3">
-                    <span>🎓</span>
-                    <span>Data Beasiswa</span>
-                  </div>
-                  <span className="text-[10px]">{isBeasiswaOpen ? '▲' : '▼'}</span>
-                </button>
-
-                {isBeasiswaOpen && (
-                  <div className="ml-6 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
-                    <a href="/biro/beasiswa/penerima" className="block py-1.5 px-2 text-xs text-gray-300 hover:text-white transition">› Data Penerima</a>
-                    <a href="/biro/beasiswa/calon" className="block py-1.5 px-2 text-xs text-gray-300 hover:text-white transition">› Data Calon Penerima</a>
-                  </div>
-                )}
-              </div>
-
-              <a href="/biro/ormawa" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>👥</span>
-                <span>Data Ormawa</span>
-              </a>
-              <a href="/biro/pengumuman" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>📢</span>
-                <span>Pengumuman</span>
-              </a>
-
-              <a href="/biro/agenda-kegiatan" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>📅</span>
-                <span>Agenda & Kegiatan</span>
-              </a>
-
-
-              <a href="/biro/proposal" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>📄</span>
-                <span>Proposal & Laporan</span>
-              </a>
-
-              <a href="/biro/manajemen-akun" className="flex items-center gap-3 px-3 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition">
-                <span>👤</span>
-                <span>Manajemen Akun</span>
-              </a>
-              <a href="/biro/kelola-profil" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>✏️</span>
-                <span>Kelola Profil</span>
-              </a>
-              <a href="/biro/struktur" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>🌿</span>
-                <span>Struktur Kepengurusan</span>
-              </a>
-            </nav>
-          </div>
-
-          <div className="pt-4 border-t border-gray-700/50">
-            <button 
-              onClick={() => setIsLogoutModalOpen(true)}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
-            >
-              <span>🚪</span>
-              <span>Logout</span>
-            </button>
-          </div>
-        </aside>
-
-        {/* AREA KONTEN UTAMA */}
-        <main className="flex-1 p-8 overflow-y-auto">
-          {/* HEADER UTAMA */}
-          <div className="flex justify-between items-center mb-6">
+      {/* SIDEBAR KIRI (TETAP / STILL) */}
+      <aside className="w-64 h-full bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0 overflow-hidden">
+        <div>
+          <div className="flex items-center gap-3 mb-6 px-2 pt-2">
+            <img
+              src="/logo.jpg"
+              alt="Logo Kampus"
+              className="w-9 h-9 object-contain rounded-lg shrink-0 bg-white p-0.5 shadow"
+            />
             <div>
-              <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">BIRO / MANAJEMEN AKUN</p>
-              <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Manajemen Akun</h1>
-              <p className="text-xs text-gray-500 mt-0.5">Kelola akun Admin Ormawa dan atur status akses ke sistem SI-BEO.</p>
-            </div>
-
-            <button
-              onClick={() => {
-                setAddForm({ namaOrmawa: '', email: '', status: 'Aktif' });
-                setIsAddModalOpen(true);
-              }}
-              className="px-4 py-2.5 bg-[#0B2545] hover:bg-[#133763] text-white text-xs font-semibold rounded-xl shadow transition cursor-pointer"
-            >
-              Tambah Akun
-            </button>
-          </div>
-
-          {/* KARTU RINGKASAN AKUN */}
-          <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="px-4">
-              <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">TOTAL AKUN</p>
-              <p className="text-3xl font-extrabold text-gray-900 mt-2">{totalAkun}</p>
-              <p className="text-xs text-gray-500 mt-0.5">Akun terdaftar</p>
-            </div>
-            <div className="px-4 pt-4 md:pt-0 border-t md:border-t-0 md:border-l border-gray-100">
-              <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">AKUN AKTIF</p>
-              <p className="text-3xl font-extrabold text-emerald-600 mt-2">{akunAktif}</p>
-              <p className="text-xs text-gray-500 mt-0.5">Dapat mengakses sistem</p>
-            </div>
-            <div className="px-4 pt-4 md:pt-0 border-t md:border-t-0 md:border-l border-gray-100">
-              <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">TIDAK AKTIF</p>
-              <p className="text-3xl font-extrabold text-amber-600 mt-2">{akunTidakAktif}</p>
-              <p className="text-xs text-gray-500 mt-0.5">Akses ditangguhkan</p>
+              <span className="text-[10px] font-bold text-blue-300 tracking-wider uppercase block">
+                KEMAHASISWAAN
+              </span>
+              <span className="text-xs text-gray-400 block mt-0.5">Portal Manajemen</span>
             </div>
           </div>
 
-          {/* TABEL DAFTAR AKUN ADMIN ORMAWA */}
-          <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-8">
-            <div className="mb-4">
-              <h3 className="text-sm font-bold text-gray-900">Daftar Akun Admin Ormawa</h3>
-              <p className="text-[11px] text-gray-400 mt-0.5">Kelola akses akun administrator setiap organisasi mahasiswa.</p>
+          <nav className="space-y-1 text-xs">
+            <a href="/biro/dashboard" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
+              <span>📊</span>
+              <span>Dashboard</span>
+            </a>
+
+            <div>
+              <button
+                onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
+                className="w-full flex items-center justify-between px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg text-left transition cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <span>🎓</span>
+                  <span>Data Beasiswa</span>
+                </div>
+                <span className="text-[10px]">{isBeasiswaOpen ? '▲' : '▼'}</span>
+              </button>
+
+              {isBeasiswaOpen && (
+                <div className="ml-6 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
+                  <a href="/biro/beasiswa/penerima" className="block py-1.5 px-2 text-xs text-gray-300 hover:text-white transition">› Data Penerima</a>
+                  <a href="/biro/beasiswa/calon" className="block py-1.5 px-2 text-xs text-gray-300 hover:text-white transition">› Data Calon Penerima</a>
+                </div>
+              )}
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-gray-50/80 text-gray-500 font-semibold uppercase text-[10px]">
-                  <tr>
-                    <th className="p-3">ORMAWA</th>
-                    <th className="p-3">EMAIL</th>
-                    <th className="p-3">STATUS AKUN</th>
-                    <th className="p-3 text-center">AKSI</th>
+            <a href="/biro/ormawa" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
+              <span>👥</span>
+              <span>Data Ormawa</span>
+            </a>
+            <a href="/biro/pengumuman" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
+              <span>📢</span>
+              <span>Pengumuman</span>
+            </a>
+
+            <a href="/biro/agenda-kegiatan" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
+              <span>📅</span>
+              <span>Kegiatan</span>
+            </a>
+
+            <a href="/biro/proposal" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
+              <span>📄</span>
+              <span>Proposal &amp; Laporan</span>
+            </a>
+
+            <a href="/biro/manajemen-akun" className="flex items-center gap-3 px-3 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition">
+              <span>👤</span>
+              <span>Manajemen Akun</span>
+            </a>
+            <a href="/biro/kelola-profil" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
+              <span>✏️</span>
+              <span>Kelola Profil</span>
+            </a>
+            <a href="/biro/struktur" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
+              <span>🌿</span>
+              <span>Struktur Kepengurusan</span>
+            </a>
+          </nav>
+        </div>
+
+        <div className="pt-4 border-t border-gray-700/50">
+          <button
+            onClick={() => setIsLogoutModalOpen(true)}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
+          >
+            <span>🚪</span>
+            <span>Logout</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* AREA KONTEN UTAMA (HANYA BAGIAN INI YANG SCROLL VERTIKAL) */}
+      <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
+        {/* HEADER UTAMA */}
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">BIRO / MANAJEMEN AKUN</p>
+            <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Manajemen Akun</h1>
+            <p className="text-xs text-gray-500 mt-0.5">Kelola akun Admin Ormawa dan atur status akses ke sistem SI-BEO.</p>
+          </div>
+
+          <button
+            onClick={() => {
+              setAddForm({ namaOrmawa: '', email: '', status: 'Aktif' });
+              setIsAddModalOpen(true);
+            }}
+            className="px-4 py-2.5 bg-[#0B2545] hover:bg-[#133763] text-white text-xs font-semibold rounded-xl shadow transition cursor-pointer"
+          >
+            Tambah Akun
+          </button>
+        </div>
+
+        {/* KARTU RINGKASAN AKUN */}
+        <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="px-4">
+            <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">TOTAL AKUN</p>
+            <p className="text-3xl font-extrabold text-gray-900 mt-2">{totalAkun}</p>
+            <p className="text-xs text-gray-500 mt-0.5">Akun terdaftar</p>
+          </div>
+          <div className="px-4 pt-4 md:pt-0 border-t md:border-t-0 md:border-l border-gray-100">
+            <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">AKUN AKTIF</p>
+            <p className="text-3xl font-extrabold text-emerald-600 mt-2">{akunAktif}</p>
+            <p className="text-xs text-gray-500 mt-0.5">Dapat mengakses sistem</p>
+          </div>
+          <div className="px-4 pt-4 md:pt-0 border-t md:border-t-0 md:border-l border-gray-100">
+            <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">TIDAK AKTIF</p>
+            <p className="text-3xl font-extrabold text-amber-600 mt-2">{akunTidakAktif}</p>
+            <p className="text-xs text-gray-500 mt-0.5">Akses ditangguhkan</p>
+          </div>
+        </div>
+
+        {/* TABEL DAFTAR AKUN ADMIN ORMAWA */}
+        <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-24">
+          <div className="mb-4">
+            <h3 className="text-sm font-bold text-gray-900">Daftar Akun Admin Ormawa</h3>
+            <p className="text-[11px] text-gray-400 mt-0.5">Kelola akses akun administrator setiap organisasi mahasiswa.</p>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs whitespace-nowrap">
+              <thead className="bg-gray-50/80 text-gray-500 font-semibold uppercase text-[10px]">
+                <tr>
+                  <th className="p-3">ORMAWA</th>
+                  <th className="p-3">EMAIL</th>
+                  <th className="p-3">STATUS AKUN</th>
+                  <th className="p-3 text-center">AKSI</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {daftarAkun.map((akun) => (
+                  <tr key={akun.id} className="hover:bg-white/60 transition">
+                    <td className="p-3 font-bold text-gray-900">{akun.namaOrmawa}</td>
+                    <td className="p-3 text-gray-600">{akun.email}</td>
+                    <td className="p-3">
+                      <span className={`px-3 py-1 rounded-full text-[10px] font-semibold ${
+                        akun.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                      }`}>
+                        {akun.status}
+                      </span>
+                    </td>
+                    <td className="p-3 text-center">
+                      <div className="flex justify-center items-center gap-1.5">
+                        <button
+                          onClick={() => handleOpenEdit(akun)}
+                          className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs transition cursor-pointer shadow-sm"
+                          title="Edit"
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          onClick={() => handleOpenDelete(akun)}
+                          className="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs transition cursor-pointer shadow-sm"
+                          title="Hapus"
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {daftarAkun.map((akun) => (
-                    <tr key={akun.id} className="hover:bg-white/60 transition">
-                      <td className="p-3 font-bold text-gray-900">{akun.namaOrmawa}</td>
-                      <td className="p-3 text-gray-600">{akun.email}</td>
-                      <td className="p-3">
-                        <span className={`px-3 py-1 rounded-full text-[10px] font-semibold ${
-                          akun.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
-                        }`}>
-                          {akun.status}
-                        </span>
-                      </td>
-                      <td className="p-3 text-center">
-                        <div className="flex justify-center items-center gap-1.5">
-                          <button 
-                            onClick={() => handleOpenEdit(akun)}
-                            className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs transition cursor-pointer shadow-sm"
-                            title="Edit"
-                          >
-                            ✏️
-                          </button>
-                          <button 
-                            onClick={() => handleOpenDelete(akun)}
-                            className="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs transition cursor-pointer shadow-sm"
-                            title="Hapus"
-                          >
-                            🗑️
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* FOOTER BAWAH */}
+        <footer className="mt-auto pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4">
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo sibeo.jpeg"
+              alt="Logo SI-BEO"
+              className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
+            />
+            <div>
+              <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
+              <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
             </div>
           </div>
 
-          {/* FOOTER BAWAH */}
-          <footer className="pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4">
-            <div className="flex items-center gap-3">
-              <img 
-                src="/logo sibeo.jpeg" 
-                alt="Logo SI-BEO" 
-                className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
-              />
-              <div>
-                <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
-                <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
-              </div>
-            </div>
-
-            <div className="text-center md:text-right text-xs text-gray-400">
-              <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
-            </div>
-          </footer>
-        </main>
-      </div>
+          <div className="text-center md:text-right text-xs text-gray-400">
+            <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
+          </div>
+        </footer>
+      </main>
 
       {/* ================= MODAL TAMBAH AKUN ================= */}
       {isAddModalOpen && (
@@ -327,7 +324,7 @@ export const ManajemenAkun: React.FC = () => {
             <form onSubmit={handleSaveAdd} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Ormawa</label>
-                <select 
+                <select
                   value={addForm.namaOrmawa}
                   onChange={(e) => setAddForm({ ...addForm, namaOrmawa: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer"
@@ -342,18 +339,18 @@ export const ManajemenAkun: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Email Resmi</label>
-                <input 
-                  type="email" 
-                  value={addForm.email} 
-                  onChange={(e) => setAddForm({ ...addForm, email: e.target.value })} 
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white" 
-                  required 
+                <input
+                  type="email"
+                  value={addForm.email}
+                  onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                  required
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Status Akun</label>
-                <select 
+                <select
                   value={addForm.status}
                   onChange={(e) => setAddForm({ ...addForm, status: e.target.value as 'Aktif' | 'Tidak Aktif' })}
                   className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer"
@@ -364,15 +361,15 @@ export const ManajemenAkun: React.FC = () => {
               </div>
 
               <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
-                <button 
-                  type="button" 
-                  onClick={() => setIsAddModalOpen(false)} 
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
                   className="px-4 py-2 border border-gray-300 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
                 >
                   Batal
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm cursor-pointer"
                 >
                   Simpan
@@ -395,7 +392,7 @@ export const ManajemenAkun: React.FC = () => {
             <form onSubmit={handleSaveEdit} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Ormawa</label>
-                <select 
+                <select
                   value={editForm.namaOrmawa}
                   onChange={(e) => setEditForm({ ...editForm, namaOrmawa: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer"
@@ -410,18 +407,18 @@ export const ManajemenAkun: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Email Resmi</label>
-                <input 
-                  type="email" 
-                  value={editForm.email} 
-                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} 
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white" 
-                  required 
+                <input
+                  type="email"
+                  value={editForm.email}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                  required
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 mb-1">Status Akun</label>
-                <select 
+                <select
                   value={editForm.status}
                   onChange={(e) => setEditForm({ ...editForm, status: e.target.value as 'Aktif' | 'Tidak Aktif' })}
                   className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer"
@@ -432,15 +429,15 @@ export const ManajemenAkun: React.FC = () => {
               </div>
 
               <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
-                <button 
-                  type="button" 
-                  onClick={() => setIsEditModalOpen(false)} 
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(false)}
                   className="px-4 py-2 border border-gray-300 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
                 >
                   Batal
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm cursor-pointer"
                 >
                   Simpan Perubahan
@@ -466,17 +463,17 @@ export const ManajemenAkun: React.FC = () => {
               <span className="font-bold text-gray-800">"{akunToDelete.namaOrmawa} ({akunToDelete.email})"</span>? Tindakan ini tidak dapat dibatalkan.
             </p>
             <div className="grid grid-cols-2 gap-3">
-              <button 
+              <button
                 onClick={() => {
                   setIsDeleteModalOpen(false);
                   setAkunToDelete(null);
-                }} 
+                }}
                 className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
               >
                 Batal
               </button>
-              <button 
-                onClick={handleConfirmDelete} 
+              <button
+                onClick={handleConfirmDelete}
                 className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
               >
                 Ya, Hapus
@@ -501,14 +498,14 @@ export const ManajemenAkun: React.FC = () => {
               <span className="font-bold text-gray-800">Biro Kemahasiswaan SI-BEO</span>?
             </p>
             <div className="grid grid-cols-2 gap-3">
-              <button 
-                onClick={() => setIsLogoutModalOpen(false)} 
+              <button
+                onClick={() => setIsLogoutModalOpen(false)}
                 className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
               >
                 Batal
               </button>
-              <button 
-                onClick={handleLogout} 
+              <button
+                onClick={handleLogout}
                 className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
               >
                 Ya, Keluar

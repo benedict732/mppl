@@ -614,4 +614,3 @@ export const Pengumpulan: React.FC = () => {
 };
 
 export default Pengumpulan;
-

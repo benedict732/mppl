@@ -120,11 +120,11 @@ function App() {
         <Route path="/beasiswa/detail" element={<ProfilBeasiswa />} />
         <Route path="/ormawa" element={<Ormawa />} />
         <Route path="/ormawa/profil" element={<ProfilOrmawa />} />
-        
+
         {/* Rute Kegiatan & Agenda Visitor */}
         <Route path="/kegiatan-agenda" element={<KegiatanAgenda />} />
         <Route path="/kegiatan-agenda/detail" element={<DetailKegiatanVisitor />} />
-        
+
         {/* Redirect kompatibilitas path lama */}
         <Route path="/berita-kegiatan" element={<Navigate to="/kegiatan-agenda" replace />} />
         <Route path="/berita" element={<Navigate to="/kegiatan-agenda" replace />} />
@@ -155,15 +155,7 @@ function App() {
         {/* ================= HAK AKSES: BEM ================= */}
         <Route path="/bem" element={<Navigate to="/bem/dashboard" replace />} />
         <Route path="/bem/dashboard" element={<RoleGuard role="bem"><DashboardOrmawa /></RoleGuard>} />
-        {/* Data Anggota BEM */}
-        <Route
-          path="/bem/data-anggota-bem"
-          element={
-            <RoleGuard role="bem">
-              <DataAnggotaOrmawa />
-            </RoleGuard>
-          }
-        />
+        <Route path="/bem/data-anggota-bem" element={<RoleGuard role="bem"><DataAnggotaOrmawa /></RoleGuard>} />
         <Route path="/bem/pengumuman" element={<RoleGuard role="bem"><PengumumanOrmawa /></RoleGuard>} />
         <Route path="/bem/agenda-kegiatan" element={<RoleGuard role="bem"><AgendaKegiatanOrmawa /></RoleGuard>} />
         <Route path="/bem/proposal" element={<RoleGuard role="bem"><ProposalLaporanKegiatan /></RoleGuard>} />
@@ -180,15 +172,7 @@ function App() {
         {/* ================= HAK AKSES: BPM ================= */}
         <Route path="/bpm" element={<Navigate to="/bpm/dashboard" replace />} />
         <Route path="/bpm/dashboard" element={<RoleGuard role="bpm"><DashboardOrmawa /></RoleGuard>} />
-        {/* Data Anggota BPM */}
-        <Route
-          path="/bpm/data-anggota-bpm"
-          element={
-            <RoleGuard role="bpm">
-              <DataAnggotaOrmawa />
-            </RoleGuard>
-          }
-        />
+        <Route path="/bpm/data-anggota-bpm" element={<RoleGuard role="bpm"><DataAnggotaOrmawa /></RoleGuard>} />
         <Route path="/bpm/pengumuman" element={<RoleGuard role="bpm"><PengumumanOrmawa /></RoleGuard>} />
         <Route path="/bpm/agenda-kegiatan" element={<RoleGuard role="bpm"><AgendaKegiatanOrmawa /></RoleGuard>} />
         <Route path="/bpm/proposal" element={<RoleGuard role="bpm"><ProposalLaporanKegiatan /></RoleGuard>} />
@@ -221,20 +205,13 @@ function App() {
         {/* ================= HAK AKSES: AKUN MPM ================= */}
         <Route path="/mpm" element={<Navigate to="/mpm/dashboard" replace />} />
         <Route path="/mpm/dashboard" element={<RoleGuard role="mpm"><DashboardOrmawa /></RoleGuard>} />
-        {/* Data Anggota MPM */}
-        <Route
-          path="/mpm/data-anggota-mpm"
-          element={
-            <RoleGuard role="mpm">
-              <DataAnggotaOrmawa />
-            </RoleGuard>
-          }
-        />
+        <Route path="/mpm/data-anggota-mpm" element={<RoleGuard role="mpm"><DataAnggotaOrmawa /></RoleGuard>} />
         <Route path="/mpm/pengumuman" element={<RoleGuard role="mpm"><PengumumanOrmawa /></RoleGuard>} />
         <Route path="/mpm/agenda-kegiatan" element={<RoleGuard role="mpm"><AgendaKegiatanOrmawa /></RoleGuard>} />
         <Route path="/mpm/proposal" element={<RoleGuard role="mpm"><ProposalLaporanKegiatan /></RoleGuard>} />
         <Route path="/mpm/pengumpulan" element={<RoleGuard role="mpm"><PengumpulanLaporanOrmawa /></RoleGuard>} />
         <Route path="/mpm/pengumpulan-laporan" element={<RoleGuard role="mpm"><MPMPengumpulanLaporan /></RoleGuard>} />
+        <Route path="/mpm/laporan-kegiatan" element={<RoleGuard role="mpm"><LaporanKegiatanOrmawa /></RoleGuard>} />
         <Route path="/mpm/detail-kegiatan" element={<RoleGuard role="mpm"><DetailKegiatanAdmin /></RoleGuard>} />
         <Route path="/mpm/struktur" element={<RoleGuard role="mpm"><StrukturKepengurusanOrmawa /></RoleGuard>} />
         <Route path="/mpm/revisi" element={<RoleGuard role="mpm"><RevisiDokumenOrmawa /></RoleGuard>} />

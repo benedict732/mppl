@@ -60,7 +60,7 @@ export const DashboardAdmin: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800">
       <div className="flex flex-1">
-        <aside className="w-64 bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0">
+        <aside className="sticky top-0 h-screen w-64 bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0">
           <div>
             <div className="flex items-center gap-3 mb-6 px-2 pt-2">
               <img src="/logo.jpg" alt="Logo Kampus" className="w-9 h-9 object-contain rounded-lg shrink-0 bg-white p-0.5 shadow" />
@@ -83,7 +83,7 @@ export const DashboardAdmin: React.FC = () => {
               </div>
               <a href="/biro/ormawa" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>👥</span><span>Data Ormawa</span></a>
               <a href="/biro/pengumuman" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>📢</span><span>Pengumuman</span></a>
-              <a href="/biro/agenda-kegiatan" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>📅</span><span>Agenda &amp; Kegiatan</span></a>
+              <a href="/biro/agenda-kegiatan" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>📅</span><span>Kegiatan</span></a>
               <a href="/biro/proposal" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>📄</span><span>Proposal &amp; Laporan</span></a>
               <a href="/biro/manajemen-akun" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>👤</span><span>Manajemen Akun</span></a>
               <a href="/biro/kelola-profil" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>✏️</span><span>Kelola Profil</span></a>
@@ -95,7 +95,7 @@ export const DashboardAdmin: React.FC = () => {
           </div>
         </aside>
 
-        <main className="flex-1 p-8 overflow-y-auto">
+        <main className="flex-1 p-8">
           <div className="mb-4">
             <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">PORTAL / DASHBOARD</p>
             <h1 className="text-xl font-bold text-gray-900">Dashboard Staf Biro</h1>

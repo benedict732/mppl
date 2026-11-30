@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import { ambilAnggotaOrmawa, tambahAnggota, perbaruiAnggota, EVENT_ANGGOTA_UPDATED, type AnggotaOrmawaItem } from '../../utils/anggotaStorage';
+import { endSession } from '../../utils/authStorage';
 
 type AnggotaItem = AnggotaOrmawaItem;
 
@@ -75,6 +76,9 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editAnggota, setEditAnggota] = useState<AnggotaItem | null>(null);
 
+  // State untuk Pop-up Konfirmasi Logout
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -93,6 +97,11 @@ export const DataAnggotaOrmawa: React.FC = () => {
     setCurrentPage(1);
   }, [searchQuery, selectedFakultas, selectedStatusFilter]);
 
+  const handleLogout = () => {
+    endSession();
+    window.location.href = '/ormawa/login';
+  };
+
   const handleOpenEdit = (item: AnggotaItem) => {
     setEditAnggota(item);
     setShowEditModal(true);
@@ -100,14 +109,14 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
   const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-  
+
     if (!editAnggota) return;
-  
+
     if (role !== 'ORMAWA' && editAnggota.ormawa !== role) {
       alert('Anda tidak memiliki akses untuk mengubah anggota organisasi lain.');
       return;
     }
-  
+
     try {
       perbaruiAnggota(editAnggota);
       setDaftarAnggota(ambilAnggotaOrmawa(roleStorage));
@@ -120,7 +129,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-  
+
     if (!roleStorage) {
       alert('Peran Ormawa tidak dikenali. Silakan masuk kembali.');
       return;
@@ -159,21 +168,21 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const filteredData = daftarAnggota.filter(item => {
     // Filter berdasarkan organisasi yang sedang login
     const matchesRole = role === 'ORMAWA' || item.ormawa === role;
-  
+
     // Filter berdasarkan nama
     const matchesSearch =
-      item.nama.toLowerCase().includes(searchQuery.toLowerCase())
-  
+      item.nama.toLowerCase().includes(searchQuery.toLowerCase());
+
     // Filter berdasarkan fakultas
     const matchesFakultas =
       !selectedFakultas ||
       item.fakultas === selectedFakultas;
-  
+
     // Filter berdasarkan status keanggotaan
     const matchesStatus =
       !selectedStatusFilter ||
       item.status === selectedStatusFilter;
-  
+
     return (
       matchesRole &&
       matchesSearch &&
@@ -190,200 +199,200 @@ export const DataAnggotaOrmawa: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800 relative">
-      <div className="flex flex-1">
+    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
 
-        {/* ================= SIDEBAR KIRI (ORMAWA / MPM) ================= */}
-        <SidebarAdmin currentMenu={`data-anggota-${role.toLowerCase()}`} />
+      {/* ================= SIDEBAR KIRI (ORMAWA / MPM) ================= */}
+      <SidebarAdmin
+        currentMenu={`data-anggota-${role.toLowerCase()}`}
+        onLogoutClick={() => setIsLogoutModalOpen(true)}
+      />
 
-        {/* ================= KONTEN UTAMA ================= */}
-        <main className="flex-1 p-8 overflow-y-auto">
+      {/* ================= KONTEN UTAMA ================= */}
+      <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
 
-          <div className="flex justify-between items-center mb-6">
-            <div>
-              <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">ORMAWA / ANGGOTA</p>
-              <h1 className="text-xl font-bold text-gray-900">
-                Data Anggota {role === 'ORMAWA' ? 'Ormawa' : role}
-              </h1>
-            </div>
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="px-4 py-2.5 bg-[#1B437C] hover:bg-blue-900 text-white text-xs font-bold rounded-xl shadow transition flex items-center gap-2 cursor-pointer"
-            >
-              <span>+ Tambah Anggota</span>
-            </button>
+        <div className="flex justify-between items-center mb-6 shrink-0">
+          <div>
+            <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">ORMAWA / ANGGOTA</p>
+            <h1 className="text-xl font-bold text-gray-900">
+              Data Anggota {role === 'ORMAWA' ? 'Ormawa' : role}
+            </h1>
+          </div>
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="px-4 py-2.5 bg-[#1B437C] hover:bg-blue-900 text-white text-xs font-bold rounded-xl shadow transition flex items-center gap-2 cursor-pointer"
+          >
+            <span>Tambah Anggota</span>
+          </button>
+        </div>
+
+        {/* Card Box Utama Pencarian & Filter (GLASSMORPHISM) */}
+        <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-6 space-y-4 shrink-0">
+          <div>
+            <h3 className="text-sm font-bold text-gray-900">Data Anggota Ormawa</h3>
+            <p className="text-xs text-gray-500 mt-0.5">Kelola anggota, jabatan, struktur, dan riwayat kepengurusan tiap ormawa.</p>
           </div>
 
-          {/* Card Box Utama Pencarian & Filter (GLASSMORPHISM) */}
-          <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-6 space-y-4">
-            <div>
-              <h3 className="text-sm font-bold text-gray-900">Data Anggota Ormawa</h3>
-              <p className="text-xs text-gray-500 mt-0.5">Kelola anggota, jabatan, struktur, dan riwayat kepengurusan tiap ormawa.</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-              <div className="md:col-span-7">
-                <label className="block text-[11px] font-bold text-gray-700 mb-1">Cari nama anggota</label>
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Masukkan nama anggota..."
-                  className="w-full px-4 py-2 bg-white/90 border border-gray-200/80 rounded-xl text-xs font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="md:col-span-3">
-                <label className="block text-[11px] font-bold text-gray-700 mb-1">Filter</label>
-                <button
-                  onClick={() => setShowFilterModal(true)}
-                  className="w-full px-4 py-2 bg-white/90 border border-gray-200/80 rounded-xl text-xs font-medium text-gray-600 text-left flex justify-between items-center hover:bg-white cursor-pointer"
-                >
-                  <span>Organisasi: {role}</span>
-                  <span>⚙️</span>
-                </button>
-              </div>
-
-              <div className="md:col-span-2">
-                <button
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedStatusFilter('');
-                    setSelectedFakultas('');
-                  }}
-                  className="w-full px-4 py-2 bg-white/90 border border-gray-200/80 hover:bg-white text-gray-700 text-xs font-bold rounded-xl transition cursor-pointer"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Tabel Daftar Anggota (GLASSMORPHISM) */}
-          <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-6">
-            <div className="flex justify-between items-center mb-1">
-              <h3 className="text-sm font-bold text-gray-900">
-                Daftar Anggota
-              </h3>
-
-              <span className="text-xs font-semibold text-[#1B437C] bg-blue-50 border border-blue-100 px-3 py-1.5 rounded-lg">
-                Total Anggota: {filteredData.length} Mahasiswa
-              </span>
-            </div>
-
-            <p className="text-[11px] text-gray-500 mb-4">
-              Data dibagi berdasarkan ormawa
-            </p>
-
-            <div className="overflow-x-auto border border-gray-100 rounded-xl bg-white/50">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gray-50/80 text-[10px] font-bold text-gray-500 uppercase tracking-wider border-b border-gray-100">
-                    <th className="py-3 px-4">NIM</th>
-                    <th className="py-3 px-4">NAMA LENGKAP</th>
-                    <th className="py-3 px-4">SEMESTER</th>
-                    <th className="py-3 px-4">STATUS KEANGGOTAAN</th>
-                    <th className="py-3 px-4">FAKULTAS / PRODI</th>
-                    <th className="py-3 px-4">JABATAN</th>
-                    <th className="py-3 px-4 text-right">AKSI</th>
-                  </tr>
-                </thead>
-                <tbody className="text-xs divide-y divide-gray-100">
-                  {paginatedData.map((item) => (
-                    <tr key={item.id} className="hover:bg-white/60 transition">
-                      <td className="py-3.5 px-4 font-medium text-gray-800">{item.nim}</td>
-                      <td className="py-3.5 px-4 font-bold text-gray-900">{item.nama}</td>
-                      <td className="py-3.5 px-4 text-gray-600">{item.semester}</td>
-                      <td className="py-3.5 px-4">
-                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${item.status === 'AKTIF' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-gray-600">{item.fakultas} / {item.prodi}</td>
-                      <td className="py-3.5 px-4 text-blue-600 font-semibold">{item.jabatan}</td>
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          onClick={() => handleOpenEdit(item)}
-                          className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow transition cursor-pointer inline-flex items-center justify-center"
-                        >
-                          ✏️
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            
-            {/* PAGINATION HANYA PANAH KIRI KANAN */}
-            <div className="flex justify-between items-center mt-6 pt-4 border-t border-gray-100 text-xs text-gray-500">
-              <span>
-                Halaman {currentPage} dari {totalPages || 1}
-              </span>
-
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  className={`w-8 h-8 bg-[#1B437C] text-white rounded-lg flex items-center justify-center shadow-sm transition ${
-                    currentPage === 1
-                      ? 'opacity-40 cursor-not-allowed'
-                      : 'hover:bg-blue-900 cursor-pointer'
-                  }`}
-                >
-                  ◄
-                </button>
-
-                <button
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage >= totalPages || totalPages === 0}
-                  className={`w-8 h-8 bg-[#1B437C] text-white rounded-lg flex items-center justify-center shadow-sm transition ${
-                    currentPage >= totalPages || totalPages === 0
-                      ? 'opacity-40 cursor-not-allowed'
-                      : 'hover:bg-blue-900 cursor-pointer'
-                  }`}
-                >
-                  ►
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Riwayat Kepengurusan Box (GLASSMORPHISM) */}
-          <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-8 flex justify-between items-center">
-            <div>
-              <h3 className="text-sm font-bold text-gray-900">Riwayat kepengurusan</h3>
-              <p className="text-[11px] text-gray-500 mt-0.5">Simpan daftar pengurus dan jabatan per tahun; anggota lama tetap tercatat.</p>
-            </div>
-            <button
-              onClick={() => navigate(`${prefix}/struktur`)}
-              className="px-5 py-2.5 bg-white/90 border border-gray-300 hover:bg-white text-gray-700 text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
-            >
-              Lihat struktur
-            </button>
-          </div>
-
-          {/* FOOTER BAWAH (TANPA BLOK KONTAK KAMPUS) */}
-          <footer className="pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4">
-            <div className="flex items-center gap-3">
-              <img 
-                src="/logo sibeo.jpeg" 
-                alt="Logo SI-BEO" 
-                className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div className="md:col-span-7">
+              <label className="block text-[11px] font-bold text-gray-700 mb-1">Cari nama anggota</label>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Masukkan nama anggota..."
+                className="w-full px-4 py-2 bg-white/90 border border-gray-200/80 rounded-xl text-xs font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500"
               />
-              <div>
-                <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
-                <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
-              </div>
             </div>
 
-            <div className="text-center md:text-right text-xs text-gray-400">
-              <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
+            <div className="md:col-span-3">
+              <label className="block text-[11px] font-bold text-gray-700 mb-1">Filter</label>
+              <button
+                onClick={() => setShowFilterModal(true)}
+                className="w-full px-4 py-2 bg-white/90 border border-gray-200/80 rounded-xl text-xs font-medium text-gray-600 text-left flex justify-between items-center hover:bg-white cursor-pointer"
+              >
+                <span>Organisasi: {role}</span>
+                <span>⚙️</span>
+              </button>
             </div>
-          </footer>
-        </main>
-      </div>
+
+            <div className="md:col-span-2">
+              <button
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedStatusFilter('');
+                  setSelectedFakultas('');
+                }}
+                className="w-full px-4 py-2 bg-white/90 border border-gray-200/80 hover:bg-white text-gray-700 text-xs font-bold rounded-xl transition cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Tabel Daftar Anggota (GLASSMORPHISM) */}
+        <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-6 shrink-0">
+          <div className="flex justify-between items-center mb-1">
+            <h3 className="text-sm font-bold text-gray-900">
+              Daftar Anggota
+            </h3>
+
+            <span className="text-xs font-semibold text-[#1B437C] bg-blue-50 border border-blue-100 px-3 py-1.5 rounded-lg">
+              Total Anggota: {filteredData.length} Mahasiswa
+            </span>
+          </div>
+
+          <p className="text-[11px] text-gray-500 mb-4">
+            Data dibagi berdasarkan ormawa
+          </p>
+
+          <div className="overflow-x-auto border border-gray-100 rounded-xl bg-white/50">
+            <table className="w-full text-left border-collapse whitespace-nowrap">
+              <thead>
+                <tr className="bg-gray-50/80 text-[10px] font-bold text-gray-500 uppercase tracking-wider border-b border-gray-100">
+                  <th className="py-3 px-4">NIM</th>
+                  <th className="py-3 px-4">NAMA LENGKAP</th>
+                  <th className="py-3 px-4">SEMESTER</th>
+                  <th className="py-3 px-4">STATUS KEANGGOTAAN</th>
+                  <th className="py-3 px-4">FAKULTAS / PRODI</th>
+                  <th className="py-3 px-4">JABATAN</th>
+                  <th className="py-3 px-4 text-right">AKSI</th>
+                </tr>
+              </thead>
+              <tbody className="text-xs divide-y divide-gray-100">
+                {paginatedData.map((item) => (
+                  <tr key={item.id} className="hover:bg-white/60 transition">
+                    <td className="py-3.5 px-4 font-medium text-gray-800">{item.nim}</td>
+                    <td className="py-3.5 px-4 font-bold text-gray-900">{item.nama}</td>
+                    <td className="py-3.5 px-4 text-gray-600">{item.semester}</td>
+                    <td className="py-3.5 px-4">
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${item.status === 'AKTIF' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                        {item.status}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 text-gray-600">{item.fakultas} / {item.prodi}</td>
+                    <td className="py-3.5 px-4 text-blue-600 font-semibold">{item.jabatan}</td>
+                    <td className="py-3.5 px-4 text-right">
+                      <button
+                        onClick={() => handleOpenEdit(item)}
+                        className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow transition cursor-pointer inline-flex items-center justify-center"
+                      >
+                        ✏️
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* PAGINATION HANYA PANAH KIRI KANAN */}
+          <div className="flex justify-between items-center mt-6 pt-4 border-t border-gray-100 text-xs text-gray-500">
+            <span>
+              Halaman {currentPage} dari {totalPages || 1}
+            </span>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className={`w-8 h-8 bg-[#1B437C] text-white rounded-lg flex items-center justify-center shadow-sm transition ${
+                  currentPage === 1
+                    ? 'opacity-40 cursor-not-allowed'
+                    : 'hover:bg-blue-900 cursor-pointer'
+                }`}
+              >
+                ◄
+              </button>
+
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages || totalPages === 0}
+                className={`w-8 h-8 bg-[#1B437C] text-white rounded-lg flex items-center justify-center shadow-sm transition ${
+                  currentPage >= totalPages || totalPages === 0
+                    ? 'opacity-40 cursor-not-allowed'
+                    : 'hover:bg-blue-900 cursor-pointer'
+                }`}
+              >
+                ►
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Riwayat Kepengurusan Box (GLASSMORPHISM) */}
+        <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-20 flex flex-col sm:flex-row justify-between sm:items-center gap-4 shrink-0">
+          <div>
+            <h3 className="text-sm font-bold text-gray-900">Riwayat kepengurusan</h3>
+            <p className="text-[11px] text-gray-500 mt-0.5">Simpan daftar pengurus dan jabatan per tahun; anggota lama tetap tercatat.</p>
+          </div>
+          <button
+            onClick={() => navigate(`${prefix}/struktur`)}
+            className="px-5 py-2.5 bg-[#1B437C] hover:bg-[#15345F] text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer shrink-0"
+          >
+            Lihat struktur
+          </button>
+        </div>
+
+        {/* FOOTER BAWAH (TANPA BLOK KONTAK KAMPUS) */}
+        <footer className="mt-auto pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo sibeo.jpeg"
+              alt="Logo SI-BEO"
+              className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
+            />
+            <div>
+              <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
+              <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
+            </div>
+          </div>
+
+          <div className="text-center md:text-right text-xs text-gray-400">
+            <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
+          </div>
+        </footer>
+      </main>
 
       {/* ================= MODAL FILTER DI TENGAH DENGAN BLUR ================= */}
       {showFilterModal && (
@@ -572,7 +581,6 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 </select>
               </div>
 
-              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Jabatan */}
                 <div>
@@ -700,7 +708,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                     className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none"
                   />
                 </div>
-                
+
                 <div>
                   <label className="block font-bold text-gray-700 mb-1">
                     Fakultas
@@ -825,6 +833,40 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL KONFIRMASI LOGOUT ================= */}
+      {isLogoutModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center animate-in fade-in zoom-in duration-200 border border-gray-100">
+            <div className="my-3 flex justify-center">
+              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
+                🚪
+              </div>
+            </div>
+            <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
+            <p className="text-xs text-gray-500 mb-5 px-2">
+              Apakah Anda yakin ingin keluar dari sesi admin <br />
+              <span className="font-bold text-gray-800">{role} SI-BEO</span>?
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setIsLogoutModalOpen(false)}
+                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
+              >
+                Ya, Keluar
+              </button>
+            </div>
           </div>
         </div>
       )}

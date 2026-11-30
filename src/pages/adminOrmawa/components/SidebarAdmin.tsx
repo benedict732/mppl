@@ -4,9 +4,10 @@ import { endSession } from '../../../utils/authStorage';
 
 interface SidebarAdminProps {
   currentMenu?: string;
+  onLogoutClick?: () => void;
 }
 
-export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu }) => {
+export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogoutClick }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -16,6 +17,10 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu }) => {
   const prefix = `/${role}`;
 
   const handleLogout = () => {
+    if (onLogoutClick) {
+      onLogoutClick();
+      return;
+    }
     endSession();
     navigate('/ormawa/login');
   };
@@ -34,11 +39,11 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu }) => {
     { key: 'dashboard', label: 'Dashboard', path: `${prefix}/dashboard` },
     menuAnggota,
     { key: 'pengumuman', label: 'Pengumuman', path: `${prefix}/pengumuman` },
-    { key: 'agenda-kegiatan', label: 'Agenda & Kegiatan', path: `${prefix}/agenda-kegiatan` },
+    { key: 'agenda-kegiatan', label: 'Kegiatan', path: `${prefix}/agenda-kegiatan` },
     { key: 'proposal', label: 'Proposal & Laporan', path: `${prefix}/proposal` },
     { key: 'struktur', label: 'Struktur Kepengurusan', path: `${prefix}/struktur` },
   ];
-  
+
   // Item ke-9 khusus: MPM memeriksa proposal BEM/BPM, sedangkan Ormawa lain mengakses Edit Profil
   if (isMpm) {
     menuList.push({
@@ -63,13 +68,13 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu }) => {
   };
 
   return (
-    <aside className="w-64 bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0 min-h-screen">
+    <aside className="w-64 h-full bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0 overflow-hidden">
       <div>
         {/* Header Identitas Sesuai Gambar: MPM / ORMAWA */}
         <div className="flex items-center gap-3 mb-8 px-2 pt-2">
-          <img 
-            src="/logo.jpg" 
-            alt="Logo Kampus" 
+          <img
+            src="/logo.jpg"
+            alt="Logo Kampus"
             className="w-10 h-10 object-contain rounded-xl shrink-0 bg-white p-1 shadow-sm"
           />
           <div>
@@ -100,12 +105,12 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu }) => {
                 {active && (
                   <span className="absolute left-0 top-0 bottom-0 w-1.5 bg-amber-400 rounded-l-xl" />
                 )}
-                
+
                 {/* Bullet titik sesuai referensi screenshot */}
                 <span className={`text-base leading-none ${active ? 'text-amber-400 font-bold' : 'text-gray-400'}`}>
                   •
                 </span>
-                
+
                 <span className="leading-snug">
                   {item.label}
                 </span>
@@ -117,7 +122,8 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu }) => {
 
       {/* Tombol Logout */}
       <div className="pt-4 border-t border-gray-700/50 mt-6">
-        <button 
+        <button
+          type="button"
           onClick={handleLogout}
           className="w-full flex items-center justify-center gap-2 px-3 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition shadow cursor-pointer"
         >
@@ -130,4 +136,3 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu }) => {
 };
 
 export default SidebarAdmin;
-
