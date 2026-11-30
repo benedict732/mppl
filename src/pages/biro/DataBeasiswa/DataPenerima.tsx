@@ -1,14 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { ambilSemuaPenerimaBeasiswa, perbaruiPenerimaBeasiswa, hapusPenerimaBeasiswa, EVENT_PENERIMA_UPDATED, type PenerimaBeasiswaItem } from '../../../utils/penerimaBeasiswaStorage';
 
-interface MahasiswaPenerima {
-  nim: string;
-  nama: string;
-  semester: number | string;
-  fakultas: string;
-  prodi: string;
-  beasiswa: string;
-  status: string; // 'Penerima' | 'Mantan Penerima' | 'Dikeluarkan'
-}
+type MahasiswaPenerima = PenerimaBeasiswaItem;
 
 const prodiMapping: Record<string, string[]> = {
   'TEKNIK': ['Informatika', 'Elektro', 'Sipil', 'Industri'],
@@ -45,14 +38,15 @@ export const DataPenerima: React.FC = () => {
     fakultas: 'TEKNIK',
     prodi: 'Informatika',
     beasiswa: 'KIP Kuliah',
-    status: 'Penerima'
+    status: 'Penerima',
+    periode: '2026'
   });
 
   const [filterState, setFilterState] = useState({
-    beasiswa: 'KIP Kuliah',
-    fakultas: 'TEKNIK',
-    prodi: 'Informatika',
-    statusMahasiswa: 'Penerima'
+    beasiswa: '',
+    fakultas: '',
+    prodi: '',
+    statusMahasiswa: ''
   });
 
   const handleLogout = () => {
@@ -60,44 +54,18 @@ export const DataPenerima: React.FC = () => {
     window.location.href = '/biro/login';
   };
 
-  const [dataMahasiswa, setDataMahasiswa] = useState<MahasiswaPenerima[]>([
-    {
-      nim: '22041001',
-      nama: 'Benedictus Siby',
-      semester: 6,
-      fakultas: 'TEKNIK',
-      prodi: 'Informatika',
-      beasiswa: 'KIP Kuliah',
-      status: 'Penerima'
-    },
-    {
-      nim: '23021005',
-      nama: 'Maria Lestari',
-      semester: 4,
-      fakultas: 'EKONOMI DAN BISNIS',
-      prodi: 'Manajemen',
-      beasiswa: 'Kebanksentralan',
-      status: 'Penerima'
-    },
-    {
-      nim: '23051007',
-      nama: 'Daniel Rondonuwu',
-      semester: 4,
-      fakultas: 'PERTANIAN',
-      prodi: 'Agribisnis',
-      beasiswa: 'VDMI',
-      status: 'Mantan Penerima'
-    },
-    {
-      nim: '21011012',
-      nama: 'Sarah Wowor',
-      semester: 8,
-      fakultas: 'HUKUM',
-      prodi: 'Ilmu Hukum',
-      beasiswa: 'KIP Kuliah',
-      status: 'Dikeluarkan'
-    }
-  ]);
+  const [dataMahasiswa, setDataMahasiswa] = useState<MahasiswaPenerima[]>(() => ambilSemuaPenerimaBeasiswa());
+
+  useEffect(() => {
+    const muatPenerima = () => setDataMahasiswa(ambilSemuaPenerimaBeasiswa());
+    muatPenerima();
+    window.addEventListener(EVENT_PENERIMA_UPDATED, muatPenerima);
+    window.addEventListener('storage', muatPenerima);
+    return () => {
+      window.removeEventListener(EVENT_PENERIMA_UPDATED, muatPenerima);
+      window.removeEventListener('storage', muatPenerima);
+    };
+  }, []);
 
   const handleOpenDetail = (mhs: MahasiswaPenerima) => {
     setSelectedMhs(mhs);
@@ -113,7 +81,8 @@ export const DataPenerima: React.FC = () => {
       fakultas: mhs.fakultas,
       prodi: mhs.prodi,
       beasiswa: mhs.beasiswa,
-      status: mhs.status
+      status: mhs.status,
+      periode: mhs.periode
     });
     setActiveModal('edit');
   };
@@ -125,6 +94,17 @@ export const DataPenerima: React.FC = () => {
 
   const availableProdi = prodiMapping[filterState.fakultas] || ['Umum'];
   const availableProdiForm = prodiMapping[formData.fakultas] || ['Informatika'];
+
+  const dataTerfilter = dataMahasiswa.filter((item) => {
+    const cocokPeriode = item.periode === periode;
+    const cocokCari = item.nama.toLowerCase().includes(search.toLowerCase()) || item.nim.includes(search);
+    const cocokBeasiswa = !filterState.beasiswa || item.beasiswa === filterState.beasiswa;
+    const cocokFakultas = !filterState.fakultas || item.fakultas === filterState.fakultas;
+    const cocokProdi = !filterState.prodi || item.prodi === filterState.prodi;
+    const cocokStatus = !filterState.statusMahasiswa || item.status === filterState.statusMahasiswa;
+    return cocokPeriode && cocokCari && cocokBeasiswa && cocokFakultas && cocokProdi && cocokStatus;
+  });
+  const totalNimUnik = new Set(dataTerfilter.map((item) => item.nim)).size;
 
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800 relative">
@@ -280,7 +260,7 @@ export const DataPenerima: React.FC = () => {
                 <p className="text-[11px] text-gray-400 mt-0.5">Menampilkan data mahasiswa penerima beasiswa</p>
               </div>
               <span className="text-xs bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-xl border border-blue-100">
-                Total Penerima: {dataMahasiswa.length} Mahasiswa
+                Total Penerima: {totalNimUnik} Mahasiswa
               </span>
             </div>
 
@@ -299,7 +279,7 @@ export const DataPenerima: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {dataMahasiswa.map((item: MahasiswaPenerima, idx: number) => (
+                  {dataTerfilter.map((item: MahasiswaPenerima, idx: number) => (
                     <tr key={idx} className="hover:bg-white/60 transition">
                       <td className="p-3 text-gray-600 font-medium">{item.nim}</td>
                       <td className="p-3 font-bold text-gray-900">{item.nama}</td>
@@ -435,7 +415,14 @@ export const DataPenerima: React.FC = () => {
 
             <form onSubmit={(e) => {
               e.preventDefault();
-              setDataMahasiswa(dataMahasiswa.map((m: MahasiswaPenerima) => m.nim === selectedMhs.nim ? formData : m));
+              perbaruiPenerimaBeasiswa({
+                ...selectedMhs,
+                ...formData,
+                semester: Number(formData.semester) || selectedMhs.semester,
+                status: formData.status as MahasiswaPenerima['status'],
+                periode: formData.periode,
+              });
+              setDataMahasiswa(ambilSemuaPenerimaBeasiswa());
               setActiveModal(null);
             }} className="space-y-4 pt-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -484,6 +471,12 @@ export const DataPenerima: React.FC = () => {
                     <option value="Dikeluarkan">Dikeluarkan</option>
                   </select>
                 </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Periode Penerimaan</label>
+                  <select value={formData.periode} onChange={(e) => setFormData({ ...formData, periode: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none bg-white cursor-pointer">
+                    {['2026', '2025', '2024', '2023'].map((tahun) => <option key={tahun} value={tahun}>{tahun}</option>)}
+                  </select>
+                </div>
               </div>
 
               <div className="flex justify-between items-center pt-4 border-t border-gray-100 mt-6">
@@ -507,7 +500,8 @@ export const DataPenerima: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <button onClick={() => setActiveModal(null)} className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
               <button onClick={() => {
-                setDataMahasiswa(dataMahasiswa.filter((m: MahasiswaPenerima) => m.nim !== selectedMhs.nim));
+                hapusPenerimaBeasiswa(selectedMhs.id);
+                setDataMahasiswa(ambilSemuaPenerimaBeasiswa());
                 setActiveModal(null);
               }} className="py-2.5 bg-red-600 text-white text-xs font-semibold rounded-xl cursor-pointer">Hapus</button>
             </div>

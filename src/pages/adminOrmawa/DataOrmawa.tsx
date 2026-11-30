@@ -1,19 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { SidebarAdmin } from './components/SidebarAdmin';
+import { ambilAnggotaOrmawa, tambahAnggota, perbaruiAnggota, EVENT_ANGGOTA_UPDATED, type AnggotaOrmawaItem } from '../../utils/anggotaStorage';
 
-interface AnggotaItem {
-  id: number;
-  nim: string;
-  nama: string;
-  semester: number;
-  status: 'AKTIF' | 'TIDAK AKTIF';
-  fakultas: string;
-  prodi: string;
-  jabatan: string;
-  ormawa: string;
-  periode: string;
-}
+type AnggotaItem = AnggotaOrmawaItem;
 
 const daftarFakultas: Record<string, string[]> = {
   'Teknik': [
@@ -57,13 +47,8 @@ export const DataAnggotaOrmawa: React.FC = () => {
   location.pathname.startsWith('/bpm') ? 'BPM' :
   location.pathname.startsWith('/mpm') ? 'MPM' :
   'ORMAWA';
-  const [daftarAnggota, setDaftarAnggota] = useState<AnggotaItem[]>([
-    { id: 1, nim: '22041001', nama: 'Andi Pratama', semester: 6, status: 'AKTIF', fakultas: 'Teknik', prodi: 'Informatika', jabatan: 'Ketua', ormawa: 'BEM', periode: '2026/2027' },
-    { id: 2, nim: '23021005', nama: 'Maria Lestari', semester: 4, status: 'AKTIF', fakultas: 'Ekonomi dan Bisnis', prodi: 'Manajemen', jabatan: 'Sekretaris', ormawa: 'BEM', periode: '2026/2027' },
-    { id: 3, nim: '22031012', nama: 'Rizky Saputra', semester: 6, status: 'AKTIF', fakultas: 'Hukum', prodi: 'Ilmu Hukum', jabatan: 'Anggota', ormawa: 'BPM', periode: '2026/2027' },
-    { id: 4, nim: '24011009', nama: 'Clara Manoppo', semester: 2, status: 'TIDAK AKTIF', fakultas: 'Keperawatan', prodi: 'Profesi Ners', jabatan: 'Bendahara', ormawa: 'MPM', periode: '2026/2027' },
-    { id: 5, nim: '23051007', nama: 'Daniel Rondonuwu', semester: 4, status: 'TIDAK AKTIF', fakultas: 'Pertanian', prodi: 'Agribisnis', jabatan: 'Koordinator', ormawa: 'BEM', periode: '2026/2027' },
-  ]);
+  const roleStorage = role === 'BEM' || role === 'BPM' || role === 'MPM' ? role : undefined;
+  const [daftarAnggota, setDaftarAnggota] = useState<AnggotaItem[]>(() => ambilAnggotaOrmawa(roleStorage));
 
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -94,6 +79,17 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const itemsPerPage = 10;
 
   useEffect(() => {
+    const muatAnggota = () => setDaftarAnggota(ambilAnggotaOrmawa(roleStorage));
+    muatAnggota();
+    window.addEventListener(EVENT_ANGGOTA_UPDATED, muatAnggota);
+    window.addEventListener('storage', muatAnggota);
+    return () => {
+      window.removeEventListener(EVENT_ANGGOTA_UPDATED, muatAnggota);
+      window.removeEventListener('storage', muatAnggota);
+    };
+  }, [roleStorage]);
+
+  useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, selectedFakultas, selectedStatusFilter]);
 
@@ -112,35 +108,42 @@ export const DataAnggotaOrmawa: React.FC = () => {
       return;
     }
   
-    setDaftarAnggota(
-      daftarAnggota.map(item =>
-        item.id === editAnggota.id ? editAnggota : item
-      )
-    );
-  
-    setShowEditModal(false);
-    setEditAnggota(null);
+    try {
+      perbaruiAnggota(editAnggota);
+      setDaftarAnggota(ambilAnggotaOrmawa(roleStorage));
+      setShowEditModal(false);
+      setEditAnggota(null);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Gagal memperbarui anggota.');
+    }
   };
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
   
-    const newItem: AnggotaItem = {
-      id: Date.now(),
-      nim: newAnggota.nim,
-      nama: newAnggota.nama,
-      semester: parseInt(newAnggota.semester) || 1,
-      status: newAnggota.statusKeanggotaan.toUpperCase() === 'AKTIF' ? 'AKTIF' : 'TIDAK AKTIF',
-      fakultas: newAnggota.fakultas,
-      prodi: newAnggota.prodi,
-      jabatan: newAnggota.jabatan,
-      ormawa: role,
-      periode: newAnggota.periode || '2026/2027',
-    };
-  
-    setDaftarAnggota([newItem, ...daftarAnggota]);
-    setShowAddModal(false);
-  
+    if (!roleStorage) {
+      alert('Peran Ormawa tidak dikenali. Silakan masuk kembali.');
+      return;
+    }
+    try {
+      tambahAnggota({
+        nim: newAnggota.nim.trim(),
+        nama: newAnggota.nama.trim(),
+        semester: parseInt(newAnggota.semester, 10) || 1,
+        status: newAnggota.statusKeanggotaan.toUpperCase() === 'AKTIF' ? 'AKTIF' : 'TIDAK AKTIF',
+        fakultas: newAnggota.fakultas,
+        prodi: newAnggota.prodi,
+        jabatan: newAnggota.jabatan,
+        ormawa: roleStorage,
+        periode: newAnggota.periode || '2026/2027',
+      });
+      setDaftarAnggota(ambilAnggotaOrmawa(roleStorage));
+      setShowAddModal(false);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Gagal menambahkan anggota.');
+      return;
+    }
+
     setNewAnggota({
       nama: '',
       nim: '',

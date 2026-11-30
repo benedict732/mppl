@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ambilPengumumanPublik } from '../../utils/pengumumanStorage';
 import type { KategoriPengumuman, PengumumanItem } from '../../types/pengumuman';
 
@@ -15,7 +15,10 @@ const formatTanggal = (value?: string): string => {
 };
 
 const KegiatanAgenda: React.FC = () => {
-  const [filter, setFilter] = useState<FilterKategori>('Semua');
+  const [searchParams] = useSearchParams();
+  const kategoriParam = searchParams.get('kategori');
+  const kategoriAwal: FilterKategori = kategoriParam === 'Beasiswa' || kategoriParam === 'Kegiatan Ormawa' ? kategoriParam : 'Semua';
+  const [filter, setFilter] = useState<FilterKategori>(kategoriAwal);
   const [daftarPengumuman, setDaftarPengumuman] = useState<PengumumanItem[]>([]);
 
   const muatPengumuman = useCallback(() => {
@@ -31,6 +34,8 @@ const KegiatanAgenda: React.FC = () => {
       window.removeEventListener('focus', muatPengumuman);
     };
   }, [muatPengumuman]);
+
+  useEffect(() => { setFilter(kategoriAwal); }, [kategoriAwal]);
 
   const daftarTerfilter = daftarPengumuman.filter((item) =>
     filter === 'Semua' || item.kategori === filter
@@ -51,7 +56,7 @@ const KegiatanAgenda: React.FC = () => {
             <Link to="/" className="text-gray-600 hover:text-blue-600 py-5 transition">Beranda</Link>
             <Link to="/beasiswa" className="text-gray-600 hover:text-blue-600 py-5 transition">Beasiswa</Link>
             <Link to="/ormawa" className="text-gray-600 hover:text-blue-600 py-5 transition">Ormawa</Link>
-            <Link to="/kegiatan-agenda" className="text-blue-600 font-bold border-b-2 border-blue-600 py-5 transition">Agenda &amp; Kegiatan</Link>
+            <Link to="/kegiatan-agenda" className="text-blue-600 font-bold border-b-2 border-blue-600 py-5 transition">Pengumuman</Link>
           </nav>
           <div className="flex items-center gap-2">
             <Link to="/ormawa/login" className="px-4 py-2 text-gray-500 hover:text-white hover:bg-[#0B1E36] text-xs font-bold rounded-xl transition">Login Ormawa</Link>

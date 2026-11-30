@@ -43,19 +43,24 @@ const DetailKegiatan: React.FC = () => {
             <Link to="/" className="text-gray-600 hover:text-blue-600 py-5 transition">Beranda</Link>
             <Link to="/beasiswa" className="text-gray-600 hover:text-blue-600 py-5 transition">Beasiswa</Link>
             <Link to="/ormawa" className="text-gray-600 hover:text-blue-600 py-5 transition">Ormawa</Link>
-            <Link to="/kegiatan-agenda" className="text-blue-600 font-bold border-b-2 border-blue-600 py-5 transition">Agenda &amp; Kegiatan</Link>
+            <Link to="/kegiatan-agenda" className="text-blue-600 font-bold border-b-2 border-blue-600 py-5 transition">Pengumuman</Link>
           </nav>
           <div className="flex items-center gap-2"><Link to="/ormawa/login" className="px-4 py-2 text-gray-500 hover:text-white hover:bg-[#0B1E36] text-xs font-bold rounded-xl transition">Login Ormawa</Link><Link to="/biro/login" className="px-4 py-2 text-gray-500 hover:text-white hover:bg-[#0B1E36] text-xs font-bold rounded-xl transition">Login Biro</Link></div>
         </div>
       </header>
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-10 w-full flex-1">
-        <Link to="/kegiatan-agenda" className="inline-flex items-center text-xs font-bold text-blue-700 hover:underline mb-6">← Kembali ke Pengumuman</Link>
+        <Link to={pengumuman ? `/kegiatan-agenda?kategori=${encodeURIComponent(pengumuman.kategori)}` : "/kegiatan-agenda"} className="inline-flex items-center text-xs font-bold text-blue-700 hover:underline mb-6">← Kembali ke Pengumuman</Link>
         {!pengumuman ? (
           <div className="bg-white rounded-2xl border border-gray-100 p-10 text-center">
             <h1 className="text-lg font-bold text-gray-900">Pengumuman tidak ditemukan</h1>
             <p className="text-xs text-gray-500 mt-2">Pengumuman mungkin sudah dihapus atau tidak lagi dipublikasikan.</p>
-            <Link to="/kegiatan-agenda" className="inline-block mt-5 px-5 py-2.5 bg-[#1B437C] text-white rounded-xl text-xs font-bold">Lihat Pengumuman</Link>
+            <Link
+              to="/kegiatan-agenda"
+              className="inline-block mt-5 px-5 py-2.5 bg-[#1B437C] text-white rounded-xl text-xs font-bold"
+            >
+              Lihat Pengumuman
+            </Link>
           </div>
         ) : (
           <article className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">

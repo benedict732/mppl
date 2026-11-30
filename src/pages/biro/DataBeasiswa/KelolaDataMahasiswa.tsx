@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { upsertPenerimaBeasiswa, hapusPenerimaBeasiswaBerdasarkanIdentitas, ambilSemuaPenerimaBeasiswa, EVENT_PENERIMA_UPDATED, type StatusPenerimaBeasiswa } from '../../../utils/penerimaBeasiswaStorage';
 
 interface Mahasiswa {
   nim: string;
@@ -9,6 +10,7 @@ interface Mahasiswa {
   keterangan: string; // Penerima, Calon Penerima, Mantan Penerima, Tidak Lulus, Dikeluarkan
   beasiswa: string;
   status: string; // Penerima, Calon Penerima, Tidak Lulus
+  periode: string;
 }
 
 // Pemetaan Prodi berdasarkan Fakultas
@@ -53,6 +55,8 @@ export const KelolaDataMahasiswa: React.FC = () => {
     statusPenerimaan: 'Penerima'
   });
 
+
+
   const handleLogout = () => {
     localStorage.removeItem('adminToken');
     window.location.href = '/biro/login';
@@ -67,7 +71,8 @@ export const KelolaDataMahasiswa: React.FC = () => {
       prodi: 'Informatika',
       keterangan: 'Penerima',
       beasiswa: 'KIP Kuliah',
-      status: 'Penerima'
+      status: 'Penerima',
+      periode: '2026'
     },
     {
       nim: '23021005',
@@ -77,7 +82,8 @@ export const KelolaDataMahasiswa: React.FC = () => {
       prodi: 'Manajemen',
       keterangan: 'Calon Penerima',
       beasiswa: 'Kebanksentralan',
-      status: 'Calon Penerima'
+      status: 'Calon Penerima',
+      periode: '2026'
     },
     {
       nim: '23051007',
@@ -87,12 +93,45 @@ export const KelolaDataMahasiswa: React.FC = () => {
       prodi: 'Agroteknologi',
       keterangan: 'Penerima',
       beasiswa: 'VDMI',
-      status: 'Penerima'
+      status: 'Penerima',
+      periode: '2026'
     }
   ]);
 
+  useEffect(() => {
+    const muatPenerimaBersama = () => {
+      const penerimaBersama = ambilSemuaPenerimaBeasiswa();
+      setDataMahasiswa((sebelumnya) => {
+        const dataNonPenerima = sebelumnya.filter((item) =>
+          !['Penerima', 'Mantan Penerima', 'Dikeluarkan'].includes(item.keterangan) &&
+          !penerimaBersama.some((penerima) => penerima.nim === item.nim && penerima.beasiswa === item.beasiswa && penerima.periode === item.periode)
+        );
+        const dataPenerima: Mahasiswa[] = penerimaBersama.map((item) => ({
+          nim: item.nim,
+          nama: item.nama,
+          semester: item.semester,
+          fakultas: item.fakultas,
+          prodi: item.prodi,
+          keterangan: item.status,
+          beasiswa: item.beasiswa,
+          status: item.status,
+          periode: item.periode,
+        }));
+        return [...dataPenerima, ...dataNonPenerima];
+      });
+    };
+    muatPenerimaBersama();
+    window.addEventListener(EVENT_PENERIMA_UPDATED, muatPenerimaBersama);
+    window.addEventListener('storage', muatPenerimaBersama);
+    return () => {
+      window.removeEventListener(EVENT_PENERIMA_UPDATED, muatPenerimaBersama);
+      window.removeEventListener('storage', muatPenerimaBersama);
+    };
+  }, []);
+
   const handleOpenEdit = (mhs: Mahasiswa) => {
     setSelectedMahasiswa(mhs);
+    setPeriode(mhs.periode || '2026');
     setFormData({
       nama: mhs.nama,
       nim: mhs.nim,
@@ -111,7 +150,72 @@ export const KelolaDataMahasiswa: React.FC = () => {
     setActiveModal('hapus');
   };
 
+  const sinkronkanPenerima = (mahasiswa: Mahasiswa, periodeData: string) => {
+    const statusPenerima = ['Penerima', 'Mantan Penerima', 'Dikeluarkan'];
+    if (statusPenerima.includes(mahasiswa.keterangan)) {
+      upsertPenerimaBeasiswa({
+        nim: mahasiswa.nim.trim(),
+        nama: mahasiswa.nama.trim(),
+        semester: Number(mahasiswa.semester) || 1,
+        fakultas: mahasiswa.fakultas,
+        prodi: mahasiswa.prodi,
+        beasiswa: mahasiswa.beasiswa,
+        status: mahasiswa.keterangan as StatusPenerimaBeasiswa,
+        periode: periodeData,
+      });
+    } else {
+      hapusPenerimaBeasiswaBerdasarkanIdentitas(mahasiswa.nim, mahasiswa.beasiswa, periodeData);
+    }
+  };
+
+  const simpanMahasiswaBaru = (e: React.FormEvent) => {
+    e.preventDefault();
+    const baru: Mahasiswa = {
+      nim: formData.nim.trim(),
+      nama: formData.nama.trim(),
+      semester: Number(formData.semester) || 1,
+      fakultas: formData.fakultas,
+      prodi: formData.prodi,
+      keterangan: formData.keterangan,
+      beasiswa: formData.beasiswaAktif,
+      status: formData.statusMahasiswa,
+      periode,
+    };
+    setDataMahasiswa((sebelumnya) => [baru, ...sebelumnya]);
+    sinkronkanPenerima(baru, periode);
+    setActiveModal(null);
+    alert('Data mahasiswa berhasil ditambahkan.');
+  };
+
+  const simpanPerubahanMahasiswa = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMahasiswa) return;
+    const diperbarui: Mahasiswa = {
+      ...selectedMahasiswa,
+      nim: formData.nim.trim(),
+      nama: formData.nama.trim(),
+      semester: Number(formData.semester) || 1,
+      fakultas: formData.fakultas,
+      prodi: formData.prodi,
+      keterangan: formData.keterangan,
+      beasiswa: formData.beasiswaAktif,
+      status: formData.statusMahasiswa,
+      periode,
+    };
+    setDataMahasiswa((sebelumnya) => sebelumnya.map((item) => item.nim === selectedMahasiswa.nim ? diperbarui : item));
+    if (selectedMahasiswa.nim !== diperbarui.nim || selectedMahasiswa.beasiswa !== diperbarui.beasiswa || selectedMahasiswa.periode !== periode) {
+      hapusPenerimaBeasiswaBerdasarkanIdentitas(selectedMahasiswa.nim, selectedMahasiswa.beasiswa, selectedMahasiswa.periode);
+    }
+    sinkronkanPenerima(diperbarui, periode);
+    setActiveModal(null);
+    alert('Perubahan data mahasiswa berhasil disimpan.');
+  };
+
   const availableProdiForm = prodiMapping[formData.fakultas] || ['Informatika'];
+  const dataTerfilter = dataMahasiswa.filter((item) =>
+    item.periode === periode &&
+    (item.nama.toLowerCase().includes(search.toLowerCase()) || item.nim.includes(search))
+  );
 
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800 relative">
@@ -275,7 +379,7 @@ export const KelolaDataMahasiswa: React.FC = () => {
                 <p className="text-[11px] text-gray-400 mt-0.5">Menampilkan seluruh data mahasiswa aktif dan riwayat beasiswa</p>
               </div>
               <span className="text-xs bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-xl border border-blue-100">
-                Total Data: {dataMahasiswa.length} Mahasiswa
+                Total Data: {dataTerfilter.length} Mahasiswa
               </span>
             </div>
 
@@ -295,7 +399,7 @@ export const KelolaDataMahasiswa: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {dataMahasiswa.map((item, idx) => (
+                  {dataTerfilter.map((item, idx) => (
                     <tr key={idx} className="hover:bg-white/60 transition">
                       <td className="p-3 text-gray-600 font-medium">{item.nim}</td>
                       <td className="p-3 font-bold text-gray-900">{item.nama}</td>
@@ -388,7 +492,7 @@ export const KelolaDataMahasiswa: React.FC = () => {
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <form onSubmit={(e) => { e.preventDefault(); setActiveModal(null); }} className="space-y-4 pt-4">
+            <form onSubmit={simpanMahasiswaBaru} className="space-y-4 pt-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 mb-1">Nama Lengkap</label>
@@ -497,7 +601,7 @@ export const KelolaDataMahasiswa: React.FC = () => {
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <form onSubmit={(e) => { e.preventDefault(); setActiveModal(null); }} className="space-y-4 pt-4">
+            <form onSubmit={simpanPerubahanMahasiswa} className="space-y-4 pt-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 mb-1">Nama Lengkap</label>
@@ -625,6 +729,7 @@ export const KelolaDataMahasiswa: React.FC = () => {
               <button onClick={() => setActiveModal(null)} className="py-2.5 border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
               <button onClick={() => {
                 setDataMahasiswa(dataMahasiswa.filter(m => m.nim !== selectedMahasiswa.nim));
+                hapusPenerimaBeasiswaBerdasarkanIdentitas(selectedMahasiswa.nim, selectedMahasiswa.beasiswa, selectedMahasiswa.periode);
                 setActiveModal(null);
               }} className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl cursor-pointer">Hapus</button>
             </div>

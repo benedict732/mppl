@@ -1,15 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { ambilSemuaAnggota, tambahAnggota, perbaruiAnggota, EVENT_ANGGOTA_UPDATED, type AnggotaOrmawaItem } from '../../utils/anggotaStorage';
 
-interface AnggotaOrmawa {
+interface AnggotaOrmawa extends AnggotaOrmawaItem {
   nim: string;
   nama: string;
   statusKeanggotaan: string;
   semester: number;
   fakultas: string;
   prodi: string;
-  ormawa: string;
   jabatan: string;
-  periode?: string;
 }
 
 const prodiMapping: Record<string, string[]> = {
@@ -30,7 +29,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const [selectedOrmawaTab, setSelectedOrmawaTab] = useState<string>('Semua');
 
   const [activeModal, setActiveModal] = useState<'tambah' | 'edit' | 'filter' | null>(null);
-  const [, setSelectedAnggota] = useState<AnggotaOrmawa | null>(null);
+  const [selectedAnggota, setSelectedAnggota] = useState<AnggotaOrmawa | null>(null);
   const [filterStep, setFilterStep] = useState<number>(1);
 
   // State untuk Pop-up Konfirmasi Logout
@@ -60,118 +59,18 @@ export const DataAnggotaOrmawa: React.FC = () => {
     window.location.href = '/biro/login';
   };
 
-  const dataAnggota: AnggotaOrmawa[] = [
-    {
-      nim: '22041001',
-      nama: 'Andi Pratama',
-      statusKeanggotaan: 'AKTIF',
-      semester: 6,
-      fakultas: 'TEKNIK',
-      prodi: 'Informatika',
-      ormawa: 'BPM',
-      jabatan: 'Ketua',
-      periode: '2026/2027'
-    },
-    {
-      nim: '23021005',
-      nama: 'Maria Lestari',
-      statusKeanggotaan: 'AKTIF',
-      semester: 4,
-      fakultas: 'EKONOMI DAN BISNIS',
-      prodi: 'Manajemen',
-      ormawa: 'BPM',
-      jabatan: 'Sekretaris',
-      periode: '2026/2027'
-    },
-    {
-      nim: '22031012',
-      nama: 'Rizky Saputra',
-      statusKeanggotaan: 'AKTIF',
-      semester: 6,
-      fakultas: 'HUKUM',
-      prodi: 'Ilmu Hukum',
-      ormawa: 'BEM',
-      jabatan: 'Anggota',
-      periode: '2026/2027'
-    },
-    {
-      nim: '24011009',
-      nama: 'Clara Manoppo',
-      statusKeanggotaan: 'TIDAK AKTIF',
-      semester: 2,
-      fakultas: 'KEPERAWATAN',
-      prodi: 'Ilmu Keperawatan',
-      ormawa: 'BEM',
-      jabatan: 'Bendahara',
-      periode: '2025/2026'
-    },
-    {
-      nim: '23051007',
-      nama: 'Daniel Rondonuwu',
-      statusKeanggotaan: 'TIDAK AKTIF',
-      semester: 4,
-      fakultas: 'PERTANIAN',
-      prodi: 'Agribisnis',
-      ormawa: 'MPM',
-      jabatan: 'Koordinator',
-      periode: '2025/2026'
-    },
-    {
-      nim: '22041022',
-      nama: 'Siti Rahmawati',
-      statusKeanggotaan: 'AKTIF',
-      semester: 6,
-      fakultas: 'TEKNIK',
-      prodi: 'Elektro',
-      ormawa: 'BEM',
-      jabatan: 'Wakil Ketua',
-      periode: '2026/2027'
-    },
-    {
-      nim: '23021088',
-      nama: 'Kevin Lumingkewas',
-      statusKeanggotaan: 'AKTIF',
-      semester: 4,
-      fakultas: 'EKONOMI DAN BISNIS',
-      prodi: 'Akuntansi',
-      ormawa: 'MPM',
-      jabatan: 'Sekretaris',
-      periode: '2026/2027'
-    },
-    {
-      nim: '24041015',
-      nama: 'Priscilla Tangkudung',
-      statusKeanggotaan: 'AKTIF',
-      semester: 2,
-      fakultas: 'PARIWISATA',
-      prodi: 'Hospitality dan Pariwisata',
-      ormawa: 'BPM',
-      jabatan: 'Anggota',
-      periode: '2026/2027'
-    },
-    {
-      nim: '21061003',
-      nama: 'Yohanes Kakunsi',
-      statusKeanggotaan: 'TIDAK AKTIF',
-      semester: 8,
-      fakultas: 'KEDOKTERAN',
-      prodi: 'Kedokteran',
-      ormawa: 'BEM',
-      jabatan: 'Ketua',
-      periode: '2025/2026'
-    },
-    {
-      nim: '23011044',
-      nama: 'Angelina Sumilat',
-      statusKeanggotaan: 'AKTIF',
-      semester: 4,
-      fakultas: 'ILMU PENDIDIKAN',
-      prodi: 'Pendidikan Guru SD',
-      ormawa: 'MPM',
-      jabatan: 'Bendahara',
-      periode: '2026/2027'
-    }
-  ];
+  const [dataAnggota, setDataAnggota] = useState<AnggotaOrmawa[]>(() => ambilSemuaAnggota().map((item) => ({ ...item, statusKeanggotaan: item.status })));
+
+  useEffect(() => {
+    const muatAnggota = () => setDataAnggota(ambilSemuaAnggota().map((item) => ({ ...item, statusKeanggotaan: item.status })));
+    muatAnggota();
+    window.addEventListener(EVENT_ANGGOTA_UPDATED, muatAnggota);
+    window.addEventListener('storage', muatAnggota);
+    return () => {
+      window.removeEventListener(EVENT_ANGGOTA_UPDATED, muatAnggota);
+      window.removeEventListener('storage', muatAnggota);
+    };
+  }, []);
 
   const handleOpenEdit = (item: AnggotaOrmawa) => {
     setSelectedAnggota(item);
@@ -203,6 +102,53 @@ export const DataAnggotaOrmawa: React.FC = () => {
       periode: '2026/2027'
     });
     setActiveModal('tambah');
+  };
+
+  const simpanAnggotaBaru = (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      tambahAnggota({
+        nim: formData.nim.trim(),
+        nama: formData.nama.trim(),
+        semester: Number(formData.semester) || 1,
+        status: formData.statusKeanggotaan === 'AKTIF' ? 'AKTIF' : 'TIDAK AKTIF',
+        fakultas: formData.fakultas,
+        prodi: formData.prodi,
+        ormawa: formData.ormawa as 'BEM' | 'BPM' | 'MPM',
+        jabatan: formData.jabatan,
+        periode: formData.periode,
+      });
+      setDataAnggota(ambilSemuaAnggota().map((item) => ({ ...item, statusKeanggotaan: item.status })));
+      setActiveModal(null);
+      alert('Anggota berhasil ditambahkan.');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Gagal menambahkan anggota.');
+    }
+  };
+
+  const simpanPerubahanAnggota = (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = selectedAnggota;
+    if (!target) return;
+    try {
+      perbaruiAnggota({
+        ...target,
+        nim: formData.nim.trim(),
+        nama: formData.nama.trim(),
+        semester: Number(formData.semester) || 1,
+        status: formData.statusKeanggotaan === 'AKTIF' ? 'AKTIF' : 'TIDAK AKTIF',
+        fakultas: formData.fakultas,
+        prodi: formData.prodi,
+        ormawa: formData.ormawa as 'BEM' | 'BPM' | 'MPM',
+        jabatan: formData.jabatan,
+        periode: formData.periode,
+      });
+      setDataAnggota(ambilSemuaAnggota().map((item) => ({ ...item, statusKeanggotaan: item.status })));
+      setActiveModal(null);
+      alert('Perubahan data anggota berhasil disimpan.');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Gagal memperbarui anggota.');
+    }
   };
 
   const availableProdiForm = prodiMapping[formData.fakultas] || ['Umum'];
@@ -407,8 +353,8 @@ export const DataAnggotaOrmawa: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {filteredAnggota.map((item, idx) => (
-                    <tr key={idx} className="hover:bg-white/60 transition">
+                  {filteredAnggota.map((item) => (
+                    <tr key={item.id} className="hover:bg-white/60 transition">
                       <td className="p-3 text-gray-600 font-medium">{item.nim}</td>
                       <td className="p-3 font-bold text-gray-900">{item.nama}</td>
                       <td className="p-3 text-center text-gray-600">{item.semester}</td>
@@ -555,7 +501,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <form onSubmit={(e) => { e.preventDefault(); setActiveModal(null); alert('Anggota berhasil ditambahkan!'); }} className="p-6 space-y-4">
+            <form onSubmit={simpanAnggotaBaru} className="p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 mb-1">Nama Mahasiswa</label>
@@ -642,7 +588,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
               <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <form onSubmit={(e) => { e.preventDefault(); setActiveModal(null); alert('Perubahan disimpan!'); }} className="p-6 space-y-4">
+            <form onSubmit={simpanPerubahanAnggota} className="p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 mb-1">Nama Mahasiswa</label>
