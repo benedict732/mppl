@@ -213,8 +213,12 @@ export const DataPenerima: React.FC = () => {
                 onChange={(e) => setPeriode(e.target.value)}
                 className="bg-transparent text-xs font-semibold text-gray-800 outline-none cursor-pointer"
               >
-                Tambah Data
-              </button>
+                {['2026', '2025', '2024', '2023'].map((tahun) => (
+                  <option key={tahun} value={tahun}>
+                    {tahun}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         </div>
