@@ -191,14 +191,9 @@ export const EditProfil: React.FC = () => {
                 <span>📄</span>
                 <span>Proposal & Laporan</span>
               </a>
-
-              <a href="/biro/manajemen-akun" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>👤</span>
-                <span>Manajemen Akun</span>
-              </a>
-              <a href="/biro/edit-profil" className="flex items-center gap-3 px-3 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition">
+              <a href="/biro/kelola-profil" className="flex items-center gap-3 px-3 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition">
                 <span>✏️</span>
-                <span>Ubah Informasi Beasiswa</span>
+                <span>Kelola Profil</span>
               </a>
               <a href="/biro/struktur" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
                 <span>🌿</span>
@@ -222,7 +217,7 @@ export const EditProfil: React.FC = () => {
         <main className="flex-1 p-8 overflow-y-auto">
           <div className="mb-6">
             <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">BEASISWA / UBAH INFORMASI</p>
-            <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Ubah Informasi Beasiswa</h1>
+            <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Kelola Profil</h1>
             <p className="text-xs text-gray-500 mt-0.5">Pilih program beasiswa dan sesuaikan informasi profil yang ditampilkan kepada visitor.</p>
           </div>
 

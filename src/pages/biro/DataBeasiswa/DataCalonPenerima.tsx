@@ -113,7 +113,7 @@ export const DataCalonPenerima: React.FC = () => {
       <div className="flex flex-1">
         
         {/* SIDEBAR KIRI */}
-        <aside className="w-64 bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0">
+        <aside className="sticky top-0 h-screen w-64 bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0">
           <div>
             <div className="flex items-center gap-3 mb-6 px-2 pt-2">
               <img 
@@ -171,21 +171,16 @@ export const DataCalonPenerima: React.FC = () => {
               {/* MENU AGENDA & KEGIATAN YANG BARU DITAMBAHKAN */}
               <a href="/biro/agenda-kegiatan" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
                 <span>📅</span>
-                <span>Agenda & Kegiatan</span>
+                <span>Kegiatan</span>
               </a>
 
               <a href="/biro/proposal" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
                 <span>📄</span>
                 <span>Proposal & Laporan</span>
               </a>
-
-              <a href="/biro/manajemen-akun" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>👤</span>
-                <span>Manajemen Akun</span>
-              </a>
-              <a href="/biro/edit-profil" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
+              <a href="/biro/kelola-profil" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
                 <span>✏️</span>
-                <span>Ubah Informasi Beasiswa</span>
+                <span>Kelola Profil</span>
               </a>
               <a href="/biro/struktur" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
                 <span>🌿</span>
@@ -206,7 +201,7 @@ export const DataCalonPenerima: React.FC = () => {
         </aside>
 
         {/* AREA KONTEN UTAMA */}
-        <main className="flex-1 p-8 overflow-y-auto">
+        <main className="flex-1 p-8">
           <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">BEASISWA / BASIS DATA</p>
@@ -243,7 +238,7 @@ export const DataCalonPenerima: React.FC = () => {
           <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-6">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               <div className="md:col-span-8">
-                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Cari nama mahasiswa</label>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Cari Nama atau NIM Mahasiswa</label>
                 <input
                   type="text"
                   value={search}

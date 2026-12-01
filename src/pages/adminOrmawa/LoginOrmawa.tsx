@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Shield, Eye, EyeOff, User, Lock, GraduationCap, Users, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { startSession } from '../../utils/authStorage';
+import { ambilSemuaAkun } from '../../utils/akunStorage';
 
 export const LoginOrmawa: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -15,17 +17,35 @@ export const LoginOrmawa: React.FC = () => {
     setLoading(true);
 
     setTimeout(() => {
-      const isMpm = identifier.toLowerCase().includes('mpm') || password === 'mpm123';
-      const isOrmawa = password === 'ormawa123';
+      const daftarAkun = ambilSemuaAkun().filter((a) => a.role !== 'biro');
+      const akunTerdaftar = daftarAkun.find(
+        (akun) => akun.email.toLowerCase() === identifier.trim().toLowerCase() && akun.password === password
+      );
 
-      if (isMpm) {
-        localStorage.setItem('mpmToken', 'mpm-token');
-        window.location.href = '/mpm/pengumpulan-laporan';
-      } else if (isOrmawa && identifier.trim().length > 0) {
-        localStorage.setItem('ormawaToken', 'ormawa-token');
-        window.location.href = '/ormawa/dashboard';
+      if (akunTerdaftar) {
+        if (akunTerdaftar.status === 'pending') {
+          setError('Akun Anda masih menunggu persetujuan Super Admin.');
+          setLoading(false);
+          return;
+        }
+        if (akunTerdaftar.status === 'nonaktif') {
+          setError('Akun Anda telah dinonaktifkan oleh Super Admin.');
+          setLoading(false);
+          return;
+        }
+        startSession(akunTerdaftar.role as 'bem' | 'bpm' | 'mpm');
+        window.location.href = `/${akunTerdaftar.role}/dashboard`;
+        return;
+      }
+
+      const roleDemo =
+        password === 'mpm123' ? 'mpm' : password === 'bem123' ? 'bem' : password === 'bpm123' ? 'bpm' : '';
+
+      if (roleDemo && identifier.trim().length > 0) {
+        startSession(roleDemo as 'bem' | 'bpm' | 'mpm');
+        window.location.href = `/${roleDemo}/dashboard`;
       } else {
-        setError('Email/username atau kata sandi tidak valid. Gunakan sandi: ormawa123 (Ormawa) atau mpm123 (MPM)');
+        setError('Email atau kata sandi tidak valid. Gunakan sandi BEM: bem123, BPM: bpm123, atau MPM: mpm123.');
         setLoading(false);
       }
     }, 400);
@@ -34,14 +54,14 @@ export const LoginOrmawa: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center items-center p-4">
       <div className="w-full max-w-4xl bg-white rounded-2xl shadow-xl overflow-hidden flex flex-col md:flex-row min-h-[580px]">
-        
+
         {/* SISI KIRI: FORM LOGIN ORMAWA */}
         <div className="w-full md:w-7/12 p-8 md:p-12 flex flex-col justify-between relative bg-white order-1">
-          
+
           {/* Header Kiri: Tombol Kembali di Pojok Kiri & Badge di Geser ke Kanan */}
           <div className="absolute top-6 left-6 right-6 md:left-8 md:right-12 flex justify-between items-center">
-            <Link 
-              to="/" 
+            <Link
+              to="/"
               title="Kembali ke Beranda Visitor"
               className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 flex items-center justify-center shadow-sm transition duration-200 cursor-pointer"
             >
@@ -50,21 +70,21 @@ export const LoginOrmawa: React.FC = () => {
 
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-600 border border-blue-100">
               <Shield className="w-3.5 h-3.5" />
-              Akses administrator ormawa
+              Akses administrator organisasi mahasiswa
             </span>
           </div>
 
           <div className="flex flex-col items-center mt-12">
             {/* Logo kampus di atas form */}
             <img
-              src="/logo.jpg" 
+              src="/logo.jpg"
               alt="Logo Kampus"
               className="w-20 h-20 object-contain mb-6 rounded-xl bg-white p-1 shadow border border-gray-100"
             />
 
-            <h3 className="text-2xl font-bold text-gray-800">Login Ormawa &amp; MPM</h3>
+            <h3 className="text-2xl font-bold text-gray-800">Organisasi Mahasiswa</h3>
             <p className="text-xs text-gray-500 mt-1">
-              Masuk untuk mengelola kegiatan ormawa atau pengawasan laporan MPM.
+              Masuk untuk mengelola organisasi mahasiswa atau melakukan pengawasan laporan MPM.
             </p>
 
             {error && (
@@ -76,7 +96,7 @@ export const LoginOrmawa: React.FC = () => {
             <form onSubmit={handleLogin} className="w-full mt-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Email atau username
+                  Email
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -84,7 +104,7 @@ export const LoginOrmawa: React.FC = () => {
                     type="text"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="Masukkan email atau username"
+                    placeholder="Masukkan email"
                     className="w-full pl-9 pr-4 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 outline-none bg-white"
                     required
                   />
@@ -101,7 +121,7 @@ export const LoginOrmawa: React.FC = () => {
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan kata sandi (ormawa123 / mpm123)"
+                    placeholder="Masukkan kata sandi sesuai hak akses"
                     className="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 outline-none bg-white"
                     required
                   />
@@ -123,11 +143,21 @@ export const LoginOrmawa: React.FC = () => {
                 {loading ? 'Memproses...' : 'Login'}
               </button>
 
+              <p className="text-center text-xs text-gray-500">
+                Belum punya akun?{' '}
+                <Link to="/ormawa/buat-akun" className="text-blue-600 hover:underline font-semibold">
+                  Buat akun
+                </Link>
+              </p>
+
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-gray-600 space-y-1">
                 <p className="font-semibold text-gray-700">Akun Pengujian Demo:</p>
                 <div className="flex flex-wrap gap-2 text-[10px]">
                   <span className="bg-blue-100/70 text-blue-800 px-2 py-0.5 rounded">
-                    Ormawa: sandi <code className="font-mono font-bold">ormawa123</code>
+                    BEM: sandi <code className="font-mono font-bold">bem123</code>
+                  </span>
+                  <span className="bg-emerald-100/70 text-emerald-800 px-2 py-0.5 rounded">
+                    BPM: sandi <code className="font-mono font-bold">bpm123</code>
                   </span>
                   <span className="bg-amber-100/70 text-amber-800 px-2 py-0.5 rounded">
                     MPM: sandi <code className="font-mono font-bold">mpm123</code>
@@ -179,7 +209,7 @@ export const LoginOrmawa: React.FC = () => {
             <div className="flex items-start gap-3">
               <GraduationCap className="w-5 h-5 text-blue-300 shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs font-semibold">Pengajuan & Laporan</p>
+                <p className="text-xs font-semibold">Pengajuan &amp; Laporan</p>
                 <p className="text-[11px] text-blue-200">Unggah proposal dan pertanggungjawaban</p>
               </div>
             </div>

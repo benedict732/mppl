@@ -1,220 +1,209 @@
-import React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { SidebarAdmin } from './components/SidebarAdmin';
+import { ambilRingkasanOrmawaDashboard, type RingkasanOrmawaDashboard } from '../../utils/dashboardStorage';
+import { EVENT_ANGGOTA_UPDATED } from '../../utils/anggotaStorage';
+import { endSession } from '../../utils/authStorage';
 
-export const DashboardOrmawa: React.FC = () => {
+const DashboardOrmawa: React.FC = () => {
   const location = useLocation();
-  const navigate = useNavigate();
   const isMpm = location.pathname.startsWith('/mpm');
-  const prefix = isMpm ? '/mpm' : '/ormawa';
+  const role = location.pathname.startsWith('/mpm') ? 'MPM' : location.pathname.startsWith('/bpm') ? 'BPM' : location.pathname.startsWith('/bem') ? 'BEM' : 'ORMAWA';
+  const roleStorage = role === 'BEM' || role === 'BPM' || role === 'MPM' ? role : 'BEM';
+  const tahunAwal = new Date().getFullYear();
+  const daftarPeriode = Array.from({ length: 6 }, (_, index) => `${tahunAwal - index}/${tahunAwal - index + 1}`);
+  const [periodeDraft, setPeriodeDraft] = useState('2026/2027');
+  const [periodeAktif, setPeriodeAktif] = useState('2026/2027');
+  const [ringkasan, setRingkasan] = useState<RingkasanOrmawaDashboard>(() => ambilRingkasanOrmawaDashboard(roleStorage, '2026/2027'));
+
+  // State untuk Pop-up Konfirmasi Logout
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+
+  const muatRingkasan = useCallback(() => {
+    setRingkasan(ambilRingkasanOrmawaDashboard(roleStorage, periodeAktif));
+  }, [roleStorage, periodeAktif]);
+
+  useEffect(() => {
+    muatRingkasan();
+    window.addEventListener('storage', muatRingkasan);
+    window.addEventListener('focus', muatRingkasan);
+    window.addEventListener(EVENT_ANGGOTA_UPDATED, muatRingkasan);
+    return () => {
+      window.removeEventListener('storage', muatRingkasan);
+      window.removeEventListener('focus', muatRingkasan);
+      window.removeEventListener(EVENT_ANGGOTA_UPDATED, muatRingkasan);
+    };
+  }, [muatRingkasan]);
+
+  const handleLogout = () => {
+    endSession();
+    window.location.href = '/ormawa/login';
+  };
+
+  const statistik = [
+    { label: 'Total Seluruh Anggota', value: ringkasan.totalAnggota, note: 'Anggota pada periode terpilih', color: 'blue' },
+    { label: 'Anggota Aktif', value: ringkasan.anggotaAktif, note: 'Status keanggotaan aktif', color: 'emerald' },
+    { label: 'Anggota Tidak Aktif', value: ringkasan.anggotaTidakAktif, note: 'Status keanggotaan tidak aktif', color: 'rose' },
+    { label: 'Agenda & Kegiatan', value: ringkasan.totalAgenda, note: 'Agenda pada periode terpilih', color: 'amber' },
+    { label: 'Proposal & Laporan Kegiatan', value: ringkasan.totalProposalLaporan, note: 'Total dokumen organisasi', color: 'purple' },
+    { label: 'Proposal & Laporan Disetujui', value: ringkasan.dokumenDisetujui, note: 'Dokumen disetujui Biro', color: 'cyan' },
+  ];
+  const borderColors: Record<string, string> = { blue: 'border-l-blue-600', emerald: 'border-l-emerald-600', rose: 'border-l-rose-500', amber: 'border-l-amber-500', purple: 'border-l-purple-600', cyan: 'border-l-cyan-600' };
+  const textColors: Record<string, string> = { blue: 'text-blue-700', emerald: 'text-emerald-700', rose: 'text-rose-700', amber: 'text-amber-700', purple: 'text-purple-700', cyan: 'text-cyan-700' };
+  const maxAnggota = Math.max(ringkasan.anggotaAktif, ringkasan.anggotaTidakAktif, 1);
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800 relative">
-      <div className="flex flex-1">
-        
-        {/* ================= SIDEBAR KIRI (ORMAWA / MPM) ================= */}
-        <SidebarAdmin currentMenu="dashboard" />
+    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+      <SidebarAdmin currentMenu="dashboard" onLogoutClick={() => setIsLogoutModalOpen(true)} />
 
-        {/* ================= KONTEN UTAMA ================= */}
-        <main className="flex-1 p-8 overflow-y-auto space-y-6">
-          
+      <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col gap-6">
+        <div className="shrink-0">
+          <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">{role} / DASHBOARD</p>
+          <h1 className="text-xl font-bold text-gray-900">
+            {isMpm ? 'Dashboard Majelis Permusyawaratan Mahasiswa (MPM)' : role === 'BEM' ? 'Dashboard Badan Eksekutif Mahasiswa (BEM)' : role === 'BPM' ? 'Dashboard Badan Perwakilan Mahasiswa (BPM)' : `Dashboard ${role}`}
+          </h1>
+        </div>
+
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm shrink-0">
           <div>
-            <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">
-              {isMpm ? 'MPM / DASHBOARD' : 'PORTAL / DASHBOARD'}
-            </p>
-            <h1 className="text-xl font-bold text-gray-900">
-              {isMpm ? 'Dashboard MPM' : 'Dashboard Ormawa'}
-            </h1>
+            <h2 className="text-sm font-bold text-gray-900">Selamat Datang</h2>
+            <p className="text-xs text-gray-500 mt-0.5">Ringkasan aktivitas {role} berdasarkan periode data.</p>
           </div>
-
-          {/* Selamat Datang & Filter (GLASSMORPHISM) */}
-          <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm space-y-4">
-            <div>
-              <h2 className="text-sm font-bold text-gray-900">Selamat datang</h2>
-              <p className="text-xs text-gray-500">Kelola data Ormawa</p>
+          <div className="flex items-end gap-3">
+            <div className="w-56">
+              <label htmlFor="periode-dashboard-ormawa" className="block text-[11px] font-bold text-gray-700 mb-1">PERIODE DATA ORMAWA</label>
+              <select id="periode-dashboard-ormawa" value={periodeDraft} onChange={(e) => setPeriodeDraft(e.target.value)} className="w-full p-2.5 bg-white border border-gray-200 rounded-xl text-xs font-medium text-gray-700 outline-none cursor-pointer">
+                {daftarPeriode.map((periode) => <option key={periode} value={periode}>{periode}</option>)}
+              </select>
             </div>
-            <div className="flex items-end gap-4">
-              <div className="w-64">
-                <label className="block text-[11px] font-bold text-gray-700 mb-1">PERIODE DATA ORMAWA</label>
-                <select className="w-full p-2.5 bg-white/90 border border-gray-200/80 rounded-xl text-xs font-medium text-gray-700 outline-none cursor-pointer">
-                  <option>Semua periode</option>
-                </select>
+            <button type="button" onClick={() => setPeriodeAktif(periodeDraft)} className="px-5 py-2.5 bg-[#1B437C] text-white rounded-xl text-xs font-bold hover:bg-blue-900 cursor-pointer shadow-sm transition">Terapkan</button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 shrink-0">
+          {statistik.map((item) => (
+            <div key={item.label} className={`bg-white/80 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 ${borderColors[item.color]}`}>
+              <p className="text-[11px] text-gray-500 font-bold mb-1">{item.label}</p>
+              <p className={`text-2xl font-extrabold ${textColors[item.color]} mb-2`}>{item.value}</p>
+              <p className="text-[10px] text-gray-400">{item.note}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-16 shrink-0">
+          <section className="bg-white/80 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm space-y-5">
+            <div>
+              <h3 className="text-sm font-bold text-gray-900">Statistik Keanggotaan Ormawa</h3>
+              <p className="text-[11px] text-gray-500">Perbandingan anggota aktif dan tidak aktif pada periode {periodeAktif}.</p>
+            </div>
+            <div className="space-y-4">
+              {[{ label: 'Anggota Aktif', value: ringkasan.anggotaAktif, color: 'bg-emerald-500', text: 'text-emerald-700' }, { label: 'Anggota Tidak Aktif', value: ringkasan.anggotaTidakAktif, color: 'bg-rose-500', text: 'text-rose-700' }].map((item) => (
+                <div key={item.label}>
+                  <div className="flex justify-between text-xs font-semibold mb-1">
+                    <span>{item.label}</span>
+                    <span className={item.text}>{item.value}</span>
+                  </div>
+                  <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
+                    <div className={`${item.color} h-full rounded-full`} style={{ width: `${(item.value / maxAnggota) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="pt-3 border-t border-gray-100 flex justify-between text-xs">
+              <span className="text-gray-500">Total Anggota</span>
+              <strong>{ringkasan.totalAnggota} Anggota</strong>
+            </div>
+          </section>
+
+          <section className="bg-white/80 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm space-y-5">
+            <div>
+              <h3 className="text-sm font-bold text-gray-900">Statistik Agenda &amp; Kegiatan</h3>
+              <p className="text-[11px] text-gray-500">Agenda yang berasal dari proposal organisasi dan status penyelesaiannya.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="rounded-xl bg-amber-50 p-4">
+                <p className="text-[10px] font-semibold text-amber-700">Total Agenda</p>
+                <p className="text-2xl font-extrabold text-amber-800 mt-1">{ringkasan.totalAgenda}</p>
               </div>
-              <button className="px-5 py-2.5 bg-[#1B437C] text-white rounded-xl text-xs font-bold hover:bg-blue-900 cursor-pointer shadow-sm transition">
-                Terapkan
+              <div className="rounded-xl bg-emerald-50 p-4">
+                <p className="text-[10px] font-semibold text-emerald-700">Kegiatan Selesai</p>
+                <p className="text-2xl font-extrabold text-emerald-800 mt-1">{ringkasan.kegiatanSelesai}</p>
+              </div>
+            </div>
+          </section>
+
+          <section className="bg-white/80 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm space-y-5 lg:col-span-2">
+            <div>
+              <h3 className="text-sm font-bold text-gray-900">Statistik Proposal &amp; Laporan Kegiatan</h3>
+              <p className="text-[11px] text-gray-500">Status pemeriksaan dokumen pada periode {periodeAktif}.</p>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                { label: 'Menunggu', value: ringkasan.dokumenMenunggu, color: 'bg-amber-50 text-amber-700' },
+                { label: 'Disetujui', value: ringkasan.dokumenDisetujui, color: 'bg-emerald-50 text-emerald-700' },
+                { label: 'Revisi', value: ringkasan.dokumenRevisi, color: 'bg-purple-50 text-purple-700' },
+                { label: 'Ditolak', value: ringkasan.dokumenDitolak, color: 'bg-rose-50 text-rose-700' },
+              ].map((item) => (
+                <div key={item.label} className={`rounded-xl p-4 ${item.color}`}>
+                  <p className="text-[10px] font-semibold">{item.label}</p>
+                  <p className="text-2xl font-extrabold mt-1">{item.value}</p>
+                </div>
+              ))}
+            </div>
+            <div className="pt-2 border-t border-gray-100 flex justify-between items-center">
+              <span className="text-xs text-gray-500">Total Proposal &amp; Laporan</span>
+              <strong className="text-sm">{ringkasan.totalProposalLaporan}</strong>
+            </div>
+          </section>
+        </div>
+
+        <footer className="mt-auto pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
+          <div className="flex items-center gap-3">
+            <img src="/logo sibeo.jpeg" alt="Logo SI-BEO" className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100" />
+            <div>
+              <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
+              <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
+            </div>
+          </div>
+          <div className="text-center md:text-right text-xs text-gray-400">
+            <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
+          </div>
+        </footer>
+      </main>
+
+      {/* ================= MODAL KONFIRMASI LOGOUT ================= */}
+      {isLogoutModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center animate-in fade-in zoom-in duration-200 border border-gray-100">
+            <div className="my-3 flex justify-center">
+              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
+                🚪
+              </div>
+            </div>
+            <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
+            <p className="text-xs text-gray-500 mb-5 px-2">
+              Apakah Anda yakin ingin keluar dari sesi admin <br />
+              <span className="font-bold text-gray-800">{role} SI-BEO</span>?
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setIsLogoutModalOpen(false)}
+                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
+              >
+                Ya, Keluar
               </button>
             </div>
           </div>
-
-          {/* 3 Kotak Statistik Atas (GLASSMORPHISM) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 border-l-blue-600">
-              <p className="text-[11px] text-gray-500 font-bold mb-1">Anggota Ormawa Aktif</p>
-              <p className="text-2xl font-extrabold text-gray-900 mb-2">12</p>
-              <p className="text-[10px] text-gray-400">Data dermy</p>
-            </div>
-            <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 border-l-emerald-600">
-              <p className="text-[11px] text-gray-500 font-bold mb-1">Keseluruhan Anggota</p>
-              <p className="text-2xl font-extrabold text-gray-900 mb-2">8</p>
-              <p className="text-[10px] text-gray-400">Data dermy</p>
-            </div>
-            <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 border-l-amber-500">
-              <p className="text-[11px] text-gray-500 font-bold mb-1">Pengumuman</p>
-              <p className="text-2xl font-extrabold text-gray-900 mb-2">5</p>
-              <p className="text-[10px] text-gray-400">Data dermy</p>
-            </div>
-          </div>
-
-          {/* Kegiatan Unggulan Organisasi (GLASSMORPHISM) */}
-          <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-gray-900">Kegiatan Unggulan Organisasi</h3>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              
-              {/* Card 1 */}
-              <div className="border border-gray-200/80 rounded-xl overflow-hidden shadow-sm flex flex-col justify-between bg-white/90">
-                <div>
-                  <div className="h-28 bg-gray-200 relative overflow-hidden">
-                    <img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=500&auto=format&fit=crop&q=60" alt="Kegiatan" className="w-full h-full object-cover" />
-                  </div>
-                  <div className="p-3 space-y-1">
-                    <p className="text-[10px] text-blue-600 font-bold">📅 12 - 14 Okt 2026</p>
-                    <p className="text-xs font-bold text-gray-900 leading-snug">Pelatihan Kepemimpinan Mahasiswa (LKMM-TD)</p>
-                  </div>
-                </div>
-                <div className="p-3 pt-0 text-right">
-                  <button onClick={() => navigate(`${prefix}/detail-kegiatan`)} className="text-xs font-bold text-blue-600 hover:underline cursor-pointer">Selengkapnya →</button>
-                </div>
-              </div>
-
-              {/* Card 2 */}
-              <div className="border border-gray-200/80 rounded-xl overflow-hidden shadow-sm flex flex-col justify-between bg-white/90">
-                <div>
-                  <div className="h-28 bg-gray-200 relative overflow-hidden">
-                    <img src="https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=500&auto=format&fit=crop&q=60" alt="Kegiatan" className="w-full h-full object-cover" />
-                  </div>
-                  <div className="p-3 space-y-1">
-                    <p className="text-[10px] text-blue-600 font-bold">📅 05 - 10 Nov 2026</p>
-                    <p className="text-xs font-bold text-gray-900 leading-snug">Pekan Olahraga dan Seni (PORSENI)</p>
-                  </div>
-                </div>
-                <div className="p-3 pt-0 text-right">
-                  <button onClick={() => navigate(`${prefix}/detail-kegiatan`)} className="text-xs font-bold text-blue-600 hover:underline cursor-pointer">Selengkapnya →</button>
-                </div>
-              </div>
-
-              {/* Card 3 */}
-              <div className="border border-gray-200/80 rounded-xl overflow-hidden shadow-sm flex flex-col justify-between bg-white/90">
-                <div>
-                  <div className="h-28 bg-gray-200 relative overflow-hidden">
-                    <img src="https://images.unsplash.com/photo-1531482615713-2afd69097998?w=500&auto=format&fit=crop&q=60" alt="Kegiatan" className="w-full h-full object-cover" />
-                  </div>
-                  <div className="p-3 space-y-1">
-                    <p className="text-[10px] text-blue-600 font-bold">📅 20 Nov 2026</p>
-                    <p className="text-xs font-bold text-gray-900 leading-snug">Seminar Nasional Teknologi & Kewirausahaan</p>
-                  </div>
-                </div>
-                <div className="p-3 pt-0 text-right">
-                  <button onClick={() => navigate(`${prefix}/detail-kegiatan`)} className="text-xs font-bold text-blue-600 hover:underline cursor-pointer">Selengkapnya →</button>
-                </div>
-              </div>
-
-              {/* Card 4 */}
-              <div className="border border-gray-200/80 rounded-xl overflow-hidden shadow-sm flex flex-col justify-between bg-white/90">
-                <div>
-                  <div className="h-28 bg-gray-200 relative overflow-hidden">
-                    <img src="https://images.unsplash.com/photo-1559027615-cd4628902d4a?w=500&auto=format&fit=crop&q=60" alt="Kegiatan" className="w-full h-full object-cover" />
-                  </div>
-                  <div className="p-3 space-y-1">
-                    <p className="text-[10px] text-blue-600 font-bold">📅 02 Des 2026</p>
-                    <p className="text-xs font-bold text-gray-900 leading-snug">Bakti Sosial & Pengabdian Masyarakat</p>
-                  </div>
-                </div>
-                <div className="p-3 pt-0 text-right">
-                  <button onClick={() => navigate(`${prefix}/detail-kegiatan`)} className="text-xs font-bold text-blue-600 hover:underline cursor-pointer">Selengkapnya →</button>
-                </div>
-              </div>
-
-            </div>
-          </div>
-
-          {/* Pengingat Laporan Kegiatan (GLASSMORPHISM) */}
-          <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm space-y-4">
-            <div>
-              <h3 className="text-sm font-bold text-gray-900">Pengingat laporan kegiatan</h3>
-              <p className="text-[11px] text-gray-500">Laporan kegiatan yang belum dikumpulkan / perlu ditinjau.</p>
-            </div>
-
-            <div className="overflow-x-auto border border-gray-100 rounded-xl bg-white/50">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gray-50/80 text-[10px] font-bold text-gray-500 uppercase tracking-wider border-b border-gray-100">
-                    <th className="py-3 px-4">KEGIATAN</th>
-                    <th className="py-3 px-4">TAHUN AKADEMIK</th>
-                    <th className="py-3 px-4">STATUS LAPORAN</th>
-                    <th className="py-3 px-4 text-right">DETAIL</th>
-                  </tr>
-                </thead>
-                <tbody className="text-xs divide-y divide-gray-100">
-                  <tr className="hover:bg-white/60 transition">
-                    <td className="py-3.5 px-4 font-bold text-gray-900">Seminar Karier</td>
-                    <td className="py-3.5 px-4 text-gray-600">2026/2027</td>
-                    <td className="py-3.5 px-4">
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
-                        Belum dikumpulkan
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <button 
-                        onClick={() => navigate(`${prefix}/detail-kegiatan`)}
-                        className="px-3.5 py-1.5 bg-[#1B437C] hover:bg-blue-900 text-white rounded-xl font-bold transition shadow-sm cursor-pointer"
-                      >
-                        Cek Kegiatan
-                      </button>
-                    </td>
-                  </tr>
-                  <tr className="hover:bg-white/60 transition">
-                    <td className="py-3.5 px-4 font-bold text-gray-900">Pekan Seni</td>
-                    <td className="py-3.5 px-4 text-gray-600">2026/2027</td>
-                    <td className="py-3.5 px-4">
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
-                        Belum dikumpulkan
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <button 
-                        onClick={() => navigate(`${prefix}/detail-kegiatan`)}
-                        className="px-3.5 py-1.5 bg-[#1B437C] hover:bg-blue-900 text-white rounded-xl font-bold transition shadow-sm cursor-pointer"
-                      >
-                        Cek Kegiatan
-                      </button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* FOOTER BAWAH (TANPA BLOK KONTAK KAMPUS) */}
-          <footer className="pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4">
-            <div className="flex items-center gap-3">
-              <img 
-                src="/logo sibeo.jpeg" 
-                alt="Logo SI-BEO" 
-                className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
-              />
-              <div>
-                <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
-                <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
-              </div>
-            </div>
-
-            <div className="text-center md:text-right text-xs text-gray-400">
-              <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
-            </div>
-          </footer>
-        </main>
-      </div>
+        </div>
+      )}
     </div>
   );
 };
