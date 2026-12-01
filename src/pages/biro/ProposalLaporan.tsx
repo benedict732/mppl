@@ -747,8 +747,13 @@ export const ProposalLaporan: React.FC = () => {
                     Lihat file
                   </a>
                 </div>
-                <button onClick={() => handleExport('Beasiswa')} className="px-6 py-2.5 bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer">Export File</button>
-              </div>
+                <button
+                  type="button"
+                  onClick={() => handleExport('Beasiswa')}
+                  className="px-6 py-2.5 bg-[#22C55E] hover:bg-[#16A34A] text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer"
+                >
+                  Export File
+                </button>
 
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1.5">Catatan pemeriksa</label>

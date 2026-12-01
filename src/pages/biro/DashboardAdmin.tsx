@@ -31,9 +31,6 @@ export const DashboardAdmin: React.FC = () => {
     };
   }, [muatRingkasan]);
 
-  // State untuk Pop-up Konfirmasi Logout
-  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
-
   const handleLogout = () => {
     localStorage.removeItem('adminToken');
     window.location.href = '/biro/login';
@@ -75,7 +72,7 @@ export const DashboardAdmin: React.FC = () => {
             <nav className="space-y-1 text-xs">
               <a href="/biro/dashboard" className="flex items-center gap-3 px-3 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg"><span>📊</span><span>Dashboard</span></a>
               <div>
-                <button onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)} className="w-full flex items-center justify-between px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg text-left transition cursor-pointer">
+                <button type="button" onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)} className="w-full flex items-center justify-between px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg text-left transition cursor-pointer">
                   <div className="flex items-center gap-3"><span>🎓</span><span>Data Beasiswa</span></div>
                   <span className="text-[10px]">{isBeasiswaOpen ? '▲' : '▼'}</span>
                 </button>
@@ -93,7 +90,7 @@ export const DashboardAdmin: React.FC = () => {
             </nav>
           </div>
           <div className="pt-4 border-t border-gray-700/50">
-            <button onClick={() => setIsLogoutModalOpen(true)} className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition shadow-sm cursor-pointer"><span>🚪</span><span>Logout</span></button>
+            <button type="button" onClick={() => setIsLogoutModalOpen(true)} className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition shadow-sm cursor-pointer"><span>🚪</span><span>Logout</span></button>
           </div>
         </aside>
 
@@ -193,8 +190,8 @@ export const DashboardAdmin: React.FC = () => {
             <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
             <p className="text-xs text-gray-500 mb-5 px-2">Apakah Anda yakin ingin keluar dari sesi admin <strong className="text-gray-800">Biro Kemahasiswaan SI-BEO</strong>?</p>
             <div className="grid grid-cols-2 gap-3">
-              <button onClick={() => setIsLogoutModalOpen(false)} className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50">Batal</button>
-              <button onClick={handleLogout} className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow">Ya, Keluar</button>
+              <button type="button" onClick={() => setIsLogoutModalOpen(false)} className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50">Batal</button>
+              <button type="button" onClick={handleLogout} className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow">Ya, Keluar</button>
             </div>
           </div>
         </div>
