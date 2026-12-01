@@ -67,7 +67,7 @@ const Ormawa: React.FC = () => {
         </div>
       </header>
 
-      <section className="bg-gradient-to-r from-[#0B1E36] via-[#12365F] to-[#1B437C] text-white py-16 px-4 sm:px-6 lg:px-8">
+      <section className="bg-linear-to-r from-[#0B1E36] via-[#12365F] to-[#1B437C] text-white py-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto space-y-4">
           <span className="inline-block px-3 py-1 bg-amber-400/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-bold uppercase tracking-wider">
             ✦ Organisasi Kemahasiswaan
@@ -178,7 +178,7 @@ const Ormawa: React.FC = () => {
             </div>
           </div>
           <div className="pt-6 border-t border-gray-100 flex flex-col sm:flex-row justify-between items-center text-xs text-gray-400 gap-2">
-            <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
+            <p>© 2026 SI-BEO · Satu Akses.</p>
             <div className="flex items-center gap-4 text-xs">
               <span>Pusat informasi kampus</span>
               <span>•</span>

@@ -155,11 +155,6 @@ export const DetailLaporan: React.FC = () => {
                   </div>
                 )}
               </div>
-
-              <a href="/biro/manajemen-akun" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>👤</span>
-                <span>Manajemen Akun</span>
-              </a>
               <a href="/biro/edit-profil" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
                 <span>✏️</span>
                 <span>Edit Profil</span>

@@ -85,7 +85,6 @@ export const DashboardAdmin: React.FC = () => {
               <a href="/biro/pengumuman" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>📢</span><span>Pengumuman</span></a>
               <a href="/biro/agenda-kegiatan" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>📅</span><span>Kegiatan</span></a>
               <a href="/biro/proposal" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>📄</span><span>Proposal &amp; Laporan</span></a>
-              <a href="/biro/manajemen-akun" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>👤</span><span>Manajemen Akun</span></a>
               <a href="/biro/kelola-profil" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>✏️</span><span>Kelola Profil</span></a>
               <a href="/biro/struktur" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"><span>🌿</span><span>Struktur Kepengurusan</span></a>
             </nav>

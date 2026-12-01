@@ -274,15 +274,6 @@ const AgendaKegiatan: React.FC = () => {
                 <span>📄</span>
                 <span>Proposal &amp; Laporan</span>
               </a>
-
-              <a
-                href="/biro/manajemen-akun"
-                className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"
-              >
-                <span>👤</span>
-                <span>Manajemen Akun</span>
-              </a>
-
               <a
                 href="/biro/kelola-profil"
                 className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"

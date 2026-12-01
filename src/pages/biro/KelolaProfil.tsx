@@ -223,15 +223,6 @@ const KelolaProfil: React.FC = () => {
               <span>📄</span>
               <span>Proposal &amp; Laporan</span>
             </a>
-
-            <a
-              href="/biro/manajemen-akun"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
-            >
-              <span>👤</span>
-              <span>Manajemen Akun</span>
-            </a>
-
             <a
               href="/biro/kelola-profil"
               className="flex items-center gap-3 rounded-lg bg-blue-600/30 px-3 py-2.5 font-semibold text-blue-200 transition"

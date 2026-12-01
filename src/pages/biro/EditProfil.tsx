@@ -191,11 +191,6 @@ export const EditProfil: React.FC = () => {
                 <span>📄</span>
                 <span>Proposal & Laporan</span>
               </a>
-
-              <a href="/biro/manajemen-akun" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>👤</span>
-                <span>Manajemen Akun</span>
-              </a>
               <a href="/biro/kelola-profil" className="flex items-center gap-3 px-3 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition">
                 <span>✏️</span>
                 <span>Kelola Profil</span>

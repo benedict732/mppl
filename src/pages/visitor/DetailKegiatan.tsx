@@ -122,7 +122,7 @@ const DetailKegiatan: React.FC = () => {
               <img
                 src={pengumuman.gambarUrl}
                 alt={pengumuman.judul}
-                className="w-full max-h-[420px] object-cover bg-gray-100"
+                className="w-full max-h-105 object-cover bg-gray-100"
               />
             )}
             <div className="p-6 sm:p-8">

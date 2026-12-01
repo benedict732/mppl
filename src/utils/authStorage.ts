@@ -1,4 +1,4 @@
-export type ActiveRole = 'bem' | 'bpm' | 'mpm' | 'biro';
+export type ActiveRole = 'bem' | 'bpm' | 'mpm' | 'biro' | 'superadmin';
 
 export interface ActiveSession {
   role: ActiveRole;
@@ -6,7 +6,7 @@ export interface ActiveSession {
 }
 
 const ACTIVE_SESSION_KEY = 'sibeo_active_session';
-const LEGACY_TOKEN_KEYS = ['bemToken', 'bpmToken', 'mpmToken', 'adminToken'] as const;
+const LEGACY_TOKEN_KEYS = ['bemToken', 'bpmToken', 'mpmToken', 'adminToken', 'superadminToken'] as const;
 
 export function getActiveSession(): ActiveSession | null {
   try {
@@ -17,7 +17,7 @@ export function getActiveSession(): ActiveSession | null {
     if (!parsed || typeof parsed !== 'object') return null;
 
     const session = parsed as Partial<ActiveSession>;
-    const validRoles: ActiveRole[] = ['bem', 'bpm', 'mpm', 'biro'];
+    const validRoles: ActiveRole[] = ['bem', 'bpm', 'mpm', 'biro', 'superadmin'];
     if (!session.role || !validRoles.includes(session.role)) return null;
     if (typeof session.issuedAt !== 'number') return null;
 

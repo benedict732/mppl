@@ -4,7 +4,10 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 
 // ================= AUTH =================
 import LoginAdmin from './pages/biro/LoginAdmin';
+import { BuatAkunBiro } from './pages/biro/BuatAkunBiro';
 import LoginOrmawa from './pages/adminOrmawa/LoginOrmawa';
+import { BuatAkun } from './pages/adminOrmawa/BuatAkun';
+import LoginSuperAdmin from './pages/superAdmin/LoginSuperAdmin';
 
 // ================= HALAMAN VISITOR =================
 import Beranda from './pages/visitor/Beranda';
@@ -12,19 +15,20 @@ import Beasiswa from './pages/visitor/Beasiswa';
 import ProfilBeasiswa from './pages/visitor/ProfilBeasiswa';
 import Ormawa from './pages/visitor/Ormawa';
 import ProfilOrmawa from './pages/visitor/ProfilOrmawa';
-import KegiatanAgenda from './pages/visitor/KegiatanAgenda';
+import KegiatanAgenda from './pages/visitor/Pengumuman';
 import DetailKegiatanVisitor from './pages/visitor/DetailKegiatan';
+
+// ================= HALAMAN SUPER ADMIN =================
+import DashboardSuperAdmin from './pages/superAdmin/DashboardSuperAdmin';
 
 // ================= HALAMAN BIRO KEMAHASISWAAN =================
 import DashboardAdmin from './pages/biro/DashboardAdmin';
 import DataPenerima from './pages/biro/DataBeasiswa/DataPenerima';
 import DataCalonPenerima from './pages/biro/DataBeasiswa/DataCalonPenerima';
-import KelolaDataMahasiswa from './pages/biro/DataBeasiswa/KelolaDataMahasiswa';
 import DataAnggotaOrmawaBiro from './pages/biro/DataOrmawa';
 import StrukturKepengurusanAdmin from './pages/biro/StrukturKepengurusanAdmin';
 import ProposalLaporan from './pages/biro/ProposalLaporan';
 import PengumpulanBiro from './pages/biro/Pengumpulan';
-import ManajemenAkun from './pages/biro/ManajemenAkun';
 import RekapBeasiswa from './pages/biro/Rekapitulasi/Beasiswa';
 import RekapOrmawa from './pages/biro/Rekapitulasi/Ormawa';
 import EditProfil from './pages/biro/EditProfil';
@@ -94,12 +98,20 @@ const BiroGuard = ({ children }: { children: ReactNode }) => {
   return <>{children}</>;
 };
 
+const SuperAdminGuard = ({ children }: { children: ReactNode }) => {
+  const activeRole = useActiveRole();
+  if (activeRole !== 'superadmin') {
+    return <Navigate to="/superadmin/login" replace />;
+  }
+  return <>{children}</>;
+};
+
 /** Rute lama /ormawa/* hanya menjadi alias dan selalu diarahkan ke rute role aktif. */
 const AnyOrmawaGuard = ({ children }: { children: ReactNode }) => {
   void children;
   const activeRole = useActiveRole();
   const location = useLocation();
-  if (!activeRole || activeRole === 'biro') {
+  if (!activeRole || activeRole === 'biro' || activeRole === 'superadmin') {
     return <Navigate to="/ormawa/login" replace />;
   }
   const legacyPath = location.pathname.replace(/^\/ormawa/, '');
@@ -131,14 +143,21 @@ function App() {
 
         {/* ================= AUTH ROUTES ================= */}
         <Route path="/biro/login" element={<LoginAdmin />} />
+        <Route path="/biro/buat-akun" element={<BuatAkunBiro />} />
         <Route path="/ormawa/login" element={<LoginOrmawa />} />
+        <Route path="/ormawa/buat-akun" element={<BuatAkun />} />
+        <Route path="/superadmin/login" element={<LoginSuperAdmin />} />
+
+        {/* ================= HAK AKSES: SUPER ADMIN ================= */}
+        <Route path="/superadmin" element={<Navigate to="/superadmin/dashboard" replace />} />
+        <Route path="/superadmin/dashboard" element={<SuperAdminGuard><DashboardSuperAdmin /></SuperAdminGuard>} />
 
         {/* ================= HAK AKSES: BIRO KEMAHASISWAAN ================= */}
         <Route path="/biro/dashboard" element={<BiroGuard><DashboardAdmin /></BiroGuard>} />
         <Route path="/biro/beasiswa" element={<BiroGuard><Navigate to="/biro/beasiswa/penerima" replace /></BiroGuard>} />
         <Route path="/biro/beasiswa/penerima" element={<BiroGuard><DataPenerima /></BiroGuard>} />
         <Route path="/biro/beasiswa/calon" element={<BiroGuard><DataCalonPenerima /></BiroGuard>} />
-        <Route path="/biro/beasiswa/kelola" element={<BiroGuard><KelolaDataMahasiswa /></BiroGuard>} />
+
         <Route path="/biro/ormawa" element={<BiroGuard><DataAnggotaOrmawaBiro /></BiroGuard>} />
         <Route path="/biro/struktur" element={<BiroGuard><StrukturKepengurusanAdmin /></BiroGuard>} />
         <Route path="/biro/proposal" element={<BiroGuard><ProposalLaporan /></BiroGuard>} />
@@ -147,7 +166,6 @@ function App() {
         <Route path="/biro/rekapitulasi" element={<BiroGuard><Navigate to="/biro/rekapitulasi/beasiswa" replace /></BiroGuard>} />
         <Route path="/biro/rekapitulasi/beasiswa" element={<BiroGuard><RekapBeasiswa /></BiroGuard>} />
         <Route path="/biro/rekapitulasi/ormawa" element={<BiroGuard><RekapOrmawa /></BiroGuard>} />
-        <Route path="/biro/manajemen-akun" element={<BiroGuard><ManajemenAkun /></BiroGuard>} />
         <Route path="/biro/pengumuman" element={<BiroGuard><PengumumanBiro /></BiroGuard>} />
         <Route path="/biro/edit-profil" element={<BiroGuard><EditProfil /></BiroGuard>} />
         <Route path="/biro/kelola-profil" element={<BiroGuard><KelolaProfil /></BiroGuard>} />

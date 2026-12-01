@@ -77,15 +77,15 @@ export const Beranda: React.FC = () => {
         </div>
       </header>
 
-      <section className="bg-gradient-to-r from-[#0B1E36] via-[#12365F] to-[#1B437C] text-white py-16 px-4 sm:px-6 lg:px-8">
+      <section className="bg-linear-to-r from-[#0B1E36] via-[#12365F] to-[#1B437C] text-white py-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-12">
           <div className="max-w-2xl space-y-4">
             <span className="inline-block px-3 py-1 bg-amber-400/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-bold uppercase tracking-wider">✦ Portal Kemahasiswaan &amp; Layanan Informasi</span>
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">Kembangkan Potensimu Lewat Beasiswa &amp; Organisasi Mahasiswa</h1>
             <p className="text-sm sm:text-base text-gray-200 leading-relaxed max-w-xl">Satu portal terpadu untuk menemukan informasi beasiswa, mengenal organisasi kemahasiswaan kampus, serta mengikuti pengumuman dan kegiatan terbaru.</p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <Link to="/kegiatan-agenda" className="px-6 py-3 bg-amber-400 hover:bg-amber-500 text-gray-900 text-xs font-extrabold rounded-xl shadow-lg transition">Lihat Pengumuman</Link>
-              <Link to="/ormawa" className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold rounded-xl transition">Lihat Organisasi</Link>
+              <Link to="/kegiatan-agenda" className="px-6 py-3 bg-transparent border border-white/25 text-white hover:bg-white hover:text-[#0B1E36] hover:border-white hover:shadow-lg text-xs font-extrabold rounded-xl transition">Lihat Pengumuman</Link>
+              <Link to="/ormawa" className="px-6 py-3 bg-transparent border border-white/25 text-white hover:bg-white hover:text-[#0B1E36] hover:border-white hover:shadow-lg text-xs font-bold rounded-xl transition">Lihat Organisasi</Link>
             </div>
           </div>
           <div className="w-full lg:w-96 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-6 text-white shadow-2xl space-y-4">
@@ -128,7 +128,7 @@ export const Beranda: React.FC = () => {
             </div>
             <div className="space-y-1.5 text-xs text-gray-600"><p className="font-bold text-gray-900 text-xs mb-2">Kontak Kampus</p><p>Email: <span className="text-blue-600 font-medium">[tempatkan email resmi]</span></p><p>Telepon: <span className="text-blue-600 font-medium">[tempatkan nomor resmi]</span></p><p>Lokasi: <span className="text-blue-600 font-medium">[tempatkan alamat resmi]</span></p></div>
           </div>
-          <div className="pt-6 border-t border-gray-100 flex flex-col sm:flex-row justify-between items-center text-xs text-gray-400 gap-2"><p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p><div className="flex items-center gap-4 text-xs"><span>Pusat informasi kampus</span><span>•</span><span>Pengumuman resmi</span></div></div>
+          <div className="pt-6 border-t border-gray-100 flex flex-col sm:flex-row justify-between items-center text-xs text-gray-400 gap-2"><p>© 2026 SI-BEO · Satu Akses.</p><div className="flex items-center gap-4 text-xs"><span>Pusat informasi kampus</span><span>•</span><span>Pengumuman resmi</span></div></div>
         </div>
       </footer>
     </div>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, User, Lock, GraduationCap, Users, Shield, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { startSession } from '../../utils/authStorage';
+import { ambilSemuaAkun } from '../../utils/akunStorage';
 
 export const LoginAdmin: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -16,11 +17,30 @@ export const LoginAdmin: React.FC = () => {
     setLoading(true);
 
     try {
+      const daftarAkun = ambilSemuaAkun().filter((a) => a.role === 'biro');
+      const akunTerdaftar = daftarAkun.find(
+        (akun) => akun.email.toLowerCase() === identifier.trim().toLowerCase() && akun.password === password
+      );
+
+      if (akunTerdaftar) {
+        if (akunTerdaftar.status === 'pending') {
+          setError('Akun Anda masih menunggu persetujuan Super Admin.');
+          return;
+        }
+        if (akunTerdaftar.status === 'nonaktif') {
+          setError('Akun Anda telah dinonaktifkan oleh Super Admin.');
+          return;
+        }
+        startSession('biro');
+        window.location.href = '/biro/dashboard';
+        return;
+      }
+
       if (password === 'admin123') {
         startSession('biro');
         window.location.href = '/biro/dashboard';
       } else {
-        setError('Email/username atau kata sandi tidak valid. Gunakan sandi: admin123');
+        setError('Email atau kata sandi tidak valid. Gunakan sandi: admin123');
       }
     } catch (err) {
       setError('Terjadi kesalahan pada sistem. Silakan coba lagi.');
@@ -112,7 +132,7 @@ export const LoginAdmin: React.FC = () => {
               className="w-20 h-20 object-contain mb-6 rounded-xl bg-white p-1 shadow border border-gray-100"
             />
 
-            <h3 className="text-2xl font-bold text-gray-800">Login</h3>
+            <h3 className="text-2xl font-bold text-gray-800">Biro Kemahasiswaan</h3>
             <p className="text-xs text-gray-500 mt-1">
               Masuk untuk mengelola informasi beasiswa dan ormawa.
             </p>
@@ -126,7 +146,7 @@ export const LoginAdmin: React.FC = () => {
             <form onSubmit={handleLogin} className="w-full mt-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Email atau username
+                  Email
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -134,7 +154,7 @@ export const LoginAdmin: React.FC = () => {
                     type="text"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="Masukkan email atau username"
+                    placeholder="Masukkan email"
                     className="w-full pl-9 pr-4 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 outline-none bg-white"
                     required
                   />
@@ -172,6 +192,21 @@ export const LoginAdmin: React.FC = () => {
               >
                 {loading ? 'Memproses...' : 'Login'}
               </button>
+
+              <div className="text-center text-xs text-gray-500 space-y-1">
+                <p>
+                  Belum punya akun?{' '}
+                  <Link to="/biro/buat-akun" className="text-blue-600 hover:underline font-semibold">
+                    Buat akun
+                  </Link>
+                </p>
+                <p>
+                  Masuk sebagai Super Admin?{' '}
+                  <Link to="/superadmin/login" className="text-[#1B437C] hover:underline font-semibold">
+                    Klik di sini
+                  </Link>
+                </p>
+              </div>
 
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-gray-600">
                 <span className="font-semibold text-gray-700">Akun Demo Biro:</span> sandi <code className="font-mono font-bold text-blue-700">admin123</code>
