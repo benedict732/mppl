@@ -130,71 +130,62 @@ export const DataCalonPenerima: React.FC = () => {
             </div>
 
             <nav className="space-y-1 text-xs">
-              <a href="/biro/dashboard" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>📊</span>
-                <span>Dashboard</span>
+              <a href="/biro/dashboard" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
+                Dashboard
               </a>
 
               <div>
                 <button
+                  type="button"
                   onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
-                  className="w-full flex items-center justify-between px-3 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg text-left cursor-pointer"
+                  className="w-full flex items-center justify-between px-5 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg text-left cursor-pointer"
                 >
-                  <div className="flex items-center gap-3">
-                    <span>🎓</span>
-                    <span>Data Beasiswa</span>
-                  </div>
+                  <span>Data Beasiswa</span>
                   <span className="text-[10px]">{isBeasiswaOpen ? '▲' : '▼'}</span>
                 </button>
 
                 {isBeasiswaOpen && (
-                  <div className="ml-6 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
-                    <a href="/biro/beasiswa/penerima" className="block py-1.5 px-2 text-xs text-gray-300 hover:text-white transition">
-                      › Data Penerima
+                  <div className="ml-5 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
+                    <a href="/biro/beasiswa/penerima" className="block py-1.5 px-3 rounded-lg text-xs text-gray-300 hover:bg-white/20 hover:text-white hover:font-semibold transition">
+                      Data Penerima
                     </a>
-                    <a href="/biro/beasiswa/calon" className="block py-1.5 px-2 text-xs text-blue-300 font-semibold bg-white/10 rounded">
-                      › Data Calon Penerima
+                    <a href="/biro/beasiswa/calon" className="block py-1.5 px-3 text-xs text-blue-300 font-semibold bg-white/10 rounded-lg">
+                      Data Calon Penerima
                     </a>
                   </div>
                 )}
               </div>
 
-              <a href="/biro/ormawa" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>👥</span>
-                <span>Data Ormawa</span>
+              <a href="/biro/ormawa" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
+                Data Ormawa
               </a>
-              <a href="/biro/pengumuman" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>📢</span>
-                <span>Pengumuman</span>
+              <a href="/biro/pengumuman" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
+                Pengumuman
               </a>
 
               {/* MENU AGENDA & KEGIATAN YANG BARU DITAMBAHKAN */}
-              <a href="/biro/agenda-kegiatan" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>📅</span>
-                <span>Kegiatan</span>
+              <a href="/biro/agenda-kegiatan" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
+                Kegiatan
               </a>
 
-              <a href="/biro/proposal" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>📄</span>
-                <span>Proposal & Laporan</span>
+              <a href="/biro/proposal" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
+                Proposal &amp; Laporan
               </a>
-              <a href="/biro/kelola-profil" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>✏️</span>
-                <span>Kelola Profil</span>
+              <a href="/biro/kelola-profil" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
+                Kelola Profil
               </a>
-              <a href="/biro/struktur" className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition">
-                <span>🌿</span>
-                <span>Struktur Kepengurusan</span>
+              <a href="/biro/struktur" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
+                Struktur Kepengurusan
               </a>
             </nav>
           </div>
 
           <div className="pt-4 border-t border-gray-700/50">
             <button 
+              type="button"
               onClick={() => setIsLogoutModalOpen(true)}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
             >
-              <span>🚪</span>
               <span>Logout</span>
             </button>
           </div>

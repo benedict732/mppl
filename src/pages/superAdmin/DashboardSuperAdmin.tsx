@@ -107,20 +107,19 @@ export const DashboardSuperAdmin: React.FC = () => {
           <nav className="space-y-1 text-xs">
             <a
               href="/superadmin/dashboard"
-              className="flex items-center gap-3 px-3 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition"
+              className="block px-5 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition"
             >
-              <span>🛡️</span>
-              <span>Manajemen Akun &amp; Akses</span>
+              Manajemen Akun &amp; Akses
             </a>
           </nav>
         </div>
 
         <div className="pt-4 border-t border-gray-700/50">
           <button
+            type="button"
             onClick={() => setIsLogoutModalOpen(true)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition shadow-sm cursor-pointer"
           >
-            <span>🚪</span>
             <span>Logout</span>
           </button>
         </div>
@@ -228,6 +227,7 @@ export const DashboardSuperAdmin: React.FC = () => {
               {(['semua', 'biro', 'bem', 'bpm', 'mpm'] as const).map((item) => (
                 <button
                   key={item}
+                  type="button"
                   onClick={() => setFilterRole(item)}
                   className={`px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
                     filterRole === item
@@ -280,6 +280,7 @@ export const DashboardSuperAdmin: React.FC = () => {
                         <div className="flex justify-center items-center gap-1.5">
                           {akun.status !== 'aktif' && (
                             <button
+                              type="button"
                               onClick={() => handleUbahStatus(akun.id, 'aktif')}
                               className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold transition cursor-pointer"
                             >
@@ -288,6 +289,7 @@ export const DashboardSuperAdmin: React.FC = () => {
                           )}
                           {akun.status === 'aktif' && (
                             <button
+                              type="button"
                               onClick={() => handleUbahStatus(akun.id, 'nonaktif')}
                               className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-semibold transition cursor-pointer"
                             >
@@ -295,6 +297,7 @@ export const DashboardSuperAdmin: React.FC = () => {
                             </button>
                           )}
                           <button
+                            type="button"
                             onClick={() => setAkunToDelete(akun)}
                             className="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-[11px] font-semibold transition cursor-pointer"
                           >
@@ -341,12 +344,14 @@ export const DashboardSuperAdmin: React.FC = () => {
             </p>
             <div className="grid grid-cols-2 gap-3">
               <button
+                type="button"
                 onClick={() => setAkunToDelete(null)}
                 className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
               >
                 Batal
               </button>
               <button
+                type="button"
                 onClick={handleConfirmDelete}
                 className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
               >
@@ -360,7 +365,12 @@ export const DashboardSuperAdmin: React.FC = () => {
       {/* MODAL KONFIRMASI LOGOUT */}
       {isLogoutModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center border border-gray-100">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center animate-in fade-in zoom-in duration-200 border border-gray-100">
+            <div className="my-3 flex justify-center">
+              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
+                🚪
+              </div>
+            </div>
             <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
             <p className="text-xs text-gray-500 mb-5 px-2">
               Apakah Anda yakin ingin keluar dari sesi <br />
@@ -368,12 +378,14 @@ export const DashboardSuperAdmin: React.FC = () => {
             </p>
             <div className="grid grid-cols-2 gap-3">
               <button
+                type="button"
                 onClick={() => setIsLogoutModalOpen(false)}
                 className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
               >
                 Batal
               </button>
               <button
+                type="button"
                 onClick={handleLogout}
                 className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
               >

@@ -154,10 +154,9 @@ const KelolaProfil: React.FC = () => {
           <nav className="space-y-1 text-xs">
             <a
               href="/biro/dashboard"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
+              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
             >
-              <span>📊</span>
-              <span>Dashboard</span>
+              Dashboard
             </a>
 
             {/* ACCORDION DATA BEASISWA */}
@@ -165,28 +164,25 @@ const KelolaProfil: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
-                className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2.5 text-left text-slate-300 transition hover:bg-white/5"
+                className="flex w-full cursor-pointer items-center justify-between rounded-lg px-5 py-2.5 text-left text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
               >
-                <div className="flex items-center gap-3">
-                  <span>🎓</span>
-                  <span>Data Beasiswa</span>
-                </div>
+                <span>Data Beasiswa</span>
                 <span className="text-[10px]">{isBeasiswaOpen ? '▲' : '▼'}</span>
               </button>
 
               {isBeasiswaOpen && (
-                <div className="ml-6 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
+                <div className="ml-5 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
                   <a
                     href="/biro/beasiswa/penerima"
-                    className="block py-1.5 px-2 text-xs text-slate-300 transition hover:text-white"
+                    className="block rounded-lg py-1.5 px-3 text-xs text-slate-300 transition hover:bg-white/20 hover:text-white hover:font-semibold"
                   >
-                    › Data Penerima
+                    Data Penerima
                   </a>
                   <a
                     href="/biro/beasiswa/calon"
-                    className="block py-1.5 px-2 text-xs text-slate-300 transition hover:text-white"
+                    className="block rounded-lg py-1.5 px-3 text-xs text-slate-300 transition hover:bg-white/20 hover:text-white hover:font-semibold"
                   >
-                    › Data Calon Penerima
+                    Data Calon Penerima
                   </a>
                 </div>
               )}
@@ -194,49 +190,43 @@ const KelolaProfil: React.FC = () => {
 
             <a
               href="/biro/ormawa"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
+              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
             >
-              <span>👥</span>
-              <span>Data Ormawa</span>
+              Data Ormawa
             </a>
 
             <a
               href="/biro/pengumuman"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
+              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
             >
-              <span>📢</span>
-              <span>Pengumuman</span>
+              Pengumuman
             </a>
 
             <a
               href="/biro/agenda-kegiatan"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
+              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
             >
-              <span>📅</span>
-              <span>Kegiatan</span>
+              Kegiatan
             </a>
 
             <a
               href="/biro/proposal"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
+              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
             >
-              <span>📄</span>
-              <span>Proposal &amp; Laporan</span>
+              Proposal &amp; Laporan
             </a>
             <a
               href="/biro/kelola-profil"
-              className="flex items-center gap-3 rounded-lg bg-blue-600/30 px-3 py-2.5 font-semibold text-blue-200 transition"
+              className="block rounded-lg bg-blue-600/30 px-5 py-2.5 font-semibold text-blue-200 transition"
             >
-              <span>✏️</span>
-              <span>Kelola Profil</span>
+              Kelola Profil
             </a>
 
             <a
               href="/biro/struktur"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-slate-300 transition hover:bg-white/5 hover:text-white"
+              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
             >
-              <span>🌿</span>
-              <span>Struktur Kepengurusan</span>
+              Struktur Kepengurusan
             </a>
           </nav>
         </div>
@@ -247,7 +237,6 @@ const KelolaProfil: React.FC = () => {
             onClick={() => setLogoutOpen(true)}
             className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-red-700"
           >
-            <span>🚪</span>
             <span>Logout</span>
           </button>
         </div>

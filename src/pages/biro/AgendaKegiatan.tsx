@@ -205,10 +205,9 @@ const AgendaKegiatan: React.FC = () => {
             <nav className="space-y-1 text-xs">
               <a
                 href="/biro/dashboard"
-                className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"
+                className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
               >
-                <span>📊</span>
-                <span>Dashboard</span>
+                Dashboard
               </a>
 
               {/* ACCORDION DATA BEASISWA */}
@@ -216,28 +215,25 @@ const AgendaKegiatan: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
-                  className="w-full flex items-center justify-between px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg text-left transition cursor-pointer"
+                  className="w-full flex items-center justify-between px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg text-left transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-3">
-                    <span>🎓</span>
-                    <span>Data Beasiswa</span>
-                  </div>
+                  <span>Data Beasiswa</span>
                   <span className="text-[10px]">{isBeasiswaOpen ? '▲' : '▼'}</span>
                 </button>
 
                 {isBeasiswaOpen && (
-                  <div className="ml-6 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
+                  <div className="ml-5 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
                     <a
                       href="/biro/beasiswa/penerima"
-                      className="block py-1.5 px-2 text-xs text-gray-300 hover:text-white transition"
+                      className="block py-1.5 px-3 rounded-lg text-xs text-gray-300 hover:bg-white/20 hover:text-white hover:font-semibold transition"
                     >
-                      › Data Penerima
+                      Data Penerima
                     </a>
                     <a
                       href="/biro/beasiswa/calon"
-                      className="block py-1.5 px-2 text-xs text-gray-300 hover:text-white transition"
+                      className="block py-1.5 px-3 rounded-lg text-xs text-gray-300 hover:bg-white/20 hover:text-white hover:font-semibold transition"
                     >
-                      › Data Calon Penerima
+                      Data Calon Penerima
                     </a>
                   </div>
                 )}
@@ -245,49 +241,43 @@ const AgendaKegiatan: React.FC = () => {
 
               <a
                 href="/biro/ormawa"
-                className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"
+                className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
               >
-                <span>👥</span>
-                <span>Data Ormawa</span>
+                Data Ormawa
               </a>
 
               <a
                 href="/biro/pengumuman"
-                className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"
+                className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
               >
-                <span>📢</span>
-                <span>Pengumuman</span>
+                Pengumuman
               </a>
 
               <a
                 href="/biro/agenda-kegiatan"
-                className="flex items-center gap-3 px-3 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition"
+                className="block px-5 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition"
               >
-                <span>📅</span>
-                <span>Kegiatan</span>
+                Kegiatan
               </a>
 
               <a
                 href="/biro/proposal"
-                className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"
+                className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
               >
-                <span>📄</span>
-                <span>Proposal &amp; Laporan</span>
+                Proposal &amp; Laporan
               </a>
               <a
                 href="/biro/kelola-profil"
-                className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"
+                className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
               >
-                <span>✏️</span>
-                <span>Kelola Profil</span>
+                Kelola Profil
               </a>
 
               <a
                 href="/biro/struktur"
-                className="flex items-center gap-3 px-3 py-2.5 text-gray-300 hover:bg-white/5 rounded-lg transition"
+                className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
               >
-                <span>🌿</span>
-                <span>Struktur Kepengurusan</span>
+                Struktur Kepengurusan
               </a>
             </nav>
           </div>
@@ -298,7 +288,6 @@ const AgendaKegiatan: React.FC = () => {
               onClick={() => setIsLogoutModalOpen(true)}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition shadow-sm cursor-pointer"
             >
-              <span>🚪</span>
               <span>Logout</span>
             </button>
           </div>

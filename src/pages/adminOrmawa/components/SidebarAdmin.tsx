@@ -70,7 +70,7 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogou
   return (
     <aside className="w-64 h-full bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0 overflow-hidden">
       <div>
-        {/* Header Identitas Sesuai Gambar: MPM / ORMAWA */}
+        {/* Header Identitas MPM / ORMAWA */}
         <div className="flex items-center gap-3 mb-8 px-2 pt-2">
           <img
             src="/logo.jpg"
@@ -87,33 +87,21 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogou
           </div>
         </div>
 
-        {/* Menu Navigasi Sesuai Referensi Gambar */}
-        <nav className="space-y-1.5 text-xs">
+        {/* Menu Navigasi */}
+        <nav className="space-y-1 text-xs">
           {menuList.map((item) => {
             const active = isItemActive(item);
             return (
               <Link
                 key={item.key}
                 to={item.path}
-                className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition duration-150 ${
+                className={`block px-5 py-2.5 rounded-lg transition duration-150 ${
                   active
-                    ? 'bg-[#133E6D] text-white font-semibold shadow-md overflow-hidden'
-                    : 'text-gray-300 hover:bg-white/5 hover:text-white'
+                    ? 'bg-blue-600/30 text-blue-300 font-semibold'
+                    : 'text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold'
                 }`}
               >
-                {/* Indikator Kuning di Sisi Kiri untuk Menu Aktif */}
-                {active && (
-                  <span className="absolute left-0 top-0 bottom-0 w-1.5 bg-amber-400 rounded-l-xl" />
-                )}
-
-                {/* Bullet titik sesuai referensi screenshot */}
-                <span className={`text-base leading-none ${active ? 'text-amber-400 font-bold' : 'text-gray-400'}`}>
-                  •
-                </span>
-
-                <span className="leading-snug">
-                  {item.label}
-                </span>
+                {item.label}
               </Link>
             );
           })}
@@ -125,9 +113,8 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogou
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition shadow cursor-pointer"
+          className="w-full flex items-center justify-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition shadow cursor-pointer"
         >
-          <span>🚪</span>
           <span>Logout</span>
         </button>
       </div>
