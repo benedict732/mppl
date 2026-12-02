@@ -12,6 +12,10 @@ import {
 } from '../../utils/pengumumanStorage';
 import { getActiveSession } from '../../utils/authStorage';
 
+const MAX_FOTO_BYTES = 5 * 1024 * 1024;
+const TIPE_FOTO_VALID = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const EKSTENSI_FOTO_VALID = ['.jpg', '.jpeg', '.png', '.webp'];
+
 type FormState = {
   judul: string;
   kategori: KategoriPengumuman;
@@ -27,7 +31,6 @@ type FormState = {
   tanggalMulaiPendaftaran: string;
   tanggalSelesaiPendaftaran: string;
   persyaratan: string;
-  tautanInformasi: string;
   gambarUrl: string;
 };
 
@@ -46,7 +49,6 @@ const formKosong = (isBiro: boolean, roleOrmawa?: RoleOrmawa): FormState => ({
   tanggalMulaiPendaftaran: '',
   tanggalSelesaiPendaftaran: '',
   persyaratan: '',
-  tautanInformasi: '',
   gambarUrl: '',
 });
 
@@ -60,6 +62,14 @@ const waktuID = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 };
+
+const bacaFileDataUrl = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Gagal membaca file foto.'));
+    reader.readAsDataURL(file);
+  });
 
 interface Props { isBiro: boolean; }
 
@@ -75,6 +85,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
   const [form, setForm] = useState<FormState>(() => formKosong(isBiro, roleOrmawa));
   const [error, setError] = useState('');
   const [isEditing, setIsEditing] = useState(false);
+  const [fileKey, setFileKey] = useState(0);
 
   const refresh = () => setItems(ambilPengumumanUntukPengelola());
   useEffect(() => { refresh(); }, []);
@@ -94,6 +105,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
     setForm(formKosong(isBiro, roleOrmawa));
     setIsEditing(false);
     setError('');
+    setFileKey((k) => k + 1);
     setModal('form');
   };
 
@@ -114,12 +126,40 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
       tanggalMulaiPendaftaran: item.tanggalMulaiPendaftaran ?? '',
       tanggalSelesaiPendaftaran: item.tanggalSelesaiPendaftaran ?? '',
       persyaratan: (item.persyaratan ?? []).join('\n'),
-      tautanInformasi: item.tautanInformasi ?? '',
       gambarUrl: item.gambarUrl ?? '',
     });
     setIsEditing(true);
     setError('');
+    setFileKey((k) => k + 1);
     setModal('form');
+  };
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]; // maksimal 1 foto
+    if (!file) return;
+
+    const namaLower = file.name.toLowerCase();
+    const cocokExt = EKSTENSI_FOTO_VALID.some((ext) => namaLower.endsWith(ext));
+    const cocokTipe = TIPE_FOTO_VALID.has(file.type.toLowerCase());
+
+    if (!cocokExt && !cocokTipe) {
+      setError('Format foto harus JPG, JPEG, PNG, atau WEBP.');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > MAX_FOTO_BYTES) {
+      setError('Ukuran foto maksimal 5 MB.');
+      event.target.value = '';
+      return;
+    }
+
+    try {
+      const dataUrl = await bacaFileDataUrl(file);
+      setError('');
+      setForm((prev) => ({ ...prev, gambarUrl: dataUrl }));
+    } catch {
+      setError('Gagal membaca file foto.');
+    }
   };
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -142,7 +182,6 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
         tanggalMulaiPendaftaran: form.kategori === 'Beasiswa' ? form.tanggalMulaiPendaftaran : undefined,
         tanggalSelesaiPendaftaran: form.kategori === 'Beasiswa' ? form.tanggalSelesaiPendaftaran : undefined,
         persyaratan: form.kategori === 'Beasiswa' ? form.persyaratan.split('\n').map((line) => line.trim()).filter(Boolean) : undefined,
-        tautanInformasi: form.tautanInformasi.trim() || undefined,
       };
       if (isEditing && selected) perbaruiPengumuman(selected.id, input);
       else buatPengumuman(input);
@@ -244,15 +283,18 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
             </>}
             <div><label className="block text-xs font-bold text-gray-700 mb-1">Isi Pengumuman *</label><textarea required rows={5} value={form.isi} onChange={(e) => setForm({ ...form, isi: e.target.value })} className="w-full p-3 border border-gray-200 rounded-xl text-xs resize-y" placeholder="Tuliskan isi pengumuman..." /></div>
             {form.kategori === 'Kegiatan Ormawa' && <div><label className="block text-xs font-bold text-gray-700 mb-1">Kontak (opsional)</label><input value={form.kontak} onChange={(e) => setForm({ ...form, kontak: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs" placeholder="Kontak narahubung" /></div>}
-            <div><label className="block text-xs font-bold text-gray-700 mb-1">Tautan Informasi (opsional)</label><input type="url" value={form.tautanInformasi} onChange={(e) => setForm({ ...form, tautanInformasi: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs" placeholder="https://..." /></div>
-            <div><label className="block text-xs font-bold text-gray-700 mb-1">URL Gambar / Poster *</label><input required type="url" value={form.gambarUrl} onChange={(e) => setForm({ ...form, gambarUrl: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs" placeholder="https://..." />{form.gambarUrl && <img src={form.gambarUrl} alt="Pratinjau poster" className="mt-2 max-h-36 rounded-lg object-contain" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}</div>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">Unggah Foto * <span className="font-normal text-gray-400">(JPG, JPEG, PNG, WEBP · Maks. 5 MB · Maks. 1 foto)</span></label>
+              <input key={fileKey} type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onChange={handleFileChange} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs bg-white file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+              {form.gambarUrl && <img src={form.gambarUrl} alt="Pratinjau poster" className="mt-2 max-h-36 rounded-lg object-contain" />}
+            </div>
             {error && <p className="text-xs text-red-600 bg-red-50 rounded-lg p-3">{error}</p>}
             <div className="flex justify-end gap-3 pt-4 border-t border-gray-100"><button type="button" onClick={() => setModal(null)} className="px-5 py-2 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl">Batal</button><button type="submit" className="px-6 py-2 bg-[#0B2545] text-white text-xs font-semibold rounded-xl">{isEditing ? 'Simpan Perubahan' : 'Publikasikan'}</button></div>
           </form>
         </div>
       </div>}
 
-      {modal === 'detail' && selected && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"><div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">{selected.gambarUrl && <img src={selected.gambarUrl} alt={selected.judul} className="w-full max-h-64 object-cover rounded-xl" />}<div><span className="text-[10px] font-bold px-2.5 py-1 bg-blue-100 text-blue-700 rounded-full">{selected.kategori}</span><h3 className="text-lg font-bold text-gray-900 mt-2">{selected.judul}</h3><p className="text-xs text-gray-400">Diterbitkan {tanggalID(selected.tanggalPublikasi)} · {selected.penerbitNama}</p><p className="text-xs text-gray-500 mt-1">Tahun akademik: {selected.tahunAkademik}</p><p className="text-[10px] text-gray-400 mt-1">Terakhir diedit: {waktuID(selected.diperbaruiPada)}</p></div><p className="text-xs text-gray-700 whitespace-pre-wrap leading-relaxed">{selected.isi}</p><div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">{selected.namaBeasiswa && <p><b>Nama beasiswa:</b> {selected.namaBeasiswa}</p>}{selected.namaOrmawa && <p><b>Penyelenggara:</b> {selected.namaOrmawa}</p>}{selected.tanggalKegiatan && <p><b>Tanggal:</b> {tanggalID(selected.tanggalKegiatan)}</p>}{(selected.waktuMulai || selected.waktuKegiatan) && <p><b>Waktu:</b> {selected.waktuMulai ?? selected.waktuKegiatan}{selected.waktuSelesai ? `–${selected.waktuSelesai}` : ''}</p>}{selected.lokasi && <p><b>Lokasi:</b> {selected.lokasi}</p>}{selected.tanggalMulaiPendaftaran && <p><b>Mulai pendaftaran:</b> {tanggalID(selected.tanggalMulaiPendaftaran)}</p>}{selected.tanggalSelesaiPendaftaran && <p><b>Akhir pendaftaran:</b> {tanggalID(selected.tanggalSelesaiPendaftaran)}</p>}{selected.kontak && <p><b>Kontak:</b> {selected.kontak}</p>}</div>{Boolean(selected.persyaratan?.length) && <div><b className="text-xs">Persyaratan</b><ul className="list-disc pl-5 text-xs mt-1">{selected.persyaratan?.map((p, i) => <li key={i}>{p}</li>)}</ul></div>}{selected.tautanInformasi && <a href={selected.tautanInformasi} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline">Buka tautan informasi</a>}<div className="flex justify-end"><button onClick={() => setModal(null)} className="px-5 py-2 bg-[#0B2545] text-white text-xs rounded-xl">Tutup</button></div></div></div>}
+      {modal === 'detail' && selected && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"><div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">{selected.gambarUrl && <img src={selected.gambarUrl} alt={selected.judul} className="w-full max-h-64 object-cover rounded-xl" />}<div><span className="text-[10px] font-bold px-2.5 py-1 bg-blue-100 text-blue-700 rounded-full">{selected.kategori}</span><h3 className="text-lg font-bold text-gray-900 mt-2">{selected.judul}</h3><p className="text-xs text-gray-400">Diterbitkan {tanggalID(selected.tanggalPublikasi)} · {selected.penerbitNama}</p><p className="text-xs text-gray-500 mt-1">Tahun akademik: {selected.tahunAkademik}</p><p className="text-[10px] text-gray-400 mt-1">Terakhir diedit: {waktuID(selected.diperbaruiPada)}</p></div><p className="text-xs text-gray-700 whitespace-pre-wrap leading-relaxed">{selected.isi}</p><div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">{selected.namaBeasiswa && <p><b>Nama beasiswa:</b> {selected.namaBeasiswa}</p>}{selected.namaOrmawa && <p><b>Penyelenggara:</b> {selected.namaOrmawa}</p>}{selected.tanggalKegiatan && <p><b>Tanggal:</b> {tanggalID(selected.tanggalKegiatan)}</p>}{(selected.waktuMulai || selected.waktuKegiatan) && <p><b>Waktu:</b> {selected.waktuMulai ?? selected.waktuKegiatan}{selected.waktuSelesai ? `–${selected.waktuSelesai}` : ''}</p>}{selected.lokasi && <p><b>Lokasi:</b> {selected.lokasi}</p>}{selected.tanggalMulaiPendaftaran && <p><b>Mulai pendaftaran:</b> {tanggalID(selected.tanggalMulaiPendaftaran)}</p>}{selected.tanggalSelesaiPendaftaran && <p><b>Akhir pendaftaran:</b> {tanggalID(selected.tanggalSelesaiPendaftaran)}</p>}{selected.kontak && <p><b>Kontak:</b> {selected.kontak}</p>}</div>{Boolean(selected.persyaratan?.length) && <div><b className="text-xs">Persyaratan</b><ul className="list-disc pl-5 text-xs mt-1">{selected.persyaratan?.map((p, i) => <li key={i}>{p}</li>)}</ul></div>}<div className="flex justify-end"><button onClick={() => setModal(null)} className="px-5 py-2 bg-[#0B2545] text-white text-xs rounded-xl">Tutup</button></div></div></div>}
 
       {modal === 'hapus' && selected && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"><div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center"><h3 className="text-base font-bold text-gray-900">Hapus Pengumuman?</h3><p className="text-xs text-gray-500 my-3">Yakin ingin menghapus “{selected.judul}”?</p>{error && <p className="text-xs text-red-600 mb-3">{error}</p>}<div className="grid grid-cols-2 gap-3"><button onClick={() => setModal(null)} className="py-2.5 border border-gray-300 text-gray-700 text-xs rounded-xl">Batal</button><button onClick={handleDelete} className="py-2.5 bg-red-600 text-white text-xs rounded-xl">Ya, Hapus</button></div></div></div>}
     </main>

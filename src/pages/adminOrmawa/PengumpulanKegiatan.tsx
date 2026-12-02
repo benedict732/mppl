@@ -50,7 +50,6 @@ export const PengumpulanKegiatan: React.FC = () => {
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [daftarAgenda, setDaftarAgenda] = useState<AgendaKegiatan[]>([]);
   const [agendaDipilih, setAgendaDipilih] = useState('');
-  const [catatanTambahan, setCatatanTambahan] = useState('');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
@@ -152,7 +151,6 @@ export const PengumpulanKegiatan: React.FC = () => {
 
       riwayatPemeriksaan: [],
       ...(isLaporan && agendaTerpilih ? { agendaId: agendaTerpilih.id } : {}),
-      ...(isLaporan && catatanTambahan.trim() ? { catatanTambahan: catatanTambahan.trim() } : {}),
     };
 
     try {
@@ -176,7 +174,6 @@ export const PengumpulanKegiatan: React.FC = () => {
     setWaktuSelesai('');
     setUploadedFileName('');
     setAgendaDipilih('');
-    setCatatanTambahan('');
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -338,28 +335,22 @@ export const PengumpulanKegiatan: React.FC = () => {
                   </div>
                 </>
               ) : (
-                <>
-                  <div>
-                    <label className="block font-semibold text-gray-700 mb-1.5">Pilih Agenda yang Sudah Selesai <span className="text-blue-500">*</span></label>
-                    <select required value={agendaDipilih} onChange={(e) => setAgendaDipilih(e.target.value)} className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-xs bg-white/90">
-                      <option value="">Pilih agenda kegiatan</option>
-                      {daftarAgenda.map((agenda) => (
-                        <option key={agenda.id} value={agenda.id}>{agenda.kegiatan} — {agenda.tanggalPelaksanaan}</option>
-                      ))}
-                    </select>
-                    {daftarAgenda.length === 0 && (
-                      <p className="text-[11px] text-amber-700 mt-2">Belum ada agenda yang berstatus Selesai dan belum memiliki laporan.</p>
-                    )}
-                    {agendaDipilih && (() => {
-                      const agenda = daftarAgenda.find((item) => item.id === agendaDipilih);
-                      return agenda ? <div className="mt-2 p-3 bg-gray-50 rounded-xl text-[11px] text-gray-600">Lokasi: <strong>{agenda.lokasi}</strong><br />Tanggal: <strong>{agenda.tanggalPelaksanaan}</strong><br />Waktu: <strong>{agenda.waktuMulai ?? '-'}–{agenda.waktuSelesai ?? '-'}</strong></div> : null;
-                    })()}
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-gray-700 mb-1.5">Catatan Tambahan (Opsional)</label>
-                    <textarea rows={3} value={catatanTambahan} onChange={(e) => setCatatanTambahan(e.target.value)} placeholder="Tambahkan keterangan untuk laporan jika diperlukan..." className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 text-xs bg-white/90 resize-none" />
-                  </div>
-                </>
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1.5">Pilih Agenda yang Sudah Selesai <span className="text-blue-500">*</span></label>
+                  <select required value={agendaDipilih} onChange={(e) => setAgendaDipilih(e.target.value)} className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-xs bg-white/90">
+                    <option value="">Pilih agenda kegiatan</option>
+                    {daftarAgenda.map((agenda) => (
+                      <option key={agenda.id} value={agenda.id}>{agenda.kegiatan} — {agenda.tanggalPelaksanaan}</option>
+                    ))}
+                  </select>
+                  {daftarAgenda.length === 0 && (
+                    <p className="text-[11px] text-amber-700 mt-2">Belum ada agenda yang berstatus Selesai dan belum memiliki laporan.</p>
+                  )}
+                  {agendaDipilih && (() => {
+                    const agenda = daftarAgenda.find((item) => item.id === agendaDipilih);
+                    return agenda ? <div className="mt-2 p-3 bg-gray-50 rounded-xl text-[11px] text-gray-600">Lokasi: <strong>{agenda.lokasi}</strong><br />Tanggal: <strong>{agenda.tanggalPelaksanaan}</strong><br />Waktu: <strong>{agenda.waktuMulai ?? '-'}–{agenda.waktuSelesai ?? '-'}</strong></div> : null;
+                  })()}
+                </div>
               )}
 
               {/* Upload Dokumen Box (Dashed Area) */}

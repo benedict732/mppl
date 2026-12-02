@@ -1,8 +1,72 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ambilRingkasanBiroDashboard, type RingkasanBiroDashboard } from '../../utils/dashboardStorage';
-import { EVENT_PENERIMA_UPDATED } from '../../utils/penerimaBeasiswaStorage';
+import {
+  EVENT_PENERIMA_UPDATED,
+  upsertPenerimaBeasiswa,
+} from '../../utils/penerimaBeasiswaStorage';
 
+const STORAGE_KEY_CALON = 'sibeo_calon_penerima_beasiswa';
+const EVENT_CALON_UPDATED = 'sibeo_calon_penerima_updated';
+const NIM_DUMMY_PENERIMA = new Set(['22041001', '23021005', '23051007', '21011012']);
 const tahunAkademikTersedia = ['2026/2027', '2025/2026', '2024/2025'];
+
+interface CalonBeasiswaMasuk {
+  nim?: string;
+  nama?: string;
+  semester?: number | string;
+  fakultas?: string;
+  prodi?: string;
+  mendaftarBeasiswa?: string;
+  status?: string;
+  periode?: string;
+}
+
+const normalisasiPeriode = (nilai?: string): string => {
+  const bersih = String(nilai || '').trim();
+  if (!bersih) return '2026/2027';
+  if (bersih === '2026') return '2026/2027';
+  if (bersih === '2025') return '2025/2026';
+  if (bersih === '2024') return '2024/2025';
+  if (bersih === '2023') return '2023/2024';
+  return bersih;
+};
+
+const mapBeasiswaCalon = (beasiswa?: string): string => {
+  if (beasiswa === 'VDMI') return 'VDMI';
+  if (beasiswa === 'Kebanksentralan' || beasiswa === 'BI' || beasiswa === 'Prestasi') {
+    return 'Kebanksentralan';
+  }
+  return 'KIP Kuliah';
+};
+
+const sinkronkanCalonPenerimaKeDashboard = (): void => {
+  try {
+    const rawCalon = localStorage.getItem(STORAGE_KEY_CALON);
+    if (!rawCalon) return;
+    const daftarCalon: CalonBeasiswaMasuk[] = JSON.parse(rawCalon);
+    if (!Array.isArray(daftarCalon)) return;
+
+    daftarCalon
+      .filter((c) => c.status === 'Penerima' && c.nim && c.nama)
+      .forEach((c) => {
+        const nimBersih = String(c.nim).trim();
+        if (!nimBersih || NIM_DUMMY_PENERIMA.has(nimBersih)) return;
+
+        upsertPenerimaBeasiswa({
+          nim: nimBersih,
+          nama: String(c.nama).trim(),
+          semester: Number(c.semester) || 1,
+          fakultas: c.fakultas || 'TEKNIK',
+          prodi: c.prodi || 'Informatika',
+          beasiswa: mapBeasiswaCalon(c.mendaftarBeasiswa),
+          status: 'Penerima',
+          periode: normalisasiPeriode(c.periode),
+        });
+      });
+  } catch (error) {
+    console.error('Gagal menyinkronkan calon penerima ke ringkasan dashboard:', error);
+  }
+};
 
 const formatTanggal = (value: string): string => {
   const date = new Date(value);
@@ -13,9 +77,13 @@ export const DashboardAdmin: React.FC = () => {
   const [isBeasiswaOpen, setIsBeasiswaOpen] = useState(false);
   const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
-  const [ringkasan, setRingkasan] = useState<RingkasanBiroDashboard>(() => ambilRingkasanBiroDashboard('2026/2027'));
+  const [ringkasan, setRingkasan] = useState<RingkasanBiroDashboard>(() => {
+    sinkronkanCalonPenerimaKeDashboard();
+    return ambilRingkasanBiroDashboard('2026/2027');
+  });
 
   const muatRingkasan = useCallback(() => {
+    sinkronkanCalonPenerimaKeDashboard();
     setRingkasan(ambilRingkasanBiroDashboard(tahunAkademik));
   }, [tahunAkademik]);
 
@@ -24,10 +92,12 @@ export const DashboardAdmin: React.FC = () => {
     window.addEventListener('storage', muatRingkasan);
     window.addEventListener('focus', muatRingkasan);
     window.addEventListener(EVENT_PENERIMA_UPDATED, muatRingkasan);
+    window.addEventListener(EVENT_CALON_UPDATED, muatRingkasan);
     return () => {
       window.removeEventListener('storage', muatRingkasan);
       window.removeEventListener('focus', muatRingkasan);
       window.removeEventListener(EVENT_PENERIMA_UPDATED, muatRingkasan);
+      window.removeEventListener(EVENT_CALON_UPDATED, muatRingkasan);
     };
   }, [muatRingkasan]);
 

@@ -3,14 +3,28 @@ import { ambilSemuaAnggota, type RoleOrmawaAnggota } from './anggotaStorage';
 import { ambilSemuaPenerimaBeasiswa } from './penerimaBeasiswaStorage';
 import type { DokumenItem } from '../types/dokumen';
 
-const tahunAwal = (tahunAkademik: string): string => tahunAkademik.split('/')[0] || '';
+const PERIODE_DEFAULT = '2026/2027';
+const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
 
-const nimUnik = (items: { nim: string }[]): number => new Set(
-  items.map((item) => item.nim.trim()).filter(Boolean),
-).size;
+const normalisasiPeriode = (nilai?: string): string => {
+  const bersih = String(nilai || '').trim();
+  if (!bersih) return PERIODE_DEFAULT;
+  if (bersih === '2026') return '2026/2027';
+  if (bersih === '2025') return '2025/2026';
+  if (bersih === '2024') return '2024/2025';
+  if (bersih === '2023') return '2023/2024';
+  return bersih;
+};
+
+const nimUnik = (items: { nim: string }[]): number =>
+  new Set(
+    items
+      .map((item) => String(item.nim || '').trim())
+      .filter((nim) => nim && !NIM_DUMMY.has(nim)),
+  ).size;
 
 const cocokProgram = (nama: string, program: 'KIP Kuliah' | 'VDMI' | 'Kebanksentralan'): boolean => {
-  const value = nama.toLowerCase();
+  const value = String(nama || '').toLowerCase();
   if (program === 'KIP Kuliah') return value.includes('kip');
   if (program === 'VDMI') return value.includes('vdmi') || value.includes('van deventer');
   return value.includes('kebanksentralan') || value.includes('bank indonesia') || value === 'bi';
@@ -31,10 +45,16 @@ export interface RingkasanBiroDashboard {
 }
 
 export const ambilRingkasanBiroDashboard = (tahunAkademik: string): RingkasanBiroDashboard => {
-  const tahun = tahunAwal(tahunAkademik);
-  const penerima = ambilSemuaPenerimaBeasiswa().filter((item) => item.periode === tahun);
-  const dokumen = ambilSemuaDokumen().filter((item) => item.tahunAkademik === tahunAkademik);
-  const agenda = ambilSemuaAgenda().filter((item) => item.tahunAkademik === tahunAkademik);
+  const periodeTarget = normalisasiPeriode(tahunAkademik);
+  const penerima = ambilSemuaPenerimaBeasiswa().filter(
+    (item) => normalisasiPeriode(item.periode) === periodeTarget,
+  );
+  const dokumen = ambilSemuaDokumen().filter(
+    (item) => normalisasiPeriode(item.tahunAkademik) === periodeTarget,
+  );
+  const agenda = ambilSemuaAgenda().filter(
+    (item) => normalisasiPeriode(item.tahunAkademik) === periodeTarget,
+  );
   const hitungDokumen = (jenis: 'Proposal' | 'Laporan', status: 'Menunggu' | 'Disetujui') =>
     dokumen.filter((item) => item.dokumen === jenis && item.statusBiro === status).length;
 
@@ -70,9 +90,16 @@ export const ambilRingkasanOrmawaDashboard = (
   role: RoleOrmawaAnggota,
   tahunAkademik: string,
 ): RingkasanOrmawaDashboard => {
-  const anggota = ambilSemuaAnggota().filter((item) => item.ormawa === role && item.periode === tahunAkademik);
-  const dokumen = ambilSemuaDokumen().filter((item) => item.pengirim === role && item.tahunAkademik === tahunAkademik);
-  const agenda = ambilSemuaAgenda().filter((item) => item.pengirim === role && item.tahunAkademik === tahunAkademik);
+  const periodeTarget = normalisasiPeriode(tahunAkademik);
+  const anggota = ambilSemuaAnggota().filter(
+    (item) => item.ormawa === role && normalisasiPeriode(item.periode) === periodeTarget,
+  );
+  const dokumen = ambilSemuaDokumen().filter(
+    (item) => item.pengirim === role && normalisasiPeriode(item.tahunAkademik) === periodeTarget,
+  );
+  const agenda = ambilSemuaAgenda().filter(
+    (item) => item.pengirim === role && normalisasiPeriode(item.tahunAkademik) === periodeTarget,
+  );
   return {
     totalAnggota: anggota.length,
     anggotaAktif: anggota.filter((item) => item.status === 'AKTIF').length,

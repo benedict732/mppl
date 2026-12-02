@@ -1,106 +1,257 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
-interface BaganItem {
+type OrmawaStruktur = 'BEM' | 'BPM' | 'MPM';
+
+interface BaganStrukturItem {
   id: string;
-  peran: string;
+  jabatan: string;
   nama: string;
-  keterangan?: string;
+  deskripsi?: string;
+  koordinator?: string;
+  badge?: string;
+  bisaDihapus?: boolean;
 }
 
+type StrukturMap = Record<string, Record<OrmawaStruktur, BaganStrukturItem[]>>;
+
+const OPSI_PERIODE_STRUKTUR = ['2026/2027', '2025/2026', '2024/2025'];
+const EVENT_STRUKTUR_UPDATED = 'sibeo:struktur-updated';
+const STORAGE_KEY_STRUKTUR = 'sibeo_struktur_kepengurusan_v1';
+
+const templateBawaan = (ormawa: OrmawaStruktur): BaganStrukturItem[] => {
+  if (ormawa === 'BPM') {
+    return [
+      { id: 'pembina', jabatan: 'Pembina BPM', nama: 'Prof. Dr. Pembina BPM', bisaDihapus: false },
+      { id: 'ketua', jabatan: 'Ketua BPM', nama: 'Nama Ketua BPM', badge: 'LEADER', bisaDihapus: false },
+      { id: 'wakil', jabatan: 'Wakil Ketua BPM', nama: 'Nama Wakil Ketua BPM', bisaDihapus: false },
+      { id: 'sekretaris', jabatan: 'Sekretaris BPM', nama: 'Nama Sekretaris BPM', bisaDihapus: false },
+      { id: 'bendahara', jabatan: 'Bendahara BPM', nama: 'Nama Bendahara BPM', bisaDihapus: false },
+      {
+        id: 'div-aspirasi',
+        jabatan: 'Komisi Aspirasi',
+        nama: 'Komisi Aspirasi',
+        deskripsi: 'Menampung dan menyalurkan aspirasi mahasiswa',
+        koordinator: 'Nama Koordinator',
+        bisaDihapus: true,
+      },
+    ];
+  }
+
+  if (ormawa === 'MPM') {
+    return [
+      { id: 'pembina', jabatan: 'Pembina MPM', nama: 'Dr. Pembina MPM, M.H.', bisaDihapus: false },
+      { id: 'ketua', jabatan: 'Ketua MPM', nama: 'Nama Ketua MPM', badge: 'LEADER', bisaDihapus: false },
+      { id: 'wakil', jabatan: 'Wakil Ketua MPM', nama: 'Nama Wakil Ketua MPM', bisaDihapus: false },
+      { id: 'sekretaris', jabatan: 'Sekretaris MPM', nama: 'Nama Sekretaris MPM', bisaDihapus: false },
+      { id: 'bendahara', jabatan: 'Bendahara MPM', nama: 'Nama Bendahara MPM', bisaDihapus: false },
+      {
+        id: 'div-komisi-a',
+        jabatan: 'Komisi A (Legislasi)',
+        nama: 'Komisi A (Legislasi)',
+        deskripsi: 'Perancangan dan peninjauan aturan organisasi mahasiswa',
+        koordinator: 'Nama Koordinator Komisi A',
+        bisaDihapus: true,
+      },
+      {
+        id: 'div-komisi-b',
+        jabatan: 'Komisi B (Pengawasan)',
+        nama: 'Komisi B (Pengawasan)',
+        deskripsi: 'Pengawasan pelaksanaan program kerja dan anggaran',
+        koordinator: 'Nama Koordinator Komisi B',
+        bisaDihapus: true,
+      },
+    ];
+  }
+
+  return [
+    { id: 'pembina', jabatan: 'Pembina Organisasi', nama: 'Dr. Nama Pembina, M.Si.', bisaDihapus: false },
+    { id: 'ketua', jabatan: 'Ketua Umum', nama: 'Nama Ketua Umum', badge: 'LEADER', bisaDihapus: false },
+    { id: 'wakil', jabatan: 'Wakil Ketua', nama: 'Nama Wakil Ketua', bisaDihapus: false },
+    { id: 'sekretaris', jabatan: 'Sekretaris', nama: 'Nama Sekretaris', bisaDihapus: false },
+    { id: 'bendahara', jabatan: 'Bendahara', nama: 'Nama Bendahara', bisaDihapus: false },
+    {
+      id: 'div-psdm',
+      jabatan: 'Divisi PSDM',
+      nama: 'Divisi PSDM',
+      deskripsi: 'Pengembangan sumber daya mahasiswa',
+      koordinator: 'Nama Koordinator',
+      bisaDihapus: true,
+    },
+    {
+      id: 'div-kominfo',
+      jabatan: 'Divisi Kominfo',
+      nama: 'Divisi Kominfo',
+      deskripsi: 'Komunikasi, informasi, dan media',
+      koordinator: 'Nama Koordinator',
+      bisaDihapus: true,
+    },
+    {
+      id: 'div-minat-bakat',
+      jabatan: 'Divisi Minat & Bakat',
+      nama: 'Divisi Minat & Bakat',
+      deskripsi: 'Wadah kreativitas dan potensi mahasiswa',
+      koordinator: 'Nama Koordinator',
+      bisaDihapus: true,
+    },
+    {
+      id: 'div-advokasi',
+      jabatan: 'Divisi Advokasi',
+      nama: 'Divisi Advokasi',
+      deskripsi: 'Aspirasi dan kesejahteraan mahasiswa',
+      koordinator: 'Nama Koordinator',
+      bisaDihapus: true,
+    },
+  ];
+};
+
+const bacaMapStruktur = (): StrukturMap => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_STRUKTUR);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as StrukturMap) : {};
+  } catch {
+    return {};
+  }
+};
+
+const tulisMapStruktur = (map: StrukturMap): void => {
+  localStorage.setItem(STORAGE_KEY_STRUKTUR, JSON.stringify(map));
+  window.dispatchEvent(new CustomEvent(EVENT_STRUKTUR_UPDATED));
+};
+
+const ambilStrukturOrmawa = (ormawa: OrmawaStruktur, periode: string): BaganStrukturItem[] => {
+  const map = bacaMapStruktur();
+  const list = map[periode]?.[ormawa];
+  if (Array.isArray(list) && list.length > 0) {
+    return list;
+  }
+  return templateBawaan(ormawa);
+};
+
+const simpanStrukturOrmawa = (
+  ormawa: OrmawaStruktur,
+  periode: string,
+  items: BaganStrukturItem[]
+): void => {
+  const map = bacaMapStruktur();
+  const periodeSaatIni: Record<OrmawaStruktur, BaganStrukturItem[]> = map[periode] ?? {
+    BEM: templateBawaan('BEM'),
+    BPM: templateBawaan('BPM'),
+    MPM: templateBawaan('MPM'),
+  };
+
+  tulisMapStruktur({
+    ...map,
+    [periode]: {
+      ...periodeSaatIni,
+      [ormawa]: items,
+    },
+  });
+};
+
+const getNamaLengkapOrmawa = (ormawa: OrmawaStruktur): string => {
+  if (ormawa === 'BEM') return 'Badan Eksekutif Mahasiswa';
+  if (ormawa === 'BPM') return 'Badan Perwakilan Mahasiswa';
+  return 'Majelis Permusyawaratan Mahasiswa';
+};
+
+const hitungEstimasiPengurusAktif = (items: BaganStrukturItem[]): number => {
+  const pengurusInti = Math.min(items.length, 5);
+  const jumlahDivisi = Math.max(0, items.length - 5);
+  return pengurusInti + jumlahDivisi * 4;
+};
+
 export const StrukturKepengurusanAdmin: React.FC = () => {
-  // Tab Ormawa aktif (urutan kiri ke kanan: BEM, BPM, MPM; default BEM)
-  const [subOrmawa, setSubOrmawa] = useState<'BEM' | 'BPM' | 'MPM'>('BEM');
-
-  // Format Periode
+  const [subOrmawa, setSubOrmawa] = useState<OrmawaStruktur>('BEM');
   const [periode, setPeriode] = useState('2026/2027');
-
   const [isBeasiswaOpen, setIsBeasiswaOpen] = useState(false);
 
-  // State Modal Edit Bagan
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [selectedBagan, setSelectedBagan] = useState<BaganItem | null>(null);
-  const [formData, setFormData] = useState({ peran: '', nama: '', keterangan: '' });
+  const [daftarBagan, setDaftarBagan] = useState<BaganStrukturItem[]>(() =>
+    ambilStrukturOrmawa('BEM', '2026/2027')
+  );
 
-  // State untuk Pop-up Konfirmasi Logout
+  const [editItem, setEditItem] = useState<BaganStrukturItem | null>(null);
+  const [formEdit, setFormEdit] = useState({
+    jabatan: '',
+    nama: '',
+    deskripsi: '',
+    koordinator: '',
+  });
+
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
-  // Data Struktur untuk Ormawa (BEM, BPM, MPM)
-  const [strukturData, setStrukturData] = useState<Record<'BEM' | 'BPM' | 'MPM', BaganItem[]>>({
-    BEM: [
-      { id: '1', peran: 'Pembina Organisasi', nama: 'Dr. Nama Pembina, M.Si.' },
-      { id: '2', peran: 'Ketua Umum', nama: 'Nama Ketua Umum', keterangan: 'LEADER' },
-      { id: '3', peran: 'Wakil Ketua', nama: 'Nama Wakil Ketua' },
-      { id: '4', peran: 'Sekretaris', nama: 'Nama Sekretaris' },
-      { id: '5', peran: 'Bendahara', nama: 'Nama Bendahara' },
-      { id: '6', peran: 'Divisi PSDM', nama: 'Pengembangan sumber daya mahasiswa', keterangan: 'Nama Koordinator' },
-      { id: '7', peran: 'Divisi Kominfo', nama: 'Komunikasi, informasi, dan media', keterangan: 'Nama Koordinator' },
-      { id: '8', peran: 'Divisi Minat & Bakat', nama: 'Wadah kreativitas dan potensi mahasiswa', keterangan: 'Nama Koordinator' },
-      { id: '9', peran: 'Divisi Advokasi', nama: 'Aspirasi dan kesejahteraan mahasiswa', keterangan: 'Nama Koordinator' },
-    ],
-    BPM: [
-      { id: '1', peran: 'Pembina BPM', nama: 'Prof. Dr. Pembina BPM' },
-      { id: '2', peran: 'Ketua BPM', nama: 'Ketua BPM Utama', keterangan: 'LEADER' },
-      { id: '3', peran: 'Wakil Ketua BPM', nama: 'Wakil Ketua BPM' },
-      { id: '4', peran: 'Sekretaris BPM', nama: 'Sekretaris BPM' },
-      { id: '5', peran: 'Bendahara BPM', nama: 'Bendahara BPM' },
-      { id: '6', peran: 'Komisi Aspirasi', nama: 'Menampung aspirasi mahasiswa fakultas', keterangan: 'Koordinator Aspirasi' },
-    ],
-    MPM: [
-      { id: '1', peran: 'Pembina MPM', nama: 'Dr. Pembina MPM, M.H.' },
-      { id: '2', peran: 'Ketua MPM', nama: 'Ketua MPM Utama', keterangan: 'LEADER' },
-      { id: '3', peran: 'Wakil Ketua MPM', nama: 'Wakil Ketua MPM' },
-      { id: '4', peran: 'Sekretaris MPM', nama: 'Sekretaris MPM' },
-      { id: '5', peran: 'Bendahara MPM', nama: 'Bendahara MPM' },
-      { id: '6', peran: 'Komisi A (Legislasi)', nama: 'Pembentukan Undang-Undang Mahasiswa', keterangan: 'Koordinator Komisi A' },
-      { id: '7', peran: 'Komisi B (Pengawasan)', nama: 'Mengawasi kinerja eksekutif mahasiswa', keterangan: 'Koordinator Komisi B' },
-    ],
-  });
+  const muatStruktur = useCallback(() => {
+    setDaftarBagan(ambilStrukturOrmawa(subOrmawa, periode));
+  }, [subOrmawa, periode]);
+
+  useEffect(() => {
+    muatStruktur();
+    window.addEventListener('storage', muatStruktur);
+    window.addEventListener(EVENT_STRUKTUR_UPDATED, muatStruktur);
+    return () => {
+      window.removeEventListener('storage', muatStruktur);
+      window.removeEventListener(EVENT_STRUKTUR_UPDATED, muatStruktur);
+    };
+  }, [muatStruktur]);
 
   const handleLogout = () => {
     localStorage.removeItem('adminToken');
     window.location.href = '/biro/login';
   };
 
-  const handleOpenEdit = (item: BaganItem) => {
-    setSelectedBagan(item);
-    setFormData({ peran: item.peran, nama: item.nama, keterangan: item.keterangan || '' });
-    setIsEditModalOpen(true);
+  const bukaEdit = (item: BaganStrukturItem, index: number) => {
+    const isDivisi = index >= 5;
+    setEditItem(item);
+    setFormEdit({
+      jabatan: item.jabatan,
+      nama: isDivisi ? item.koordinator || item.nama : item.nama,
+      deskripsi: item.deskripsi || '',
+      koordinator: item.koordinator || '',
+    });
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSimpanEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedBagan) return;
+    if (!editItem) return;
 
-    const updatedList = strukturData[subOrmawa].map((el) =>
-      el.id === selectedBagan.id
-        ? { ...el, peran: formData.peran, nama: formData.nama, keterangan: formData.keterangan }
-        : el
-    );
+    const index = daftarBagan.findIndex((i) => i.id === editItem.id);
+    const isDivisi = index >= 5;
 
-    setStrukturData({ ...strukturData, [subOrmawa]: updatedList });
-    setIsEditModalOpen(false);
-    alert('Perubahan struktur berhasil disimpan!');
+    const diperbarui = daftarBagan.map((item) => {
+      if (item.id !== editItem.id) return item;
+      if (isDivisi) {
+        const namaKoord = formEdit.koordinator.trim() || formEdit.nama.trim();
+        return {
+          ...item,
+          jabatan: formEdit.jabatan.trim() || item.jabatan,
+          nama: formEdit.jabatan.trim() || item.nama,
+          deskripsi: formEdit.deskripsi.trim(),
+          koordinator: namaKoord,
+        };
+      }
+      return {
+        ...item,
+        jabatan: formEdit.jabatan.trim() || item.jabatan,
+        nama: formEdit.nama.trim() || item.nama,
+      };
+    });
+
+    simpanStrukturOrmawa(subOrmawa, periode, diperbarui);
+    setDaftarBagan(diperbarui);
+    setEditItem(null);
   };
 
-  const currentList = strukturData[subOrmawa] || [];
-
-  const getNamaOrmawaPanjang = (sub: 'BEM' | 'BPM' | 'MPM') => {
-    switch (sub) {
-      case 'BEM':
-        return 'Badan Eksekutif Mahasiswa';
-      case 'BPM':
-        return 'Badan Perwakilan Mahasiswa';
-      case 'MPM':
-        return 'Majelis Permusyawaratan Mahasiswa';
-      default:
-        return sub;
-    }
-  };
+  const pembina = daftarBagan[0];
+  const ketua = daftarBagan[1];
+  const wakil = daftarBagan[2];
+  const sekretaris = daftarBagan[3];
+  const bendahara = daftarBagan[4];
+  const daftarDivisi = daftarBagan.slice(5);
+  const editIndex = editItem ? daftarBagan.findIndex((i) => i.id === editItem.id) : -1;
 
   return (
     <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
-
-      {/* SIDEBAR KIRI (TETAP / STILL) */}
       <aside className="w-64 h-full bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0 overflow-hidden">
         <div>
           <div className="flex items-center gap-3 mb-6 px-2 pt-2">
@@ -165,28 +316,24 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
             >
               Pengumuman
             </a>
-
             <a
               href="/biro/agenda-kegiatan"
               className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
             >
               Kegiatan
             </a>
-
             <a
               href="/biro/proposal"
               className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
             >
               Proposal &amp; Laporan
             </a>
-
             <a
               href="/biro/rekapitulasi"
               className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
             >
               Rekapitulasi
             </a>
-
             <a
               href="/biro/kelola-profil"
               className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
@@ -213,9 +360,7 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
         </div>
       </aside>
 
-      {/* AREA KONTEN UTAMA (HANYA BAGIAN INI YANG SCROLL VERTIKAL) */}
       <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
-        {/* HEADER & FILTER PERIODE */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 shrink-0">
           <div>
             <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">
@@ -226,7 +371,6 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
             </h1>
           </div>
 
-          {/* Filter Periode Format 2026/2027 */}
           <div className="flex items-center gap-2 bg-white px-3 py-2 border border-gray-200 rounded-xl shadow-sm">
             <span className="text-[11px] font-bold text-gray-500 uppercase">Periode:</span>
             <select
@@ -234,24 +378,25 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
               onChange={(e) => setPeriode(e.target.value)}
               className="text-xs font-bold text-gray-700 outline-none bg-transparent cursor-pointer"
             >
-              <option value="2026/2027">2026/2027</option>
-              <option value="2025/2026">2025/2026</option>
-              <option value="2024/2025">2024/2025</option>
+              {OPSI_PERIODE_STRUKTUR.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
             </select>
           </div>
         </div>
 
-        {/* BANNER UTAMA ORMAWA */}
         <div className="bg-[#1B2A57] text-white p-6 md:p-8 rounded-2xl shadow-lg mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 shrink-0">
           <div className="space-y-2">
             <span className="text-[10px] uppercase tracking-widest text-blue-300 font-semibold block">
-              KENALI TIM ORMAWA
+              PANTAU &amp; KELOLA STRUKTUR ORMAWA
             </span>
             <h2 className="text-2xl md:text-3xl font-extrabold leading-tight">
-              {getNamaOrmawaPanjang(subOrmawa)}
+              {getNamaLengkapOrmawa(subOrmawa)}
             </h2>
             <p className="text-xs text-blue-100 max-w-lg">
-              Satu visi, banyak kolaborasi, bergerak untuk mahasiswa.
+              Data tersinkronisasi dengan pembaruan struktur dari masing-masing Ormawa pada periode terpilih.
             </p>
 
             <div className="flex flex-wrap gap-2 pt-3">
@@ -273,158 +418,155 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
           </div>
 
           <div className="bg-white/10 px-6 py-4 rounded-xl border border-white/10 text-center shrink-0">
-            <p className="text-2xl font-black">{currentList.length * 3}</p>
+            <p className="text-2xl font-black">
+              {hitungEstimasiPengurusAktif(daftarBagan)}
+            </p>
             <p className="text-[10px] text-gray-300 uppercase tracking-wider">Pengurus aktif</p>
             <p className="text-[9px] text-blue-200 mt-0.5">T.A. {periode}</p>
           </div>
         </div>
 
-        {/* BAGAN ORGANISASI */}
         <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm mb-24 space-y-6 shrink-0">
           <div className="flex justify-between items-center border-b border-gray-100 pb-4">
             <div>
               <h3 className="text-base font-bold text-gray-900">
-                Bagan Organisasi ({getNamaOrmawaPanjang(subOrmawa)})
+                Bagan Organisasi ({getNamaLengkapOrmawa(subOrmawa)} · {periode})
               </h3>
               <p className="text-xs text-gray-500">
-                Kenali peran dan divisi yang bekerja bersama dalam satu kepengurusan Ormawa.
+                Pantau susunan pengurus dan divisi atau lakukan penyesuaian bila diperlukan.
               </p>
             </div>
           </div>
 
-          {/* CONTAINER VISUAL BAGAN */}
-          <div className="flex flex-col items-center py-6 bg-slate-50 rounded-xl border border-gray-100 p-6 relative">
-            {/* Tingkat 1 */}
-            {currentList[0] && (
-              <div className="bg-white border border-gray-200 p-4 rounded-xl shadow-sm w-full max-w-sm flex justify-between items-center relative z-10">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 font-bold">
+          <div className="flex flex-col items-center py-6 bg-slate-50 rounded-xl border border-gray-100 p-6">
+            {pembina && (
+              <div className="bg-white border border-gray-200 p-4 rounded-xl shadow-sm w-full max-w-sm flex justify-between items-center">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 font-bold shrink-0">
                     👤
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[10px] text-gray-400 uppercase font-bold">
-                      {currentList[0].peran}
+                      {pembina.jabatan}
                     </p>
-                    <p className="text-xs font-bold text-gray-900">{currentList[0].nama}</p>
+                    <p className="text-xs font-bold text-gray-900 truncate">{pembina.nama}</p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleOpenEdit(currentList[0])}
-                  className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs transition shadow cursor-pointer"
-                  title="Ganti petugas"
+                  onClick={() => bukaEdit(pembina, 0)}
+                  className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs transition shadow cursor-pointer shrink-0"
+                  title="Edit petugas"
                 >
                   ✏️
                 </button>
               </div>
             )}
 
-            {currentList[0] && currentList[1] && <div className="w-0.5 h-6 bg-blue-300" />}
+            {pembina && ketua && <div className="w-0.5 h-6 bg-blue-300" />}
 
-            {/* Tingkat 2 */}
-            {currentList[1] && (
-              <div className="bg-emerald-50/60 border border-emerald-200 p-4 rounded-xl shadow-sm w-full max-w-sm flex justify-between items-center relative z-10">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600 font-bold">
+            {ketua && (
+              <div className="bg-emerald-50/60 border border-emerald-200 p-4 rounded-xl shadow-sm w-full max-w-sm flex justify-between items-center">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600 font-bold shrink-0">
                     👤
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-[10px] text-gray-400 uppercase font-bold">
-                        {currentList[1].peran}
+                        {ketua.jabatan}
                       </p>
-                      {currentList[1].keterangan && (
-                        <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[9px] font-bold rounded">
-                          {currentList[1].keterangan}
-                        </span>
-                      )}
+                      <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[9px] font-bold rounded">
+                        LEADER
+                      </span>
                     </div>
-                    <p className="text-xs font-bold text-gray-900">{currentList[1].nama}</p>
+                    <p className="text-xs font-bold text-gray-900 truncate">{ketua.nama}</p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleOpenEdit(currentList[1])}
-                  className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs transition shadow cursor-pointer"
-                  title="Ganti petugas"
+                  onClick={() => bukaEdit(ketua, 1)}
+                  className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs transition shadow cursor-pointer shrink-0"
+                  title="Edit petugas"
                 >
                   ✏️
                 </button>
               </div>
             )}
 
-            {currentList[1] && currentList[2] && <div className="w-0.5 h-6 bg-blue-300" />}
+            {ketua && wakil && <div className="w-0.5 h-6 bg-blue-300" />}
 
-            {/* Tingkat 3 */}
-            {currentList[2] && (
-              <div className="bg-white border border-gray-200 p-4 rounded-xl shadow-sm w-full max-w-sm flex justify-between items-center relative z-10">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 font-bold">
+            {wakil && (
+              <div className="bg-white border border-gray-200 p-4 rounded-xl shadow-sm w-full max-w-sm flex justify-between items-center">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 font-bold shrink-0">
                     👤
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[10px] text-gray-400 uppercase font-bold">
-                      {currentList[2].peran}
+                      {wakil.jabatan}
                     </p>
-                    <p className="text-xs font-bold text-gray-900">{currentList[2].nama}</p>
+                    <p className="text-xs font-bold text-gray-900 truncate">{wakil.nama}</p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleOpenEdit(currentList[2])}
-                  className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs transition shadow cursor-pointer"
-                  title="Ganti petugas"
+                  onClick={() => bukaEdit(wakil, 2)}
+                  className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs transition shadow cursor-pointer shrink-0"
+                  title="Edit petugas"
                 >
                   ✏️
                 </button>
               </div>
             )}
 
-            {currentList[2] && (currentList[3] || currentList[4]) && (
-              <div className="w-0.5 h-6 bg-blue-300" />
-            )}
+            {wakil && (sekretaris || bendahara) && <div className="w-0.5 h-6 bg-blue-300" />}
 
-            {/* Tingkat 4: Sekretaris & Bendahara */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-xl relative z-10">
-              {currentList[3] && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-xl">
+              {sekretaris && (
                 <div className="bg-white border border-gray-200 p-4 rounded-xl shadow-sm flex justify-between items-center">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 font-bold text-sm">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 font-bold text-sm shrink-0">
                       📄
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] text-gray-400 uppercase font-bold">
-                        {currentList[3].peran}
+                        {sekretaris.jabatan}
                       </p>
-                      <p className="text-xs font-bold text-gray-900">{currentList[3].nama}</p>
+                      <p className="text-xs font-bold text-gray-900 truncate">
+                        {sekretaris.nama}
+                      </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOpenEdit(currentList[3])}
-                    className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs cursor-pointer"
+                    onClick={() => bukaEdit(sekretaris, 3)}
+                    className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs cursor-pointer shrink-0"
                   >
                     ✏️
                   </button>
                 </div>
               )}
-              {currentList[4] && (
+
+              {bendahara && (
                 <div className="bg-white border border-gray-200 p-4 rounded-xl shadow-sm flex justify-between items-center">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600 font-bold text-sm">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600 font-bold text-sm shrink-0">
                       💰
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] text-gray-400 uppercase font-bold">
-                        {currentList[4].peran}
+                        {bendahara.jabatan}
                       </p>
-                      <p className="text-xs font-bold text-gray-900">{currentList[4].nama}</p>
+                      <p className="text-xs font-bold text-gray-900 truncate">
+                        {bendahara.nama}
+                      </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOpenEdit(currentList[4])}
-                    className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs cursor-pointer"
+                    onClick={() => bukaEdit(bendahara, 4)}
+                    className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs cursor-pointer shrink-0"
                   >
                     ✏️
                   </button>
@@ -432,33 +574,26 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
               )}
             </div>
 
-            {currentList.slice(5).length > 0 && <div className="w-0.5 h-6 bg-blue-300" />}
+            {daftarDivisi.length > 0 && <div className="w-0.5 h-6 bg-blue-300" />}
 
-            {/* Tingkat 5: Divisi / Komisi */}
-            <div
-              className={`grid gap-4 w-full relative z-10 ${
-                currentList.slice(5).length === 1
-                  ? 'max-w-md mx-auto grid-cols-1'
-                  : currentList.slice(5).length === 2
-                  ? 'max-w-xl mx-auto grid-cols-1 md:grid-cols-2'
-                  : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4'
-              }`}
-            >
-              {currentList.slice(5).map((divisi) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
+              {daftarDivisi.map((divisi, idx) => (
                 <div
                   key={divisi.id}
                   className="bg-white border border-gray-200 p-4 rounded-xl shadow-sm flex flex-col justify-between space-y-3"
                 >
-                  <div className="flex justify-between items-start">
+                  <div className="flex justify-between items-start gap-2">
                     <div>
-                      <p className="text-xs font-bold text-gray-900">{divisi.peran}</p>
-                      <p className="text-[10px] text-gray-500 mt-0.5">{divisi.nama}</p>
+                      <p className="text-xs font-bold text-gray-900">{divisi.jabatan}</p>
+                      <p className="text-[10px] text-gray-500 mt-0.5">
+                        {divisi.deskripsi || 'Bidang / divisi kepengurusan'}
+                      </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleOpenEdit(divisi)}
-                      className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-[10px] cursor-pointer"
-                      title="Ganti divisi/koordinator"
+                      onClick={() => bukaEdit(divisi, idx + 5)}
+                      className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-[10px] cursor-pointer shrink-0"
+                      title="Edit divisi/koordinator"
                     >
                       ✏️
                     </button>
@@ -466,7 +601,7 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                   <div className="pt-2 border-t border-gray-100">
                     <p className="text-[9px] text-gray-400 uppercase font-semibold">KOORDINATOR</p>
                     <p className="text-xs font-semibold text-blue-600">
-                      {divisi.keterangan || 'Nama Koordinator'}
+                      {divisi.koordinator || 'Nama Koordinator'}
                     </p>
                   </div>
                 </div>
@@ -475,7 +610,6 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
           </div>
         </div>
 
-        {/* FOOTER BAWAH */}
         <footer className="mt-auto pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
           <div className="flex items-center gap-3">
             <img
@@ -492,73 +626,91 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
               </span>
             </div>
           </div>
-
           <div className="text-center md:text-right text-xs text-gray-400">
             <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
           </div>
         </footer>
       </main>
 
-      {/* ================= MODAL EDIT BAGAN ================= */}
-      {isEditModalOpen && selectedBagan && (
+      {editItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4 border border-gray-100">
             <div className="flex justify-between items-center border-b border-gray-100 pb-3">
               <h3 className="text-sm font-bold text-gray-900">
-                Ganti Petugas / Peran ({subOrmawa})
+                Edit Struktur ({subOrmawa} · {periode})
               </h3>
               <button
                 type="button"
-                onClick={() => setIsEditModalOpen(false)}
+                onClick={() => setEditItem(null)}
                 className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="space-y-4">
+            <form onSubmit={handleSimpanEdit} className="space-y-4 text-xs">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Nama Peran / Jabatan / Divisi
+                <label className="block font-bold text-gray-700 mb-1">
+                  Jabatan / Nama Divisi
                 </label>
                 <input
                   type="text"
-                  value={formData.peran}
-                  onChange={(e) => setFormData({ ...formData, peran: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                  value={formEdit.jabatan}
+                  onChange={(e) => setFormEdit({ ...formEdit, jabatan: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                   required
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Nama Petugas / Deskripsi Singkat
-                </label>
-                <input
-                  type="text"
-                  value={formData.nama}
-                  onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Koordinator / Keterangan Tambahan
-                </label>
-                <input
-                  type="text"
-                  value={formData.keterangan}
-                  onChange={(e) => setFormData({ ...formData, keterangan: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-                />
-              </div>
+              {editIndex >= 5 ? (
+                <>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">
+                      Nama Koordinator
+                    </label>
+                    <input
+                      type="text"
+                      value={formEdit.koordinator}
+                      onChange={(e) =>
+                        setFormEdit({ ...formEdit, koordinator: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">
+                      Deskripsi Singkat
+                    </label>
+                    <input
+                      type="text"
+                      value={formEdit.deskripsi}
+                      onChange={(e) =>
+                        setFormEdit({ ...formEdit, deskripsi: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    />
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <label className="block font-bold text-gray-700 mb-1">
+                    Nama Pengurus / Pejabat
+                  </label>
+                  <input
+                    type="text"
+                    value={formEdit.nama}
+                    onChange={(e) => setFormEdit({ ...formEdit, nama: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    required
+                  />
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
                 <button
                   type="button"
-                  onClick={() => setIsEditModalOpen(false)}
+                  onClick={() => setEditItem(null)}
                   className="px-4 py-2 border border-gray-300 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
                 >
                   Batal
@@ -575,7 +727,6 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
         </div>
       )}
 
-      {/* ================= MODAL KONFIRMASI LOGOUT ================= */}
       {isLogoutModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center border border-gray-100">

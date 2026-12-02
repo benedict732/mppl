@@ -16,16 +16,13 @@ import {
 export const ProposalLaporan: React.FC = () => {
   const [isBeasiswaOpen, setIsBeasiswaOpen] = useState(false);
 
-  // Format Tahun Akademik menggunakan Dropdown
+  // State Filter Dropdown berjejer
   const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
-
-  // State Filter untuk Dokumen
+  const [filterOrmawa, setFilterOrmawa] = useState('Semua');
   const [filterJenis, setFilterJenis] = useState('Semua');
   const [filterStatus, setFilterStatus] = useState('Semua');
-  const [filterOrmawa, setFilterOrmawa] = useState('Semua');
 
-  // State Modal Filter & Modal Detail Dokumen Proposal
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  // State Modal Detail Dokumen Proposal
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // State untuk Pop-up Konfirmasi Logout
@@ -203,7 +200,11 @@ export const ProposalLaporan: React.FC = () => {
   };
 
   const dokumenTerfilter = daftarDokumen.filter((item) => {
-    const cocokTahun = item.tahunAkademik === tahunAkademik;
+    const cocokTahun =
+      tahunAkademik === 'Semua' || item.tahunAkademik === tahunAkademik;
+
+    const cocokOrmawa =
+      filterOrmawa === 'Semua' || item.pengirim === filterOrmawa;
 
     const cocokJenis =
       filterJenis === 'Semua' || item.dokumen === filterJenis;
@@ -211,10 +212,7 @@ export const ProposalLaporan: React.FC = () => {
     const cocokStatus =
       filterStatus === 'Semua' || item.statusBiro === filterStatus;
 
-    const cocokOrmawa =
-      filterOrmawa === 'Semua' || item.pengirim === filterOrmawa;
-
-    return cocokTahun && cocokJenis && cocokStatus && cocokOrmawa;
+    return cocokTahun && cocokOrmawa && cocokJenis && cocokStatus;
   });
 
   return (
@@ -317,15 +315,18 @@ export const ProposalLaporan: React.FC = () => {
 
         <div className="space-y-6 mb-20 shrink-0 animate-in fade-in duration-200">
           <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-              <div className="md:col-span-5">
-                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Tahun akademik</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Tahun akademik
+                </label>
                 <div className="relative">
                   <select
                     value={tahunAkademik}
                     onChange={(e) => setTahunAkademik(e.target.value)}
-                    className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white/90 font-medium cursor-pointer appearance-none pr-9"
+                    className="w-full px-3.5 py-2.5 border border-gray-200/80 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white/90 font-medium cursor-pointer appearance-none pr-9"
                   >
+                    <option value="Semua">Semua Tahun</option>
                     <option value="2026/2027">2026/2027</option>
                     <option value="2025/2026">2025/2026</option>
                     <option value="2024/2025">2024/2025</option>
@@ -336,16 +337,68 @@ export const ProposalLaporan: React.FC = () => {
                 </div>
               </div>
 
-              <div className="md:col-span-7">
-                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Filter</label>
-                <button
-                  type="button"
-                  onClick={() => setIsFilterOpen(true)}
-                  className="w-full px-4 py-2.5 border border-gray-200/80 rounded-xl text-xs flex justify-between items-center cursor-pointer bg-white/90 text-gray-600 hover:border-blue-400 transition"
-                >
-                  <span>Filter Berdasarkan Kategori...</span>
-                  <span>⚙️</span>
-                </button>
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Ormawa
+                </label>
+                <div className="relative">
+                  <select
+                    value={filterOrmawa}
+                    onChange={(e) => setFilterOrmawa(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-gray-200/80 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white/90 font-medium cursor-pointer appearance-none pr-9"
+                  >
+                    <option value="Semua">Semua Ormawa</option>
+                    <option value="BEM">BEM</option>
+                    <option value="BPM">BPM</option>
+                    <option value="MPM">MPM</option>
+                  </select>
+                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">
+                    ▼
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Jenis dokumen
+                </label>
+                <div className="relative">
+                  <select
+                    value={filterJenis}
+                    onChange={(e) => setFilterJenis(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-gray-200/80 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white/90 font-medium cursor-pointer appearance-none pr-9"
+                  >
+                    <option value="Semua">Semua Jenis</option>
+                    <option value="Proposal">Proposal</option>
+                    <option value="Laporan">Laporan</option>
+                  </select>
+                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">
+                    ▼
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Status
+                </label>
+                <div className="relative">
+                  <select
+                    value={filterStatus}
+                    onChange={(e) => setFilterStatus(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-gray-200/80 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white/90 font-medium cursor-pointer appearance-none pr-9"
+                  >
+                    <option value="Semua">Semua Status</option>
+                    <option value="Menunggu">Menunggu</option>
+                    <option value="Revisi">Revisi</option>
+                    <option value="Disetujui">Disetujui</option>
+                    <option value="Diterima">Diterima</option>
+                    <option value="Ditolak">Ditolak</option>
+                  </select>
+                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">
+                    ▼
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -606,100 +659,6 @@ export const ProposalLaporan: React.FC = () => {
                     Status Biro: <strong>{selectedDokumen.statusBiro}</strong>
                   </p>
                 </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================= MODAL FILTER (STATUS 3 KOLOM RAPI) ================= */}
-      {isFilterOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5 space-y-4 animate-in fade-in zoom-in duration-200 relative border border-gray-100">
-            <div className="flex justify-between items-center border-b border-gray-100 pb-2.5">
-              <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wide">Filter Data Dokumen</h3>
-              <button
-                type="button"
-                onClick={() => setIsFilterOpen(false)}
-                className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer w-6 h-6 flex items-center justify-center rounded-lg hover:bg-gray-100 transition"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Jenis Dokumen / Kategori</label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {['Semua', 'Proposal', 'Laporan'].map((j) => (
-                    <button
-                      key={j}
-                      type="button"
-                      onClick={() => setFilterJenis(j)}
-                      className={`py-1 rounded-xl text-[11px] font-semibold cursor-pointer transition text-center ${filterJenis === j ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-                    >
-                      {j}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Status</label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {['Semua', 'Menunggu', 'Revisi', 'Diterima', 'Ditolak', 'Disetujui'].map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setFilterStatus(s)}
-                      className={`py-1 rounded-xl text-[11px] font-semibold cursor-pointer transition text-center ${filterStatus === s ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Ormawa</label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {['Semua', 'BEM', 'BPM', 'MPM'].map((o) => (
-                    <button
-                      key={o}
-                      type="button"
-                      onClick={() => setFilterOrmawa(o)}
-                      className={`py-1 rounded-xl text-[11px] font-semibold cursor-pointer transition text-center ${filterOrmawa === o ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-                    >
-                      {o}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-between items-center pt-3 border-t border-gray-100">
-              <button
-                type="button"
-                onClick={() => { setFilterJenis('Semua'); setFilterStatus('Semua'); setFilterOrmawa('Semua'); }}
-                className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold rounded-xl transition cursor-pointer shadow-sm"
-              >
-                RESET
-              </button>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsFilterOpen(false)}
-                  className="px-4 py-1.5 border border-gray-300 text-gray-700 text-[11px] font-semibold rounded-xl hover:bg-gray-50 cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsFilterOpen(false)}
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold rounded-xl cursor-pointer shadow-sm"
-                >
-                  TERAPKAN
-                </button>
               </div>
             </div>
           </div>

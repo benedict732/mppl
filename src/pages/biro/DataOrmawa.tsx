@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ambilSemuaAnggota, tambahAnggota, perbaruiAnggota, EVENT_ANGGOTA_UPDATED, type AnggotaOrmawaItem } from '../../utils/anggotaStorage';
+import {
+  EVENT_ANGGOTA_UPDATED,
+  type AnggotaOrmawaItem,
+} from '../../utils/anggotaStorage';
 
 interface AnggotaOrmawa extends AnggotaOrmawaItem {
   nim: string;
@@ -11,15 +14,122 @@ interface AnggotaOrmawa extends AnggotaOrmawaItem {
   jabatan: string;
 }
 
+const STORAGE_KEY_ANGGOTA_REAL = 'sibeo_anggota_ormawa_real';
+const NIM_DUMMY_ORMAWA = new Set([
+  '22041001',
+  '23021005',
+  '22031012',
+  '22041022',
+  '23021088',
+  '24041015',
+  '23011044',
+]);
+
+const bersihkanAnggotaDummy = (items: AnggotaOrmawa[]): AnggotaOrmawa[] => {
+  return items.filter(
+    (item) => item && !NIM_DUMMY_ORMAWA.has(String(item.nim || '').trim())
+  );
+};
+
+const muatDataAnggotaAsli = (): AnggotaOrmawa[] => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_ANGGOTA_REAL);
+    if (!raw) {
+      localStorage.setItem(STORAGE_KEY_ANGGOTA_REAL, JSON.stringify([]));
+      return [];
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const bersih = bersihkanAnggotaDummy(
+      parsed.map((item, idx) => ({
+        ...item,
+        id: typeof item.id === 'number' ? item.id : Date.now() + idx,
+        status: item.status === 'TIDAK AKTIF' ? 'TIDAK AKTIF' : 'AKTIF',
+        statusKeanggotaan:
+          item.statusKeanggotaan ||
+          (item.status === 'TIDAK AKTIF' ? 'TIDAK AKTIF' : 'AKTIF'),
+      }))
+    );
+    return bersih;
+  } catch (error) {
+    console.error('Gagal memuat data anggota ormawa:', error);
+    return [];
+  }
+};
+
+const simpanDataAnggotaAsli = (items: AnggotaOrmawa[]) => {
+  try {
+    const bersih = bersihkanAnggotaDummy(items);
+    localStorage.setItem(STORAGE_KEY_ANGGOTA_REAL, JSON.stringify(bersih));
+    window.dispatchEvent(new Event(EVENT_ANGGOTA_UPDATED));
+  } catch (error) {
+    console.error('Gagal menyimpan data anggota ormawa:', error);
+  }
+};
+
 const prodiMapping: Record<string, string[]> = {
-  'TEKNIK': ['Informatika', 'Elektro', 'Sipil', 'Industri'],
-  'PERTANIAN': ['Agribisnis'],
+  TEKNIK: ['Informatika', 'Elektro', 'Sipil', 'Industri'],
+  PERTANIAN: ['Agribisnis'],
   'EKONOMI DAN BISNIS': ['Manajemen', 'Akuntansi'],
-  'HUKUM': ['Ilmu Hukum'],
-  'KEPERAWATAN': ['Fisioterapi', 'Ilmu Keperawatan', 'Profesi Ners'],
-  'PARIWISATA': ['Hospitality dan Pariwisata'],
+  HUKUM: ['Ilmu Hukum'],
+  KEPERAWATAN: ['Fisioterapi', 'Ilmu Keperawatan', 'Profesi Ners'],
+  PARIWISATA: ['Hospitality dan Pariwisata'],
   'ILMU PENDIDIKAN': ['Pendidikan Guru SD'],
-  'KEDOKTERAN': ['Kedokteran']
+  KEDOKTERAN: ['Kedokteran'],
+};
+
+const semuaProdiTersedia = Array.from(new Set(Object.values(prodiMapping).flat()));
+
+const normalisasiFakultas = (fakultas?: string): string => {
+  const bersih = String(fakultas || '').trim().toUpperCase();
+  if (!bersih) return 'TEKNIK';
+
+  if (prodiMapping[bersih]) return bersih;
+
+  const alias: Record<string, string> = {
+    FT: 'TEKNIK',
+    'FAKULTAS TEKNIK': 'TEKNIK',
+    FAPERTA: 'PERTANIAN',
+    'FAKULTAS PERTANIAN': 'PERTANIAN',
+    FEB: 'EKONOMI DAN BISNIS',
+    'FAKULTAS EKONOMI': 'EKONOMI DAN BISNIS',
+    'FAKULTAS EKONOMI DAN BISNIS': 'EKONOMI DAN BISNIS',
+    FH: 'HUKUM',
+    'FAKULTAS HUKUM': 'HUKUM',
+    FKEP: 'KEPERAWATAN',
+    'FAKULTAS KEPERAWATAN': 'KEPERAWATAN',
+    FPAR: 'PARIWISATA',
+    'FAKULTAS PARIWISATA': 'PARIWISATA',
+    FIP: 'ILMU PENDIDIKAN',
+    'FAKULTAS ILMU PENDIDIKAN': 'ILMU PENDIDIKAN',
+    FK: 'KEDOKTERAN',
+    'FAKULTAS KEDOKTERAN': 'KEDOKTERAN',
+  };
+
+  if (alias[bersih]) return alias[bersih];
+
+  const cocokKey = Object.keys(prodiMapping).find(
+    (key) => key.includes(bersih) || bersih.includes(key)
+  );
+  return cocokKey || 'TEKNIK';
+};
+
+const daftarProdiUntukFakultas = (fakultas?: string, prodiSaatIni?: string): string[] => {
+  const fakNormal = normalisasiFakultas(fakultas);
+  const daftarDasar = prodiMapping[fakNormal] || semuaProdiTersedia;
+  const prodiBersih = String(prodiSaatIni || '').trim();
+
+  if (prodiBersih && !daftarDasar.includes(prodiBersih)) {
+    return [prodiBersih, ...daftarDasar];
+  }
+  return daftarDasar;
+};
+
+const filterKosong = {
+  ormawa: '',
+  fakultas: '',
+  prodi: '',
+  statusKeanggotaan: '',
 };
 
 export const DataAnggotaOrmawa: React.FC = () => {
@@ -28,9 +138,8 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const [periode, setPeriode] = useState('2026/2027');
   const [selectedOrmawaTab, setSelectedOrmawaTab] = useState<string>('Semua');
 
-  const [activeModal, setActiveModal] = useState<'tambah' | 'edit' | 'filter' | null>(null);
+  const [activeModal, setActiveModal] = useState<'tambah' | 'edit' | 'filter' | 'hapus' | null>(null);
   const [selectedAnggota, setSelectedAnggota] = useState<AnggotaOrmawa | null>(null);
-  const [filterStep, setFilterStep] = useState<number>(1);
 
   // State untuk Pop-up Konfirmasi Logout
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
@@ -44,25 +153,22 @@ export const DataAnggotaOrmawa: React.FC = () => {
     ormawa: 'BEM',
     statusKeanggotaan: 'AKTIF',
     jabatan: 'Anggota',
-    periode: '2026/2027'
+    periode: '2026/2027',
   });
 
-  const [filterState, setFilterState] = useState({
-    ormawa: 'Semua',
-    fakultas: 'TEKNIK',
-    prodi: 'Informatika',
-    statusKeanggotaan: 'AKTIF'
-  });
+  const [filterState, setFilterState] = useState(filterKosong);
 
   const handleLogout = () => {
     localStorage.removeItem('adminToken');
     window.location.href = '/biro/login';
   };
 
-  const [dataAnggota, setDataAnggota] = useState<AnggotaOrmawa[]>(() => ambilSemuaAnggota().map((item) => ({ ...item, statusKeanggotaan: item.status })));
+  const [dataAnggota, setDataAnggota] = useState<AnggotaOrmawa[]>(() =>
+    muatDataAnggotaAsli()
+  );
 
   useEffect(() => {
-    const muatAnggota = () => setDataAnggota(ambilSemuaAnggota().map((item) => ({ ...item, statusKeanggotaan: item.status })));
+    const muatAnggota = () => setDataAnggota(muatDataAnggotaAsli());
     muatAnggota();
     window.addEventListener(EVENT_ANGGOTA_UPDATED, muatAnggota);
     window.addEventListener('storage', muatAnggota);
@@ -74,18 +180,30 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
   const handleOpenEdit = (item: AnggotaOrmawa) => {
     setSelectedAnggota(item);
+    const fakNormal = normalisasiFakultas(item.fakultas);
+    const opsiProdi = daftarProdiUntukFakultas(fakNormal, item.prodi);
+    const prodiTerpilih =
+      item.prodi && String(item.prodi).trim()
+        ? String(item.prodi).trim()
+        : opsiProdi[0] || '';
+
     setFormData({
       nama: item.nama,
       nim: item.nim,
       semester: String(item.semester),
-      fakultas: item.fakultas,
-      prodi: item.prodi,
+      fakultas: fakNormal,
+      prodi: prodiTerpilih,
       ormawa: item.ormawa,
       statusKeanggotaan: item.statusKeanggotaan,
       jabatan: item.jabatan,
-      periode: item.periode || '2026/2027'
+      periode: item.periode || periode,
     });
     setActiveModal('edit');
+  };
+
+  const handleOpenHapus = (item: AnggotaOrmawa) => {
+    setSelectedAnggota(item);
+    setActiveModal('hapus');
   };
 
   const handleOpenTambah = () => {
@@ -96,69 +214,132 @@ export const DataAnggotaOrmawa: React.FC = () => {
       semester: '1',
       fakultas: 'TEKNIK',
       prodi: 'Informatika',
-      ormawa: 'BEM',
+      ormawa: selectedOrmawaTab !== 'Semua' ? selectedOrmawaTab : 'BEM',
       statusKeanggotaan: 'AKTIF',
       jabatan: 'Anggota',
-      periode: '2026/2027'
+      periode,
     });
     setActiveModal('tambah');
   };
 
+  const handleResetFilter = () => {
+    setFilterState(filterKosong);
+    setSelectedOrmawaTab('Semua');
+  };
+
   const simpanAnggotaBaru = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      tambahAnggota({
-        nim: formData.nim.trim(),
-        nama: formData.nama.trim(),
-        semester: Number(formData.semester) || 1,
-        status: formData.statusKeanggotaan === 'AKTIF' ? 'AKTIF' : 'TIDAK AKTIF',
-        fakultas: formData.fakultas,
-        prodi: formData.prodi,
-        ormawa: formData.ormawa as 'BEM' | 'BPM' | 'MPM',
-        jabatan: formData.jabatan,
-        periode: formData.periode,
-      });
-      setDataAnggota(ambilSemuaAnggota().map((item) => ({ ...item, statusKeanggotaan: item.status })));
-      setActiveModal(null);
-      alert('Anggota berhasil ditambahkan.');
-    } catch (error) {
-      alert(error instanceof Error ? error.message : 'Gagal menambahkan anggota.');
-    }
+    const nimBersih = formData.nim.trim();
+    const namaBersih = formData.nama.trim();
+    if (!nimBersih || !namaBersih) return;
+
+    const statusBersih: 'AKTIF' | 'TIDAK AKTIF' =
+      formData.statusKeanggotaan === 'AKTIF' ? 'AKTIF' : 'TIDAK AKTIF';
+    const fakBersih = normalisasiFakultas(formData.fakultas);
+    const opsiProdi = daftarProdiUntukFakultas(fakBersih, formData.prodi);
+
+    const itemBaru: AnggotaOrmawa = {
+      id: Date.now(),
+      nim: nimBersih,
+      nama: namaBersih,
+      semester: Number(formData.semester) || 1,
+      status: statusBersih,
+      statusKeanggotaan: statusBersih,
+      fakultas: fakBersih,
+      prodi: formData.prodi || opsiProdi[0] || '',
+      ormawa: formData.ormawa as 'BEM' | 'BPM' | 'MPM',
+      jabatan: formData.jabatan,
+      periode: formData.periode || periode,
+    };
+
+    const updated = [...dataAnggota, itemBaru];
+    setDataAnggota(updated);
+    simpanDataAnggotaAsli(updated);
+    setActiveModal(null);
   };
 
   const simpanPerubahanAnggota = (e: React.FormEvent) => {
     e.preventDefault();
     const target = selectedAnggota;
     if (!target) return;
-    try {
-      perbaruiAnggota({
-        ...target,
-        nim: formData.nim.trim(),
-        nama: formData.nama.trim(),
-        semester: Number(formData.semester) || 1,
-        status: formData.statusKeanggotaan === 'AKTIF' ? 'AKTIF' : 'TIDAK AKTIF',
-        fakultas: formData.fakultas,
-        prodi: formData.prodi,
-        ormawa: formData.ormawa as 'BEM' | 'BPM' | 'MPM',
-        jabatan: formData.jabatan,
-        periode: formData.periode,
-      });
-      setDataAnggota(ambilSemuaAnggota().map((item) => ({ ...item, statusKeanggotaan: item.status })));
-      setActiveModal(null);
-      alert('Perubahan data anggota berhasil disimpan.');
-    } catch (error) {
-      alert(error instanceof Error ? error.message : 'Gagal memperbarui anggota.');
-    }
+
+    const statusBersih: 'AKTIF' | 'TIDAK AKTIF' =
+      formData.statusKeanggotaan === 'AKTIF' ? 'AKTIF' : 'TIDAK AKTIF';
+    const fakBersih = normalisasiFakultas(formData.fakultas);
+    const opsiProdi = daftarProdiUntukFakultas(fakBersih, formData.prodi);
+
+    const itemDiperbarui: AnggotaOrmawa = {
+      ...target,
+      nim: formData.nim.trim(),
+      nama: formData.nama.trim(),
+      semester: Number(formData.semester) || 1,
+      status: statusBersih,
+      statusKeanggotaan: statusBersih,
+      fakultas: fakBersih,
+      prodi: formData.prodi || opsiProdi[0] || '',
+      ormawa: formData.ormawa as 'BEM' | 'BPM' | 'MPM',
+      jabatan: formData.jabatan,
+      periode: formData.periode || periode,
+    };
+
+    const updated = dataAnggota.map((item) =>
+      item.id === target.id ? itemDiperbarui : item
+    );
+    setDataAnggota(updated);
+    simpanDataAnggotaAsli(updated);
+    setActiveModal(null);
   };
 
-  const availableProdiForm = prodiMapping[formData.fakultas] || ['Umum'];
-  const availableProdiFilter = prodiMapping[filterState.fakultas] || ['Umum'];
+  const handleHapusAnggota = () => {
+    if (!selectedAnggota) return;
+    const updated = dataAnggota.filter((item) => item.id !== selectedAnggota.id);
+    setDataAnggota(updated);
+    simpanDataAnggotaAsli(updated);
+    setActiveModal(null);
+  };
 
-  const filteredAnggota = dataAnggota.filter((item) => {
-    const matchSearch = item.nama.toLowerCase().includes(search.toLowerCase()) || item.nim.includes(search);
-    const matchOrmawaTab = selectedOrmawaTab === 'Semua' || item.ormawa === selectedOrmawaTab;
-    const matchPeriode = item.periode === periode;
-    return matchSearch && matchOrmawaTab && matchPeriode;
+  const availableProdiForm = daftarProdiUntukFakultas(
+    formData.fakultas,
+    formData.prodi
+  );
+  const availableProdiFilter = filterState.fakultas
+    ? daftarProdiUntukFakultas(filterState.fakultas)
+    : semuaProdiTersedia;
+
+  const ringkasanFilter = [
+    filterState.ormawa,
+    filterState.fakultas,
+    filterState.prodi,
+    filterState.statusKeanggotaan,
+  ].filter(Boolean);
+
+  const filteredAnggota = bersihkanAnggotaDummy(dataAnggota).filter((item) => {
+    const matchSearch =
+      item.nama.toLowerCase().includes(search.toLowerCase()) ||
+      item.nim.includes(search);
+    const matchOrmawaTab =
+      selectedOrmawaTab === 'Semua' || item.ormawa === selectedOrmawaTab;
+    const matchOrmawaFilter =
+      !filterState.ormawa || item.ormawa === filterState.ormawa;
+    const matchFakultasFilter =
+      !filterState.fakultas ||
+      normalisasiFakultas(item.fakultas) === normalisasiFakultas(filterState.fakultas);
+    const matchProdiFilter =
+      !filterState.prodi || item.prodi === filterState.prodi;
+    const matchStatusFilter =
+      !filterState.statusKeanggotaan ||
+      item.statusKeanggotaan === filterState.statusKeanggotaan;
+    const matchPeriode = (item.periode || '2026/2027') === periode;
+
+    return (
+      matchSearch &&
+      matchOrmawaTab &&
+      matchOrmawaFilter &&
+      matchFakultasFilter &&
+      matchProdiFilter &&
+      matchStatusFilter &&
+      matchPeriode
+    );
   });
 
   return (
@@ -256,6 +437,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
           <div>
             <button
+              type="button"
               onClick={handleOpenTambah}
               className="px-4 py-2.5 bg-[#0B2545] hover:bg-[#133763] text-white text-xs font-semibold rounded-xl shadow-sm transition cursor-pointer"
             >
@@ -280,10 +462,14 @@ export const DataAnggotaOrmawa: React.FC = () => {
             <div className="md:col-span-4">
               <label className="block text-xs font-semibold text-gray-700 mb-1.5">Filter</label>
               <div
-                onClick={() => { setFilterStep(1); setActiveModal('filter'); }}
+                onClick={() => setActiveModal('filter')}
                 className="w-full px-4 py-2 border border-gray-200/80 rounded-xl text-xs flex justify-between items-center cursor-pointer bg-white/90 text-gray-600 hover:border-blue-400 transition"
               >
-                <span>Filter berdasarkan kriteria...</span>
+                <span className="truncate">
+                  {ringkasanFilter.length > 0
+                    ? `Filter: ${ringkasanFilter.join(' · ')}`
+                    : 'Filter berdasarkan kriteria...'}
+                </span>
                 <span>🔍</span>
               </div>
             </div>
@@ -345,42 +531,61 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredAnggota.map((item) => (
-                  <tr key={item.id} className="hover:bg-white/60 transition">
-                    <td className="p-3 text-gray-600 font-medium">{item.nim}</td>
-                    <td className="p-3 font-bold text-gray-900">{item.nama}</td>
-                    <td className="p-3 text-center text-gray-600">{item.semester}</td>
-                    <td className="p-3 text-gray-600">{item.fakultas}</td>
-                    <td className="p-3 text-gray-600">{item.prodi}</td>
-                    <td className="p-3 font-semibold text-gray-800">{item.ormawa}</td>
-                    <td className="p-3 text-gray-600 font-medium">{item.jabatan}</td>
-                    <td className="p-3">
-                      <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-semibold ${
-                        item.statusKeanggotaan === 'AKTIF' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'
-                      }`}>
-                        {item.statusKeanggotaan}
-                      </span>
-                    </td>
-                    <td className="p-3 text-right">
-                      <button
-                        onClick={() => handleOpenEdit(item)}
-                        className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs transition inline-flex items-center justify-center cursor-pointer shadow-sm"
-                        title="Edit"
-                      >
-                        ✏️
-                      </button>
+                {filteredAnggota.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="p-6 text-center text-xs text-gray-400">
+                      Belum ada data anggota ormawa pada periode ini. Klik <strong>Tambah Anggota</strong> untuk menambahkan.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredAnggota.map((item) => (
+                    <tr key={item.id} className="hover:bg-white/60 transition">
+                      <td className="p-3 text-gray-600 font-medium">{item.nim}</td>
+                      <td className="p-3 font-bold text-gray-900">{item.nama}</td>
+                      <td className="p-3 text-center text-gray-600">{item.semester}</td>
+                      <td className="p-3 text-gray-600">{item.fakultas}</td>
+                      <td className="p-3 text-gray-600">{item.prodi}</td>
+                      <td className="p-3 font-semibold text-gray-800">{item.ormawa}</td>
+                      <td className="p-3 text-gray-600 font-medium">{item.jabatan}</td>
+                      <td className="p-3">
+                        <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-semibold ${
+                          item.statusKeanggotaan === 'AKTIF' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'
+                        }`}>
+                          {item.statusKeanggotaan}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(item)}
+                            className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs transition inline-flex items-center justify-center cursor-pointer shadow-sm"
+                            title="Edit"
+                          >
+                            ✏️
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenHapus(item)}
+                            className="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs transition inline-flex items-center justify-center cursor-pointer shadow-sm"
+                            title="Hapus"
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
 
           <div className="flex justify-between items-center mt-6 pt-4 border-t border-gray-100 text-xs text-gray-500">
-            <span>Menampilkan data 1-10 dari {filteredAnggota.length} total data</span>
+            <span>Menampilkan {filteredAnggota.length} data</span>
             <div className="flex items-center gap-2">
-              <button className="w-10 h-10 bg-[#0B1E36] hover:bg-[#133763] text-white rounded-xl flex items-center justify-center cursor-pointer shadow-sm transition" title="Sebelumnya">◄</button>
-              <button className="w-10 h-10 bg-[#0B1E36] hover:bg-[#133763] text-white rounded-xl flex items-center justify-center cursor-pointer shadow-sm transition" title="Selanjutnya">►</button>
+              <button type="button" className="w-10 h-10 bg-[#0B1E36] hover:bg-[#133763] text-white rounded-xl flex items-center justify-center cursor-pointer shadow-sm transition" title="Sebelumnya">◄</button>
+              <button type="button" className="w-10 h-10 bg-[#0B1E36] hover:bg-[#133763] text-white rounded-xl flex items-center justify-center cursor-pointer shadow-sm transition" title="Selanjutnya">►</button>
             </div>
           </div>
         </div>
@@ -412,70 +617,87 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
       {activeModal === 'filter' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6 space-y-4">
-            <div className="flex justify-between items-center border-b border-gray-100 pb-2">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6 space-y-4">
+            <div className="flex justify-between items-center border-b border-gray-100 pb-3">
               <div>
-                <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Filter Berurutan</span>
-                <h3 className="text-xs font-bold text-gray-800">
-                  {filterStep === 1 ? '1. Pilih Ormawa' : filterStep === 2 ? '2. Pilih Fakultas' : filterStep === 3 ? `3. Pilih Prodi (${filterState.fakultas})` : '4. Status Keanggotaan'}
-                </h3>
+                <h3 className="text-sm font-bold text-gray-900">Filter Anggota Ormawa</h3>
+                <p className="text-[11px] text-gray-400">Pilih satu atau beberapa kriteria sekaligus</p>
               </div>
-              <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-xs cursor-pointer">✕</button>
+              <button type="button" onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-xs cursor-pointer">✕</button>
             </div>
 
-            {filterStep === 1 && (
-              <div className="space-y-2">
-                <div className="flex flex-col gap-2">
-                  {['Semua', 'BEM', 'BPM', 'MPM'].map((b) => (
-                    <button key={b} onClick={() => setFilterState({ ...filterState, ormawa: b })} className={`w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-left cursor-pointer transition ${filterState.ormawa === b ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>{b}</button>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">Ormawa</label>
+                <select
+                  value={filterState.ormawa}
+                  onChange={(e) => setFilterState({ ...filterState, ormawa: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="">Semua Ormawa</option>
+                  {['BEM', 'BPM', 'MPM'].map((b) => (
+                    <option key={b} value={b}>{b}</option>
                   ))}
-                </div>
+                </select>
               </div>
-            )}
 
-            {filterStep === 2 && (
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto">
-                  {['TEKNIK', 'PERTANIAN', 'EKONOMI DAN BISNIS', 'HUKUM', 'KEPERAWATAN', 'PARIWISATA', 'ILMU PENDIDIKAN', 'KEDOKTERAN'].map((f) => (
-                    <button key={f} onClick={() => { const firstProdi = prodiMapping[f]?.[0] || ''; setFilterState({ ...filterState, fakultas: f, prodi: firstProdi }); }} className={`px-3 py-2 rounded-xl text-[10px] font-semibold text-center cursor-pointer transition ${filterState.fakultas === f ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>{f}</button>
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">Fakultas</label>
+                <select
+                  value={filterState.fakultas}
+                  onChange={(e) => setFilterState({ ...filterState, fakultas: e.target.value, prodi: '' })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="">Semua Fakultas</option>
+                  {Object.keys(prodiMapping).map((f) => (
+                    <option key={f} value={f}>{f}</option>
                   ))}
-                </div>
+                </select>
               </div>
-            )}
 
-            {filterStep === 3 && (
-              <div className="space-y-2">
-                <div className="flex flex-col gap-2 max-h-48 overflow-y-auto">
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">Program Studi</label>
+                <select
+                  value={filterState.prodi}
+                  onChange={(e) => setFilterState({ ...filterState, prodi: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="">Semua Program Studi</option>
                   {availableProdiFilter.map((p) => (
-                    <button key={p} onClick={() => setFilterState({ ...filterState, prodi: p })} className={`w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-left cursor-pointer transition ${filterState.prodi === p ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>{p}</button>
+                    <option key={p} value={p}>{p}</option>
                   ))}
-                </div>
+                </select>
               </div>
-            )}
 
-            {filterStep === 4 && (
-              <div className="space-y-2">
-                <div className="flex flex-col gap-2">
-                  {['AKTIF', 'TIDAK AKTIF'].map((s) => (
-                    <button key={s} onClick={() => setFilterState({ ...filterState, statusKeanggotaan: s })} className={`w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-left cursor-pointer transition ${filterState.statusKeanggotaan === s ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>{s}</button>
-                  ))}
-                </div>
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">Status Keanggotaan</label>
+                <select
+                  value={filterState.statusKeanggotaan}
+                  onChange={(e) => setFilterState({ ...filterState, statusKeanggotaan: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="">Semua Status</option>
+                  <option value="AKTIF">AKTIF</option>
+                  <option value="TIDAK AKTIF">TIDAK AKTIF</option>
+                </select>
               </div>
-            )}
+            </div>
 
             <div className="flex justify-between items-center pt-4 border-t border-gray-100">
-              <div>
-                {filterStep > 1 && (
-                  <button onClick={() => setFilterStep(filterStep - 1)} className="px-4 py-1.5 bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg cursor-pointer">Kembali</button>
-                )}
-              </div>
-              <div>
-                {filterStep < 4 ? (
-                  <button onClick={() => setFilterStep(filterStep + 1)} className="px-4 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg cursor-pointer">Lanjut ➔</button>
-                ) : (
-                  <button onClick={() => setActiveModal(null)} className="px-4 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-lg cursor-pointer">Terapkan Filter</button>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={handleResetFilter}
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer transition"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="px-5 py-2 bg-[#1B5299] hover:bg-[#15417a] text-white text-xs font-semibold rounded-xl cursor-pointer transition"
+              >
+                Selesai
+              </button>
             </div>
           </div>
         </div>
@@ -489,7 +711,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 <span className="p-1 bg-blue-600 text-white text-xs rounded-xl font-bold">+</span>
                 <h3 className="text-sm font-bold text-gray-900">Tambah Anggota</h3>
               </div>
-              <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
+              <button type="button" onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
             <form onSubmit={simpanAnggotaBaru} className="p-6 space-y-4">
@@ -512,8 +734,16 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 mb-1">Fakultas</label>
-                  <select value={formData.fakultas} onChange={(e) => { const selectedFak = e.target.value; const firstProdi = prodiMapping[selectedFak]?.[0] || ''; setFormData({ ...formData, fakultas: selectedFak, prodi: firstProdi }); }} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {['TEKNIK', 'PERTANIAN', 'EKONOMI DAN BISNIS', 'HUKUM', 'KEPERAWATAN', 'PARIWISATA', 'ILMU PENDIDIKAN', 'KEDOKTERAN'].map((fak) => (
+                  <select
+                    value={formData.fakultas}
+                    onChange={(e) => {
+                      const selectedFak = normalisasiFakultas(e.target.value);
+                      const firstProdi = daftarProdiUntukFakultas(selectedFak)[0] || '';
+                      setFormData({ ...formData, fakultas: selectedFak, prodi: firstProdi });
+                    }}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer"
+                  >
+                    {Object.keys(prodiMapping).map((fak) => (
                       <option key={fak} value={fak}>{fak}</option>
                     ))}
                   </select>
@@ -576,7 +806,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 <span className="p-1 bg-blue-600 text-white text-xs rounded-xl font-bold">✏️</span>
                 <h3 className="text-sm font-bold text-gray-900">Edit Data Anggota Ormawa</h3>
               </div>
-              <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
+              <button type="button" onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
             <form onSubmit={simpanPerubahanAnggota} className="p-6 space-y-4">
@@ -599,8 +829,16 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 mb-1">Fakultas</label>
-                  <select value={formData.fakultas} onChange={(e) => { const selectedFak = e.target.value; const firstProdi = prodiMapping[selectedFak]?.[0] || ''; setFormData({ ...formData, fakultas: selectedFak, prodi: firstProdi }); }} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {['TEKNIK', 'PERTANIAN', 'EKONOMI DAN BISNIS', 'HUKUM', 'KEPERAWATAN', 'PARIWISATA', 'ILMU PENDIDIKAN', 'KEDOKTERAN'].map((fak) => (
+                  <select
+                    value={formData.fakultas}
+                    onChange={(e) => {
+                      const selectedFak = normalisasiFakultas(e.target.value);
+                      const firstProdi = daftarProdiUntukFakultas(selectedFak)[0] || '';
+                      setFormData({ ...formData, fakultas: selectedFak, prodi: firstProdi });
+                    }}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer"
+                  >
+                    {Object.keys(prodiMapping).map((fak) => (
                       <option key={fak} value={fak}>{fak}</option>
                     ))}
                   </select>
@@ -655,6 +893,22 @@ export const DataAnggotaOrmawa: React.FC = () => {
         </div>
       )}
 
+      {activeModal === 'hapus' && selectedAnggota && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center">
+            <div className="my-4 flex justify-center">
+              <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center text-red-500 text-3xl font-extrabold border-4 border-red-200">!</div>
+            </div>
+            <h4 className="text-sm font-bold text-gray-900 mb-1">Hapus data anggota ini?</h4>
+            <p className="text-[11px] text-gray-400 mb-4">{selectedAnggota.nama} ({selectedAnggota.nim})</p>
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => setActiveModal(null)} className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+              <button type="button" onClick={handleHapusAnggota} className="py-2.5 bg-red-600 text-white text-xs font-semibold rounded-xl cursor-pointer">Hapus</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ================= MODAL KONFIRMASI LOGOUT ================= */}
       {isLogoutModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
@@ -671,12 +925,14 @@ export const DataAnggotaOrmawa: React.FC = () => {
             </p>
             <div className="grid grid-cols-2 gap-3">
               <button
+                type="button"
                 onClick={() => setIsLogoutModalOpen(false)}
                 className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
               >
                 Batal
               </button>
               <button
+                type="button"
                 onClick={handleLogout}
                 className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
               >

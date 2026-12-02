@@ -1,41 +1,144 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import {
+  ambilSemuaPenerimaBeasiswa,
+  upsertPenerimaBeasiswa,
+  hapusPenerimaBeasiswaBerdasarkanIdentitas,
+  EVENT_PENERIMA_UPDATED,
+  type PenerimaBeasiswaItem,
+} from '../../../utils/penerimaBeasiswaStorage';
 
 interface MahasiswaCalon {
+  id: string;
   nim: string;
   nama: string;
   semester: number | string;
   fakultas: string;
   prodi: string;
   mendaftarBeasiswa: string;
-  status: string; // 'Calon Penerima' | 'Penerima' | 'Tidak Lulus'
+  status: string; // 'Calon Penerima' | 'Penerima' | 'Dikeluarkan' | 'Tidak Lulus'
+  periode: string;
 }
 
+const STORAGE_KEY_CALON = 'sibeo_calon_penerima_beasiswa';
+const EVENT_CALON_UPDATED = 'sibeo_calon_penerima_updated';
+const NIM_DUMMY_CALON = new Set(['22031012', '24011009']);
+const PERIODE_DEFAULT = '2026/2027';
+const OPSI_PERIODE = ['2026/2027', '2025/2026', '2024/2025', '2023/2024'];
+
+const DATA_AWAL_CALON: MahasiswaCalon[] = [];
+
+const normalisasiPeriode = (nilai?: string): string => {
+  const bersih = String(nilai || '').trim();
+  if (!bersih) return PERIODE_DEFAULT;
+  if (bersih === '2026') return '2026/2027';
+  if (bersih === '2025') return '2025/2026';
+  if (bersih === '2024') return '2024/2025';
+  if (bersih === '2023') return '2023/2024';
+  return bersih;
+};
+
+const bersihkanCalonDummy = (items: MahasiswaCalon[]): MahasiswaCalon[] => {
+  return items
+    .filter((item) => item && !NIM_DUMMY_CALON.has(String(item.nim || '').trim()))
+    .map((item) => ({
+      ...item,
+      periode: normalisasiPeriode(item.periode),
+    }));
+};
+
+const ambilSemuaCalonPenerima = (): MahasiswaCalon[] => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_CALON);
+    if (!raw) {
+      localStorage.setItem(STORAGE_KEY_CALON, JSON.stringify(DATA_AWAL_CALON));
+      return [];
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const bersih = bersihkanCalonDummy(parsed);
+    if (bersih.length !== parsed.length) {
+      localStorage.setItem(STORAGE_KEY_CALON, JSON.stringify(bersih));
+    }
+    return bersih;
+  } catch (error) {
+    console.error('Gagal membaca data calon penerima:', error);
+    return [];
+  }
+};
+
+const simpanSemuaCalonPenerima = (items: MahasiswaCalon[]) => {
+  try {
+    const bersih = bersihkanCalonDummy(items);
+    localStorage.setItem(STORAGE_KEY_CALON, JSON.stringify(bersih));
+    window.dispatchEvent(new Event(EVENT_CALON_UPDATED));
+  } catch (error) {
+    console.error('Gagal menyimpan data calon penerima:', error);
+  }
+};
+
+const mapBeasiswaKePenerima = (beasiswa: string): string => {
+  if (beasiswa === 'VDMI') return 'VDMI';
+  if (beasiswa === 'Kebanksentralan' || beasiswa === 'BI') {
+    return 'Kebanksentralan';
+  }
+  return 'KIP Kuliah';
+};
+
+const sinkronkanKeDataPenerima = (calon: MahasiswaCalon) => {
+  const nimBersih = calon.nim.trim();
+  const periodeBersih = normalisasiPeriode(calon.periode);
+  const beasiswaMapped = mapBeasiswaKePenerima(calon.mendaftarBeasiswa);
+  const semesterNum = Number(calon.semester) || 1;
+
+  if (calon.status === 'Penerima') {
+    upsertPenerimaBeasiswa({
+      nim: nimBersih,
+      nama: calon.nama.trim(),
+      semester: semesterNum,
+      fakultas: calon.fakultas,
+      prodi: calon.prodi,
+      beasiswa: beasiswaMapped,
+      status: 'Penerima',
+      periode: periodeBersih,
+    });
+  } else {
+    hapusPenerimaBeasiswaBerdasarkanIdentitas(
+      nimBersih,
+      beasiswaMapped,
+      periodeBersih
+    );
+  }
+};
+
 const prodiMapping: Record<string, string[]> = {
-  'TEKNIK': ['Informatika', 'Elektro', 'Sipil', 'Industri'],
-  'PERTANIAN': ['Agribisnis'],
+  TEKNIK: ['Informatika', 'Elektro', 'Sipil', 'Industri'],
+  PERTANIAN: ['Agribisnis'],
   'EKONOMI DAN BISNIS': ['Manajemen', 'Akuntansi'],
-  'HUKUM': ['Ilmu Hukum'],
-  'KEPERAWATAN': ['Fisioterapi', 'Ilmu Keperawatan', 'Profesi Ners'],
-  'PARIWISATA': ['Hospitality dan Pariwisata'],
+  HUKUM: ['Ilmu Hukum'],
+  KEPERAWATAN: ['Fisioterapi', 'Ilmu Keperawatan', 'Profesi Ners'],
+  PARIWISATA: ['Hospitality dan Pariwisata'],
   'ILMU PENDIDIKAN': ['Pendidikan Guru SD'],
-  'KEDOKTERAN': ['Kedokteran']
+  KEDOKTERAN: ['Kedokteran'],
+};
+
+const filterKosong = {
+  beasiswa: '',
+  fakultas: '',
+  prodi: '',
+  statusMahasiswa: '',
 };
 
 export const DataCalonPenerima: React.FC = () => {
   const [isBeasiswaOpen, setIsBeasiswaOpen] = useState(true);
   const [search, setSearch] = useState('');
-  const [periode, setPeriode] = useState('2026');
+  const [periode, setPeriode] = useState(PERIODE_DEFAULT);
   const [currentPage, setCurrentPage] = useState(1);
 
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [filterStep, setFilterStep] = useState<number>(1);
   const [selectedMhs, setSelectedMhs] = useState<MahasiswaCalon | null>(null);
 
-  // State Modal CRUD (Tambah, Edit, Hapus)
   const [activeModal, setActiveModal] = useState<'tambah' | 'edit' | 'hapus' | null>(null);
-
-  // State untuk Pop-up Konfirmasi Logout
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -45,41 +148,42 @@ export const DataCalonPenerima: React.FC = () => {
     fakultas: 'KEPERAWATAN',
     prodi: 'Ilmu Keperawatan',
     mendaftarBeasiswa: 'KIP Kuliah',
-    status: 'Calon Penerima'
+    status: 'Calon Penerima',
+    periode: PERIODE_DEFAULT,
   });
 
-  const [filterState, setFilterState] = useState({
-    beasiswa: 'KIP Kuliah',
-    fakultas: 'TEKNIK',
-    prodi: 'Informatika',
-    statusMahasiswa: 'Calon Penerima'
-  });
+  const [filterState, setFilterState] = useState(filterKosong);
+
+  const [dataCalonMahasiswa, setDataCalonMahasiswa] = useState<MahasiswaCalon[]>(() =>
+    ambilSemuaCalonPenerima()
+  );
+
+  useEffect(() => {
+    const muatCalon = () => setDataCalonMahasiswa(ambilSemuaCalonPenerima());
+    muatCalon();
+    window.addEventListener(EVENT_CALON_UPDATED, muatCalon);
+    window.addEventListener(EVENT_PENERIMA_UPDATED, muatCalon);
+    window.addEventListener('storage', muatCalon);
+    return () => {
+      window.removeEventListener(EVENT_CALON_UPDATED, muatCalon);
+      window.removeEventListener(EVENT_PENERIMA_UPDATED, muatCalon);
+      window.removeEventListener('storage', muatCalon);
+    };
+  }, []);
+
+  const opsiPeriodeTersedia = Array.from(
+    new Set([
+      ...OPSI_PERIODE,
+      periode,
+      formData.periode,
+      ...dataCalonMahasiswa.map((item) => normalisasiPeriode(item.periode)),
+    ].filter(Boolean))
+  );
 
   const handleLogout = () => {
     localStorage.removeItem('adminToken');
     window.location.href = '/biro/login';
   };
-
-  const [dataCalonMahasiswa, setDataCalonMahasiswa] = useState<MahasiswaCalon[]>([
-    {
-      nim: '22031012',
-      nama: 'Rizky Saputra',
-      semester: 6,
-      fakultas: 'HUKUM',
-      prodi: 'Ilmu Hukum',
-      mendaftarBeasiswa: 'Prestasi',
-      status: 'Tidak Lulus'
-    },
-    {
-      nim: '24011009',
-      nama: 'Clara Manoppo',
-      semester: 2,
-      fakultas: 'KEPERAWATAN',
-      prodi: 'Ilmu Keperawatan',
-      mendaftarBeasiswa: 'KIP Kuliah',
-      status: 'Calon Penerima'
-    }
-  ]);
 
   const handleOpenDetail = (mhs: MahasiswaCalon) => {
     setSelectedMhs(mhs);
@@ -95,7 +199,8 @@ export const DataCalonPenerima: React.FC = () => {
       fakultas: mhs.fakultas,
       prodi: mhs.prodi,
       mendaftarBeasiswa: mhs.mendaftarBeasiswa,
-      status: mhs.status
+      status: mhs.status,
+      periode: normalisasiPeriode(mhs.periode || periode),
     });
     setActiveModal('edit');
   };
@@ -105,20 +210,69 @@ export const DataCalonPenerima: React.FC = () => {
     setActiveModal('hapus');
   };
 
-  const availableProdi = prodiMapping[filterState.fakultas] || ['Umum'];
+  const handleResetFilter = () => {
+    setFilterState(filterKosong);
+    setCurrentPage(1);
+  };
+
+  const ringkasanFilter = [
+    filterState.beasiswa,
+    filterState.fakultas,
+    filterState.prodi,
+    filterState.statusMahasiswa,
+  ].filter(Boolean);
+
+  const availableProdi = filterState.fakultas
+    ? prodiMapping[filterState.fakultas] || ['Umum']
+    : Array.from(new Set(Object.values(prodiMapping).flat()));
   const availableProdiForm = prodiMapping[formData.fakultas] || ['Informatika'];
+
+  const dataTerfilter = bersihkanCalonDummy(dataCalonMahasiswa).filter((item) => {
+    const cocokPeriode = normalisasiPeriode(item.periode) === normalisasiPeriode(periode);
+    const cocokCari =
+      item.nama.toLowerCase().includes(search.toLowerCase()) ||
+      item.nim.includes(search);
+    const cocokBeasiswa =
+      !filterState.beasiswa || item.mendaftarBeasiswa === filterState.beasiswa;
+    const cocokFakultas =
+      !filterState.fakultas || item.fakultas === filterState.fakultas;
+    const cocokProdi = !filterState.prodi || item.prodi === filterState.prodi;
+    const cocokStatus =
+      !filterState.statusMahasiswa || item.status === filterState.statusMahasiswa;
+    return (
+      cocokPeriode &&
+      cocokCari &&
+      cocokBeasiswa &&
+      cocokFakultas &&
+      cocokProdi &&
+      cocokStatus
+    );
+  });
+
+  const riwayatPenerimaTerkait: PenerimaBeasiswaItem[] = selectedMhs
+    ? ambilSemuaPenerimaBeasiswa().filter(
+        (p) => p.nim.trim().toLowerCase() === selectedMhs.nim.trim().toLowerCase()
+      )
+    : [];
+
+  const riwayatPendaftaranLain: MahasiswaCalon[] = selectedMhs
+    ? bersihkanCalonDummy(dataCalonMahasiswa).filter(
+        (c) =>
+          c.id !== selectedMhs.id &&
+          c.nim.trim().toLowerCase() === selectedMhs.nim.trim().toLowerCase()
+      )
+    : [];
 
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800 relative">
       <div className="flex flex-1">
-        
         {/* SIDEBAR KIRI */}
         <aside className="sticky top-0 h-screen w-64 bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0">
           <div>
             <div className="flex items-center gap-3 mb-6 px-2 pt-2">
-              <img 
-                src="/logo.jpg" 
-                alt="Logo Kampus" 
+              <img
+                src="/logo.jpg"
+                alt="Logo Kampus"
                 className="w-9 h-9 object-contain rounded-lg shrink-0 bg-white p-0.5 shadow"
               />
               <div>
@@ -163,7 +317,6 @@ export const DataCalonPenerima: React.FC = () => {
                 Pengumuman
               </a>
 
-              {/* MENU AGENDA & KEGIATAN YANG BARU DITAMBAHKAN */}
               <a href="/biro/agenda-kegiatan" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
                 Kegiatan
               </a>
@@ -184,10 +337,10 @@ export const DataCalonPenerima: React.FC = () => {
           </div>
 
           <div className="pt-4 border-t border-gray-700/50">
-            <button 
+            <button
               type="button"
               onClick={() => setIsLogoutModalOpen(true)}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition shadow-sm cursor-pointer"
             >
               <span>Logout</span>
             </button>
@@ -202,7 +355,7 @@ export const DataCalonPenerima: React.FC = () => {
               <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Data Calon Penerima</h1>
               <p className="text-xs text-gray-500 mt-0.5">Data mahasiswa pendaftar beasiswa, riwayat seleksi, serta pengelolaan data.</p>
             </div>
-            
+
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2 bg-white/80 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/40 shadow-sm">
                 <span className="text-xs font-bold text-gray-500">Periode:</span>
@@ -211,15 +364,27 @@ export const DataCalonPenerima: React.FC = () => {
                   onChange={(e) => setPeriode(e.target.value)}
                   className="bg-transparent text-xs font-semibold text-gray-800 outline-none cursor-pointer"
                 >
-                  <option value="2026">2026</option>
-                  <option value="2025">2025</option>
-                  <option value="2024">2024</option>
+                  {opsiPeriodeTersedia.map((tahun) => (
+                    <option key={tahun} value={tahun}>
+                      {tahun}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <button
+                type="button"
                 onClick={() => {
-                  setFormData({ nim: '', nama: '', semester: '2', fakultas: 'TEKNIK', prodi: 'Informatika', mendaftarBeasiswa: 'KIP Kuliah', status: 'Calon Penerima' });
+                  setFormData({
+                    nim: '',
+                    nama: '',
+                    semester: '2',
+                    fakultas: 'TEKNIK',
+                    prodi: 'Informatika',
+                    mendaftarBeasiswa: 'KIP Kuliah',
+                    status: 'Calon Penerima',
+                    periode,
+                  });
                   setActiveModal('tambah');
                 }}
                 className="px-4 py-2 bg-[#0B2545] hover:bg-[#133763] text-white text-xs font-semibold rounded-xl shadow-sm transition cursor-pointer"
@@ -244,11 +409,15 @@ export const DataCalonPenerima: React.FC = () => {
 
               <div className="md:col-span-4">
                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">Filter</label>
-                <div 
-                  onClick={() => { setFilterStep(1); setIsFilterOpen(true); }}
+                <div
+                  onClick={() => setIsFilterOpen(true)}
                   className="w-full px-4 py-2 border border-gray-200/80 rounded-xl text-xs flex justify-between items-center cursor-pointer bg-white/90 text-gray-600 hover:border-blue-400 transition"
                 >
-                  <span>Filter berdasarkan kriteria...</span>
+                  <span className="truncate">
+                    {ringkasanFilter.length > 0
+                      ? `Filter: ${ringkasanFilter.join(' · ')}`
+                      : 'Filter berdasarkan kriteria...'}
+                  </span>
                   <span>🔍</span>
                 </div>
               </div>
@@ -262,7 +431,7 @@ export const DataCalonPenerima: React.FC = () => {
                 <p className="text-[11px] text-gray-400 mt-0.5">Menampilkan data mahasiswa calon penerima beasiswa</p>
               </div>
               <span className="text-xs bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-xl border border-blue-100">
-                Total Calon Penerima: {dataCalonMahasiswa.length} Mahasiswa
+                Total Calon Penerima: {dataTerfilter.length} Mahasiswa
               </span>
             </div>
 
@@ -281,8 +450,8 @@ export const DataCalonPenerima: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {dataCalonMahasiswa.map((item: MahasiswaCalon, idx: number) => (
-                    <tr key={idx} className="hover:bg-white/60 transition">
+                  {dataTerfilter.map((item: MahasiswaCalon) => (
+                    <tr key={item.id} className="hover:bg-white/60 transition">
                       <td className="p-3 text-gray-600 font-medium">{item.nim}</td>
                       <td className="p-3 font-bold text-gray-900">{item.nama}</td>
                       <td className="p-3 text-center text-gray-600">{item.semester}</td>
@@ -300,20 +469,23 @@ export const DataCalonPenerima: React.FC = () => {
                       </td>
                       <td className="p-3 text-center">
                         <div className="flex justify-center items-center gap-1.5">
-                          <button 
+                          <button
+                            type="button"
                             onClick={() => handleOpenDetail(item)}
                             className="px-2.5 py-1 text-blue-600 hover:underline font-semibold text-xs cursor-pointer"
                           >
                             Detail
                           </button>
-                          <button 
+                          <button
+                            type="button"
                             onClick={() => handleOpenEdit(item)}
                             className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs transition cursor-pointer shadow-sm"
                             title="Edit"
                           >
                             ✏️
                           </button>
-                          <button 
+                          <button
+                            type="button"
                             onClick={() => handleOpenHapus(item)}
                             className="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs transition cursor-pointer shadow-sm"
                             title="Hapus"
@@ -331,13 +503,15 @@ export const DataCalonPenerima: React.FC = () => {
             <div className="flex justify-between items-center mt-6 pt-4 border-t border-gray-100 text-xs text-gray-500">
               <span>Halaman {currentPage} dari total data</span>
               <div className="flex items-center gap-1">
-                <button 
+                <button
+                  type="button"
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                   className="w-8 h-8 bg-[#0B1E36] hover:bg-[#133763] text-white rounded-lg flex items-center justify-center cursor-pointer shadow-sm transition"
                 >
                   ◄
                 </button>
-                <button 
+                <button
+                  type="button"
                   onClick={() => setCurrentPage(p => p + 1)}
                   className="w-8 h-8 bg-[#0B1E36] hover:bg-[#133763] text-white rounded-lg flex items-center justify-center cursor-pointer shadow-sm transition"
                 >
@@ -349,9 +523,9 @@ export const DataCalonPenerima: React.FC = () => {
 
           <footer className="pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4">
             <div className="flex items-center gap-3">
-              <img 
-                src="/logo sibeo.jpeg" 
-                alt="Logo SI-BEO" 
+              <img
+                src="/logo sibeo.jpeg"
+                alt="Logo SI-BEO"
                 className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
               />
               <div>
@@ -369,25 +543,156 @@ export const DataCalonPenerima: React.FC = () => {
       {/* MODAL DETAIL */}
       {isDetailOpen && selectedMhs && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6 space-y-4">
-            <div className="flex justify-between items-start">
-              <h3 className="text-base font-bold text-[#0B2545]">Riwayat Calon Penerima Beasiswa</h3>
-              <button onClick={() => setIsDetailOpen(false)} className="text-gray-400 hover:text-gray-600 font-bold cursor-pointer">✕</button>
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-start border-b border-gray-100 pb-3">
+              <div>
+                <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">INFORMASI &amp; RIWAYAT SELEKSI</p>
+                <h3 className="text-base font-bold text-[#0B2545] mt-0.5">Detail Calon Penerima Beasiswa</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDetailOpen(false)}
+                className="text-gray-400 hover:text-gray-600 font-bold text-xs cursor-pointer"
+              >
+                ✕
+              </button>
             </div>
 
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-slate-200 rounded-full flex items-center justify-center text-slate-500 font-bold text-lg">👤</div>
-                <div>
-                  <h4 className="font-bold text-sm text-gray-900">{selectedMhs.nama}</h4>
-                  <p className="text-[11px] text-gray-500">NIM {selectedMhs.nim} · {selectedMhs.prodi}</p>
+            <div className="flex items-center justify-between gap-3 bg-slate-50/80 p-3.5 rounded-xl border border-slate-100">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 bg-[#0B2545] text-white rounded-full flex items-center justify-center font-bold text-sm shrink-0">
+                  {selectedMhs.nama
+                    .split(' ')
+                    .slice(0, 2)
+                    .map((bagian) => bagian[0])
+                    .join('')
+                    .toUpperCase() || 'M'}
+                </div>
+                <div className="min-w-0">
+                  <h4 className="font-bold text-sm text-gray-900 truncate">{selectedMhs.nama}</h4>
+                  <p className="text-[11px] text-gray-500">NIM {selectedMhs.nim}</p>
                 </div>
               </div>
-              <span className="px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-[10px] font-semibold">● Calon Penerima</span>
+              <span
+                className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 ${
+                  selectedMhs.status === 'Penerima'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : selectedMhs.status === 'Calon Penerima'
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-red-100 text-red-600'
+                }`}
+              >
+                ● {selectedMhs.status}
+              </span>
             </div>
 
-            <div className="pt-2 flex justify-end">
-              <button onClick={() => setIsDetailOpen(false)} className="px-5 py-2 bg-[#1B5299] text-white rounded-lg font-semibold text-xs cursor-pointer">
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl border border-gray-100 bg-white">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase">Fakultas</p>
+                <p className="font-bold text-gray-800 mt-0.5">{selectedMhs.fakultas}</p>
+              </div>
+              <div className="p-3 rounded-xl border border-gray-100 bg-white">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase">Program Studi</p>
+                <p className="font-bold text-gray-800 mt-0.5">{selectedMhs.prodi}</p>
+              </div>
+              <div className="p-3 rounded-xl border border-gray-100 bg-white">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase">Semester</p>
+                <p className="font-bold text-gray-800 mt-0.5">Semester {selectedMhs.semester}</p>
+              </div>
+              <div className="p-3 rounded-xl border border-gray-100 bg-white">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase">Periode Pendaftaran</p>
+                <p className="font-bold text-gray-800 mt-0.5">{normalisasiPeriode(selectedMhs.periode)}</p>
+              </div>
+            </div>
+
+            <div>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                PENGAJUAN BEASISWA SAAT INI
+              </p>
+              <div className="p-3.5 border border-blue-100/80 bg-blue-50/40 rounded-xl flex justify-between items-center gap-3">
+                <div>
+                  <p className="font-bold text-xs text-gray-900">{selectedMhs.mendaftarBeasiswa}</p>
+                  <p className="text-[10px] text-gray-500 mt-0.5">
+                    Periode {normalisasiPeriode(selectedMhs.periode)} · Status:{' '}
+                    <span className="font-semibold text-gray-700">{selectedMhs.status}</span>
+                  </p>
+                </div>
+                <span
+                  className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 ${
+                    selectedMhs.status === 'Penerima'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : selectedMhs.status === 'Calon Penerima'
+                      ? 'bg-amber-100 text-amber-700'
+                      : 'bg-red-100 text-red-600'
+                  }`}
+                >
+                  {selectedMhs.status}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">
+                RIWAYAT BEASISWA &amp; SELEKSI LAIN
+              </p>
+
+              {riwayatPenerimaTerkait.length === 0 && riwayatPendaftaranLain.length === 0 ? (
+                <div className="p-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/60 text-[11px] text-gray-400">
+                  Belum ada catatan riwayat penerima atau pendaftaran lain untuk NIM ini.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {riwayatPenerimaTerkait.map((p) => (
+                    <div
+                      key={p.id}
+                      className="p-3 rounded-xl border border-gray-100 bg-gray-50/60 flex justify-between items-center gap-3 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-gray-800">{p.beasiswa}</p>
+                        <p className="text-[10px] text-gray-500">
+                          Data Penerima · Periode {normalisasiPeriode(p.periode)} · Semester {p.semester}
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 shrink-0">
+                        {p.status}
+                      </span>
+                    </div>
+                  ))}
+
+                  {riwayatPendaftaranLain.map((c) => (
+                    <div
+                      key={c.id}
+                      className="p-3 rounded-xl border border-gray-100 bg-gray-50/60 flex justify-between items-center gap-3 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-gray-800">{c.mendaftarBeasiswa}</p>
+                        <p className="text-[10px] text-gray-500">
+                          Pendaftaran Lain · Periode {normalisasiPeriode(c.periode)} · Semester {c.semester}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
+                          c.status === 'Penerima'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : c.status === 'Calon Penerima'
+                            ? 'bg-amber-100 text-amber-700'
+                            : 'bg-red-100 text-red-600'
+                        }`}
+                      >
+                        {c.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 flex justify-end border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setIsDetailOpen(false)}
+                className="px-5 py-2 bg-[#1B5299] hover:bg-[#15417a] text-white rounded-lg font-semibold text-xs cursor-pointer transition"
+              >
                 Tutup
               </button>
             </div>
@@ -401,14 +706,27 @@ export const DataCalonPenerima: React.FC = () => {
           <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6">
             <div className="flex justify-between items-center pb-4 border-b border-gray-100">
               <h3 className="text-sm font-bold text-gray-900">Tambah Data Calon Penerima</h3>
-              <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
+              <button type="button" onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              setDataCalonMahasiswa([...dataCalonMahasiswa, formData]);
-              setActiveModal(null);
-            }} className="space-y-4 pt-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const periodeDipilih = normalisasiPeriode(formData.periode || periode);
+                const itemBaru: MahasiswaCalon = {
+                  id: `calon-${Date.now()}`,
+                  ...formData,
+                  status: 'Calon Penerima',
+                  periode: periodeDipilih,
+                };
+                const updated = [...dataCalonMahasiswa, itemBaru];
+                setDataCalonMahasiswa(updated);
+                simpanSemuaCalonPenerima(updated);
+                sinkronkanKeDataPenerima(itemBaru);
+                setActiveModal(null);
+              }}
+              className="space-y-4 pt-4"
+            >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 mb-1">Nama Lengkap</label>
@@ -444,15 +762,27 @@ export const DataCalonPenerima: React.FC = () => {
                   <select value={formData.mendaftarBeasiswa} onChange={(e) => setFormData({ ...formData, mendaftarBeasiswa: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none bg-white cursor-pointer">
                     <option value="KIP Kuliah">KIP Kuliah</option>
                     <option value="VDMI">VDMI</option>
-                    <option value="Prestasi">Prestasi</option>
+                    <option value="Kebanksentralan">Kebanksentralan</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 mb-1">Status Keterangan</label>
-                  <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none bg-white cursor-pointer">
+                  <select
+                    value="Calon Penerima"
+                    disabled
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none bg-gray-100 text-gray-600 cursor-not-allowed"
+                  >
                     <option value="Calon Penerima">Calon Penerima</option>
-                    <option value="Penerima">Penerima</option>
-                    <option value="Tidak Lulus">Tidak Lulus</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Periode</label>
+                  <select value={formData.periode} onChange={(e) => setFormData({ ...formData, periode: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none bg-white cursor-pointer">
+                    {opsiPeriodeTersedia.map((tahun) => (
+                      <option key={tahun} value={tahun}>
+                        {tahun}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -472,14 +802,28 @@ export const DataCalonPenerima: React.FC = () => {
           <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6">
             <div className="flex justify-between items-center pb-4 border-b border-gray-100">
               <h3 className="text-sm font-bold text-gray-900">Edit Data Calon Penerima</h3>
-              <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
+              <button type="button" onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              setDataCalonMahasiswa(dataCalonMahasiswa.map((m: MahasiswaCalon) => m.nim === selectedMhs.nim ? formData : m));
-              setActiveModal(null);
-            }} className="space-y-4 pt-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const periodeDipilih = normalisasiPeriode(formData.periode || periode);
+                const itemDiperbarui: MahasiswaCalon = {
+                  ...selectedMhs,
+                  ...formData,
+                  periode: periodeDipilih,
+                };
+                const updated = dataCalonMahasiswa.map((m: MahasiswaCalon) =>
+                  m.id === selectedMhs.id ? itemDiperbarui : m
+                );
+                setDataCalonMahasiswa(updated);
+                simpanSemuaCalonPenerima(updated);
+                sinkronkanKeDataPenerima(itemDiperbarui);
+                setActiveModal(null);
+              }}
+              className="space-y-4 pt-4"
+            >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-gray-700 mb-1">Nama Lengkap</label>
@@ -515,7 +859,7 @@ export const DataCalonPenerima: React.FC = () => {
                   <select value={formData.mendaftarBeasiswa} onChange={(e) => setFormData({ ...formData, mendaftarBeasiswa: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none bg-white cursor-pointer">
                     <option value="KIP Kuliah">KIP Kuliah</option>
                     <option value="VDMI">VDMI</option>
-                    <option value="Prestasi">Prestasi</option>
+                    <option value="Kebanksentralan">Kebanksentralan</option>
                   </select>
                 </div>
                 <div>
@@ -523,7 +867,18 @@ export const DataCalonPenerima: React.FC = () => {
                   <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none bg-white cursor-pointer">
                     <option value="Calon Penerima">Calon Penerima</option>
                     <option value="Penerima">Penerima</option>
+                    <option value="Dikeluarkan">Dikeluarkan</option>
                     <option value="Tidak Lulus">Tidak Lulus</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Periode</label>
+                  <select value={formData.periode} onChange={(e) => setFormData({ ...formData, periode: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none bg-white cursor-pointer">
+                    {opsiPeriodeTersedia.map((tahun) => (
+                      <option key={tahun} value={tahun}>
+                        {tahun}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -547,11 +902,19 @@ export const DataCalonPenerima: React.FC = () => {
             <h4 className="text-sm font-bold text-gray-900 mb-1">Hapus data calon penerima ini?</h4>
             <p className="text-[11px] text-gray-400 mb-4">{selectedMhs.nama} ({selectedMhs.nim})</p>
             <div className="grid grid-cols-2 gap-3">
-              <button onClick={() => setActiveModal(null)} className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
-              <button onClick={() => {
-                setDataCalonMahasiswa(dataCalonMahasiswa.filter((m: MahasiswaCalon) => m.nim !== selectedMhs.nim));
-                setActiveModal(null);
-              }} className="py-2.5 bg-red-600 text-white text-xs font-semibold rounded-xl cursor-pointer">Hapus</button>
+              <button type="button" onClick={() => setActiveModal(null)} className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+              <button
+                type="button"
+                onClick={() => {
+                  const updated = dataCalonMahasiswa.filter((m: MahasiswaCalon) => m.id !== selectedMhs.id);
+                  setDataCalonMahasiswa(updated);
+                  simpanSemuaCalonPenerima(updated);
+                  setActiveModal(null);
+                }}
+                className="py-2.5 bg-red-600 text-white text-xs font-semibold rounded-xl cursor-pointer"
+              >
+                Hapus
+              </button>
             </div>
           </div>
         </div>
@@ -560,42 +923,107 @@ export const DataCalonPenerima: React.FC = () => {
       {/* MODAL FILTER */}
       {isFilterOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 space-y-4">
-            <div className="flex justify-between items-center border-b border-gray-100 pb-2">
-              <h3 className="text-xs font-bold text-gray-800">Filter Berurutan</h3>
-              <button onClick={() => setIsFilterOpen(false)} className="text-gray-400 hover:text-gray-600 font-bold text-xs cursor-pointer">✕</button>
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4 border border-gray-100">
+            <div className="flex justify-between items-center border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900">Filter Data Calon Penerima</h3>
+                <p className="text-[11px] text-gray-400">Pilih satu atau beberapa kriteria sekaligus</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFilterOpen(false)}
+                className="text-gray-400 hover:text-gray-600 font-bold text-xs cursor-pointer"
+              >
+                ✕
+              </button>
             </div>
-            {filterStep === 1 && (
-              <div className="flex flex-col gap-2">
-                {['KIP Kuliah', 'VDMI', 'Prestasi'].map((b: string) => (
-                  <button key={b} onClick={() => setFilterState({ ...filterState, beasiswa: b })} className={`w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-left cursor-pointer transition ${filterState.beasiswa === b ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{b}</button>
-                ))}
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">Beasiswa</label>
+                <select
+                  value={filterState.beasiswa}
+                  onChange={(e) => {
+                    setFilterState({ ...filterState, beasiswa: e.target.value });
+                    setCurrentPage(1);
+                  }}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="">Semua Beasiswa</option>
+                  <option value="KIP Kuliah">KIP Kuliah</option>
+                  <option value="VDMI">VDMI</option>
+                  <option value="Kebanksentralan">Kebanksentralan</option>
+                </select>
               </div>
-            )}
-            {filterStep === 2 && (
-              <div className="grid grid-cols-2 gap-2">
-                {Object.keys(prodiMapping).map((f: string) => (
-                  <button key={f} onClick={() => setFilterState({ ...filterState, fakultas: f })} className={`px-3 py-2 rounded-xl text-[10px] font-semibold text-center cursor-pointer transition ${filterState.fakultas === f ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{f}</button>
-                ))}
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">Fakultas</label>
+                <select
+                  value={filterState.fakultas}
+                  onChange={(e) => {
+                    setFilterState({ ...filterState, fakultas: e.target.value, prodi: '' });
+                    setCurrentPage(1);
+                  }}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="">Semua Fakultas</option>
+                  {Object.keys(prodiMapping).map((f: string) => (
+                    <option key={f} value={f}>{f}</option>
+                  ))}
+                </select>
               </div>
-            )}
-            {filterStep === 3 && (
-              <div className="flex flex-col gap-2">
-                {availableProdi.map((p: string) => (
-                  <button key={p} onClick={() => setFilterState({ ...filterState, prodi: p })} className={`w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-left cursor-pointer transition ${filterState.prodi === p ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{p}</button>
-                ))}
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">Program Studi</label>
+                <select
+                  value={filterState.prodi}
+                  onChange={(e) => {
+                    setFilterState({ ...filterState, prodi: e.target.value });
+                    setCurrentPage(1);
+                  }}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="">Semua Program Studi</option>
+                  {availableProdi.map((p: string) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
               </div>
-            )}
-            {filterStep === 4 && (
-              <div className="flex flex-col gap-2">
-                {['Calon Penerima', 'Penerima', 'Tidak Lulus'].map((s: string) => (
-                  <button key={s} onClick={() => setFilterState({ ...filterState, statusMahasiswa: s })} className={`w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-left cursor-pointer transition ${filterState.statusMahasiswa === s ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'}`}>{s}</button>
-                ))}
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">Status Keterangan</label>
+                <select
+                  value={filterState.statusMahasiswa}
+                  onChange={(e) => {
+                    setFilterState({ ...filterState, statusMahasiswa: e.target.value });
+                    setCurrentPage(1);
+                  }}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="">Semua Status</option>
+                  <option value="Calon Penerima">Calon Penerima</option>
+                  <option value="Penerima">Penerima</option>
+                  <option value="Dikeluarkan">Dikeluarkan</option>
+                  <option value="Tidak Lulus">Tidak Lulus</option>
+                </select>
               </div>
-            )}
+            </div>
+
             <div className="flex justify-between items-center pt-4 border-t border-gray-100">
-              {filterStep > 1 ? <button onClick={() => setFilterStep(filterStep - 1)} className="px-4 py-1.5 bg-gray-200 text-gray-700 text-xs font-semibold rounded-lg cursor-pointer">Kembali</button> : <div />}
-              {filterStep < 4 ? <button onClick={() => setFilterStep(filterStep + 1)} className="px-4 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg cursor-pointer">Lanjut ➔</button> : <button onClick={() => setIsFilterOpen(false)} className="px-4 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-lg cursor-pointer">Terapkan</button>}
+              <button
+                type="button"
+                onClick={handleResetFilter}
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer transition"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsFilterOpen(false)}
+                className="px-5 py-2 bg-[#1B5299] hover:bg-[#15417a] text-white text-xs font-semibold rounded-xl cursor-pointer transition"
+              >
+                Selesai
+              </button>
             </div>
           </div>
         </div>
@@ -616,14 +1044,16 @@ export const DataCalonPenerima: React.FC = () => {
               <span className="font-bold text-gray-800">Biro Kemahasiswaan SI-BEO</span>?
             </p>
             <div className="grid grid-cols-2 gap-3">
-              <button 
-                onClick={() => setIsLogoutModalOpen(false)} 
+              <button
+                type="button"
+                onClick={() => setIsLogoutModalOpen(false)}
                 className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
               >
                 Batal
               </button>
-              <button 
-                onClick={handleLogout} 
+              <button
+                type="button"
+                onClick={handleLogout}
                 className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
               >
                 Ya, Keluar
@@ -632,7 +1062,6 @@ export const DataCalonPenerima: React.FC = () => {
           </div>
         </div>
       )}
-
     </div>
   );
 };

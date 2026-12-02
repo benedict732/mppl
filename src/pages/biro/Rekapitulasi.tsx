@@ -20,6 +20,14 @@ interface CalonBeasiswaStorageItem {
   periode?: string;
 }
 
+const OPSI_TAHUN_AKADEMIK = [
+  '2026/2027',
+  '2025/2026',
+  '2024/2025',
+  '2023/2024',
+  'Semua periode',
+];
+
 const bacaCalonPenerimaStorage = (): CalonBeasiswaStorageItem[] => {
   const kandidatKeys = [
     'sibeo_calon_penerima_beasiswa',
@@ -52,7 +60,7 @@ const cocokkanPeriode = (
   if (!itemPeriode) return false;
   if (itemPeriode === filterPeriode) return true;
 
-  // Mendukung pencocokan antara '2026' dan '2026/2027'
+  // Mendukung kompatibilitas jika data lama masih menyimpan format tahun tunggal (misal '2026')
   const tahunAwal = filterPeriode.split('/')[0];
   return itemPeriode === tahunAwal || itemPeriode.startsWith(`${tahunAwal}/`);
 };
@@ -60,8 +68,7 @@ const cocokkanPeriode = (
 export const Rekapitulasi: React.FC = () => {
   const [isBeasiswaOpen, setIsBeasiswaOpen] = useState(false);
   const [jenisRekap, setJenisRekap] = useState<JenisRekap>('beasiswa');
-  const [periodeDipilih, setPeriodeDipilih] = useState('2026');
-  const [periodeAktif, setPeriodeAktif] = useState('2026');
+  const [periodeAktif, setPeriodeAktif] = useState('2026/2027');
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const [semuaDokumen, setSemuDokumen] = useState<DokumenItem[]>([]);
@@ -92,6 +99,29 @@ export const Rekapitulasi: React.FC = () => {
       window.removeEventListener(EVENT_PENERIMA_UPDATED, muatBeasiswa);
     };
   }, []);
+
+  const pilihanTahunAkademik = useMemo(() => {
+    const dariDokumen = semuaDokumen
+      .map((d) => d.tahunAkademik?.trim())
+      .filter((t): t is string => Boolean(t));
+    const dariPenerima = daftarPenerima
+      .map((p) => p.periode?.trim())
+      .filter((t): t is string => Boolean(t && t.includes('/')));
+    const dariCalon = daftarCalon
+      .map((c) => c.periode?.trim())
+      .filter((t): t is string => Boolean(t && t.includes('/')));
+
+    const gabungan = Array.from(
+      new Set([
+        ...OPSI_TAHUN_AKADEMIK.filter((t) => t !== 'Semua periode'),
+        ...dariDokumen,
+        ...dariPenerima,
+        ...dariCalon,
+      ])
+    ).sort((a, b) => b.localeCompare(a));
+
+    return [...gabungan, 'Semua periode'];
+  }, [semuaDokumen, daftarPenerima, daftarCalon]);
 
   const handleLogout = () => {
     localStorage.removeItem('adminToken');
@@ -229,7 +259,7 @@ export const Rekapitulasi: React.FC = () => {
 
     doc.setFontSize(10);
     doc.setTextColor(71, 85, 105);
-    doc.text(`Periode: ${periodeAktif}`, 40, 78);
+    doc.text(`Tahun Akademik: ${periodeAktif}`, 40, 78);
 
     const getLastY = (fallback: number) =>
       (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
@@ -470,8 +500,8 @@ export const Rekapitulasi: React.FC = () => {
             </h1>
             <p className="text-xs text-gray-500 mt-1">
               {jenisRekap === 'beasiswa'
-                ? 'Pantau perkembangan data penerima dan pendaftar beasiswa per periode.'
-                : 'Pantau kegiatan per periode dan kelengkapan laporan berdasarkan data dokumen.'}
+                ? 'Pantau perkembangan data penerima dan pendaftar beasiswa per tahun akademik.'
+                : 'Pantau kegiatan per tahun akademik dan kelengkapan laporan berdasarkan data dokumen.'}
             </p>
           </div>
 
@@ -490,39 +520,29 @@ export const Rekapitulasi: React.FC = () => {
           </div>
         </div>
 
-        {/* Filter Periode & Tombol Unduh PDF */}
+        {/* Filter Tahun Akademik & Tombol Unduh PDF */}
         <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm mb-6 shrink-0">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-gray-700 mb-1.5">
-                  Periode Rekapitulasi
-                </label>
-                <div className="relative">
-                  <select
-                    value={periodeDipilih}
-                    onChange={(e) => setPeriodeDipilih(e.target.value)}
-                    className="bg-white/90 border border-gray-200/80 rounded-xl px-4 py-2.5 text-xs font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 shadow-sm min-w-[200px] cursor-pointer appearance-none pr-9"
-                  >
-                    <option value="2026">2026</option>
-                    <option value="2025">2025</option>
-                    <option value="2024">2024</option>
-                    <option value="2023">2023</option>
-                    <option value="Semua periode">Semua periode</option>
-                  </select>
-                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">
-                    ▼
-                  </span>
-                </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-700 mb-1.5">
+                Tahun Akademik
+              </label>
+              <div className="relative">
+                <select
+                  value={periodeAktif}
+                  onChange={(e) => setPeriodeAktif(e.target.value)}
+                  className="bg-white/90 border border-gray-200/80 rounded-xl px-4 py-2.5 text-xs font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 shadow-sm min-w-[210px] cursor-pointer appearance-none pr-9"
+                >
+                  {pilihanTahunAkademik.map((tahun) => (
+                    <option key={tahun} value={tahun}>
+                      {tahun}
+                    </option>
+                  ))}
+                </select>
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">
+                  ▼
+                </span>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setPeriodeAktif(periodeDipilih)}
-                className="px-5 py-2.5 bg-[#1B437C] hover:bg-[#143463] text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
-              >
-                Terapkan
-              </button>
             </div>
 
             <button
@@ -581,7 +601,7 @@ export const Rekapitulasi: React.FC = () => {
                   Penerima Aktif per Kategori Beasiswa
                 </h2>
                 <p className="text-[11px] text-gray-400 mb-6">
-                  Berdasarkan data penerima aktif pada periode {periodeAktif}
+                  Berdasarkan data penerima aktif pada tahun akademik {periodeAktif}
                 </p>
                 <div className="space-y-5 text-xs">
                   {rekapBeasiswa.perKategori.map((kat) => (
@@ -665,7 +685,7 @@ export const Rekapitulasi: React.FC = () => {
                     ) : (
                       <tr>
                         <td colSpan={4} className="p-6 text-center text-gray-400">
-                          Belum ada data penerima beasiswa untuk periode{' '}
+                          Belum ada data penerima beasiswa untuk tahun akademik{' '}
                           {periodeAktif}.
                         </td>
                       </tr>
@@ -810,8 +830,8 @@ export const Rekapitulasi: React.FC = () => {
                     ) : (
                       <tr>
                         <td colSpan={4} className="p-6 text-center text-gray-400">
-                          Semua kegiatan pada periode ini sudah mengumpulkan
-                          laporan atau belum ada data proposal.
+                          Semua kegiatan pada tahun akademik ini sudah
+                          mengumpulkan laporan atau belum ada data proposal.
                         </td>
                       </tr>
                     )}

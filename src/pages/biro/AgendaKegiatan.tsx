@@ -15,6 +15,8 @@ type AgendaDenganDokumen = {
   statusLaporan: StatusLaporan;
 };
 
+const TAHUN_AKADEMIK_BAWAAN = ['2026/2027', '2025/2026', '2024/2025'];
+
 const formatTanggal = (tanggal: string): string => {
   if (!tanggal) return '-';
   const parsed = new Date(tanggal);
@@ -69,7 +71,9 @@ const AgendaKegiatan: React.FC = () => {
   const [isBeasiswaOpen, setIsBeasiswaOpen] = useState(false);
   const [daftarAgenda, setDaftarAgenda] = useState<AgendaKegiatanData[]>([]);
   const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
+  const [filterTahunAkademik, setFilterTahunAkademik] = useState('Semua');
   const [filterOrmawa, setFilterOrmawa] = useState('Semua');
+  const [filterStatusKegiatan, setFilterStatusKegiatan] = useState('Semua');
   const [filterLaporan, setFilterLaporan] = useState('Semua');
   const [pencarian, setPencarian] = useState('');
   const [agendaTerpilih, setAgendaTerpilih] = useState<AgendaDenganDokumen | null>(null);
@@ -85,6 +89,15 @@ const AgendaKegiatan: React.FC = () => {
     window.addEventListener('storage', muatData);
     return () => window.removeEventListener('storage', muatData);
   }, [muatData]);
+
+  const pilihanTahunAkademik = useMemo(() => {
+    const tahunDariAgenda = daftarAgenda
+      .map((item) => item.tahunAkademik?.trim())
+      .filter((tahun): tahun is string => Boolean(tahun));
+    return Array.from(new Set([...TAHUN_AKADEMIK_BAWAAN, ...tahunDariAgenda])).sort((a, b) =>
+      b.localeCompare(a)
+    );
+  }, [daftarAgenda]);
 
   const dokumenById = useMemo(
     () => new Map(daftarDokumen.map((dokumen) => [dokumen.id, dokumen])),
@@ -111,17 +124,34 @@ const AgendaKegiatan: React.FC = () => {
     const kata = pencarian.trim().toLowerCase();
     return daftarAgendaDenganDokumen
       .filter(({ agenda, statusLaporan }) => {
+        const cocokTahun =
+          filterTahunAkademik === 'Semua' || agenda.tahunAkademik === filterTahunAkademik;
         const cocokOrmawa = filterOrmawa === 'Semua' || agenda.pengirim === filterOrmawa;
+        const cocokStatusKegiatan =
+          filterStatusKegiatan === 'Semua' || agenda.statusKegiatan === filterStatusKegiatan;
         const cocokLaporan = filterLaporan === 'Semua' || statusLaporan === filterLaporan;
         const cocokCari =
           !kata ||
           agenda.kegiatan.toLowerCase().includes(kata) ||
           agenda.lokasi.toLowerCase().includes(kata) ||
           agenda.pengirim.toLowerCase().includes(kata);
-        return cocokOrmawa && cocokLaporan && cocokCari;
+        return (
+          cocokTahun &&
+          cocokOrmawa &&
+          cocokStatusKegiatan &&
+          cocokLaporan &&
+          cocokCari
+        );
       })
       .sort((a, b) => a.agenda.tanggalPelaksanaan.localeCompare(b.agenda.tanggalPelaksanaan));
-  }, [daftarAgendaDenganDokumen, filterOrmawa, filterLaporan, pencarian]);
+  }, [
+    daftarAgendaDenganDokumen,
+    filterTahunAkademik,
+    filterOrmawa,
+    filterStatusKegiatan,
+    filterLaporan,
+    pencarian,
+  ]);
 
   const handleLogout = () => {
     localStorage.removeItem('adminToken');
@@ -302,14 +332,35 @@ const AgendaKegiatan: React.FC = () => {
         </aside>
 
         <main className="flex-1 p-6 md:p-8 overflow-y-auto">
-          <div className="mb-6">
-            <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">
-              JADWAL &amp; ACARA
-            </p>
-            <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Kegiatan Ormawa</h1>
-            <p className="text-xs text-gray-500 mt-1">
-              Daftar agenda yang terbentuk dari proposal Ormawa yang telah disetujui Biro.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+            <div>
+              <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">
+                JADWAL &amp; ACARA
+              </p>
+              <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Kegiatan Ormawa</h1>
+              <p className="text-xs text-gray-500 mt-1">
+                Daftar agenda yang terbentuk dari proposal Ormawa yang telah disetujui Biro.
+              </p>
+            </div>
+
+            <div className="shrink-0">
+              <label htmlFor="filter-tahun-akademik" className="sr-only">
+                Tahun Akademik
+              </label>
+              <select
+                id="filter-tahun-akademik"
+                value={filterTahunAkademik}
+                onChange={(event) => setFilterTahunAkademik(event.target.value)}
+                className="px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 shadow-sm outline-none focus:ring-2 focus:ring-blue-200 cursor-pointer"
+              >
+                <option value="Semua">Semua Tahun Akademik</option>
+                {pilihanTahunAkademik.map((tahun) => (
+                  <option key={tahun} value={tahun}>
+                    {tahun}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
@@ -333,15 +384,15 @@ const AgendaKegiatan: React.FC = () => {
 
           <section className="bg-white/80 p-5 md:p-6 rounded-2xl border border-gray-100 shadow-sm">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-5">
-              <div className="md:col-span-6">
+              <div className="md:col-span-3">
                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">
                   Cari kegiatan
                 </label>
                 <input
                   value={pencarian}
                   onChange={(event) => setPencarian(event.target.value)}
-                  placeholder="Nama kegiatan, lokasi, atau Ormawa..."
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-200"
+                  placeholder="Nama kegiatan atau Ormawa..."
+                  className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-200"
                 />
               </div>
               <div className="md:col-span-3">
@@ -351,7 +402,7 @@ const AgendaKegiatan: React.FC = () => {
                 <select
                   value={filterOrmawa}
                   onChange={(event) => setFilterOrmawa(event.target.value)}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-xs bg-white"
+                  className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs bg-white"
                 >
                   <option value="Semua">Semua Ormawa</option>
                   {(['BEM', 'BPM', 'MPM'] as RolePengirim[]).map((role) => (
@@ -363,12 +414,26 @@ const AgendaKegiatan: React.FC = () => {
               </div>
               <div className="md:col-span-3">
                 <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Status kegiatan
+                </label>
+                <select
+                  value={filterStatusKegiatan}
+                  onChange={(event) => setFilterStatusKegiatan(event.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs bg-white"
+                >
+                  <option value="Semua">Semua Status</option>
+                  <option value="Belum Selesai">Belum Selesai</option>
+                  <option value="Selesai">Selesai</option>
+                </select>
+              </div>
+              <div className="md:col-span-3">
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
                   Status laporan
                 </label>
                 <select
                   value={filterLaporan}
                   onChange={(event) => setFilterLaporan(event.target.value)}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-xs bg-white"
+                  className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-xs bg-white"
                 >
                   <option value="Semua">Semua Status</option>
                   <option value="Belum Dikirim">Belum Dikirim</option>
@@ -386,13 +451,6 @@ const AgendaKegiatan: React.FC = () => {
               <h2 className="text-sm font-bold text-gray-900">
                 Daftar Agenda &amp; Status Laporan ({agendaTerfilter.length})
               </h2>
-              <button
-                type="button"
-                onClick={muatData}
-                className="text-xs text-blue-700 hover:underline font-semibold cursor-pointer"
-              >
-                Muat ulang
-              </button>
             </div>
 
             <div className="overflow-x-auto border border-gray-100 rounded-xl">
