@@ -29,8 +29,7 @@ import DataAnggotaOrmawaBiro from './pages/biro/DataOrmawa';
 import StrukturKepengurusanAdmin from './pages/biro/StrukturKepengurusanAdmin';
 import ProposalLaporan from './pages/biro/ProposalLaporan';
 import PengumpulanBiro from './pages/biro/Pengumpulan';
-import RekapBeasiswa from './pages/biro/Rekapitulasi/Beasiswa';
-import RekapOrmawa from './pages/biro/Rekapitulasi/Ormawa';
+import Rekapitulasi from './pages/biro/Rekapitulasi';
 import EditProfil from './pages/biro/EditProfil';
 import KelolaProfil from './pages/biro/KelolaProfil';
 import PengumumanBiro from './pages/biro/Pengumuman';
@@ -107,19 +106,22 @@ const SuperAdminGuard = ({ children }: { children: ReactNode }) => {
 };
 
 /** Rute lama /ormawa/* hanya menjadi alias dan selalu diarahkan ke rute role aktif. */
-const AnyOrmawaGuard = ({ children }: { children: ReactNode }) => {
-  void children;
+const AnyOrmawaGuard = () => {
   const activeRole = useActiveRole();
   const location = useLocation();
   if (!activeRole || activeRole === 'biro' || activeRole === 'superadmin') {
     return <Navigate to="/ormawa/login" replace />;
   }
   const legacyPath = location.pathname.replace(/^\/ormawa/, '');
-  const destinationPath = legacyPath === '/data-ormawa'
-    ? (activeRole === 'bem' ? '/data-anggota-bem' : activeRole === 'bpm' ? '/data-anggota-bpm' : '/data-anggota-mpm')
-    : legacyPath;
-  const destination = `/${activeRole}${destinationPath}`;
-  return <Navigate to={destination} replace />;
+  const destinationPath =
+    legacyPath === '/data-ormawa'
+      ? activeRole === 'bem'
+        ? '/data-anggota-bem'
+        : activeRole === 'bpm'
+          ? '/data-anggota-bpm'
+          : '/data-anggota-mpm'
+      : legacyPath;
+  return <Navigate to={`/${activeRole}${destinationPath}`} replace />;
 };
 
 function App() {
@@ -163,9 +165,12 @@ function App() {
         <Route path="/biro/proposal" element={<BiroGuard><ProposalLaporan /></BiroGuard>} />
         <Route path="/biro/agenda-kegiatan" element={<BiroGuard><AgendaKegiatanBiro /></BiroGuard>} />
         <Route path="/biro/pengumpulan" element={<BiroGuard><PengumpulanBiro /></BiroGuard>} />
-        <Route path="/biro/rekapitulasi" element={<BiroGuard><Navigate to="/biro/rekapitulasi/beasiswa" replace /></BiroGuard>} />
-        <Route path="/biro/rekapitulasi/beasiswa" element={<BiroGuard><RekapBeasiswa /></BiroGuard>} />
-        <Route path="/biro/rekapitulasi/ormawa" element={<BiroGuard><RekapOrmawa /></BiroGuard>} />
+
+        {/* Rekapitulasi Biro */}
+        <Route path="/biro/rekapitulasi" element={<BiroGuard><Rekapitulasi /></BiroGuard>} />
+        <Route path="/biro/rekapitulasi/beasiswa" element={<BiroGuard><Rekapitulasi /></BiroGuard>} />
+        <Route path="/biro/rekapitulasi/ormawa" element={<BiroGuard><Rekapitulasi /></BiroGuard>} />
+
         <Route path="/biro/pengumuman" element={<BiroGuard><PengumumanBiro /></BiroGuard>} />
         <Route path="/biro/edit-profil" element={<BiroGuard><EditProfil /></BiroGuard>} />
         <Route path="/biro/kelola-profil" element={<BiroGuard><KelolaProfil /></BiroGuard>} />
@@ -205,20 +210,20 @@ function App() {
         <Route path="/bpm/profil-organisasi" element={<RoleGuard role="bpm"><ProfilOrganisasi /></RoleGuard>} />
 
         {/* ================= HAK AKSES: ADMIN ORMAWA (KOMPATIBILITAS) ================= */}
-        <Route path="/ormawa/dashboard" element={<AnyOrmawaGuard><DashboardOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/data-ormawa" element={<AnyOrmawaGuard><DataAnggotaOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/pengumuman" element={<AnyOrmawaGuard><PengumumanOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/agenda-kegiatan" element={<AnyOrmawaGuard><AgendaKegiatanOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/proposal" element={<AnyOrmawaGuard><ProposalLaporanKegiatan /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/pengumpulan" element={<AnyOrmawaGuard><PengumpulanLaporanOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/pengumpulan-laporan" element={<AnyOrmawaGuard><PengumpulanLaporanOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/pengumpulan-kegiatan" element={<AnyOrmawaGuard><PengumpulanLaporanOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/laporan-kegiatan" element={<AnyOrmawaGuard><LaporanKegiatanOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/detail-kegiatan" element={<AnyOrmawaGuard><DetailKegiatanAdmin /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/revisi" element={<AnyOrmawaGuard><RevisiDokumenOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/struktur" element={<AnyOrmawaGuard><StrukturKepengurusanOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/edit-profil" element={<AnyOrmawaGuard><EditProfilOrmawa /></AnyOrmawaGuard>} />
-        <Route path="/ormawa/profil-organisasi" element={<AnyOrmawaGuard><ProfilOrganisasi /></AnyOrmawaGuard>} />
+        <Route path="/ormawa/dashboard" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/data-ormawa" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/pengumuman" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/agenda-kegiatan" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/proposal" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/pengumpulan" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/pengumpulan-laporan" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/pengumpulan-kegiatan" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/laporan-kegiatan" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/detail-kegiatan" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/revisi" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/struktur" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/edit-profil" element={<AnyOrmawaGuard />} />
+        <Route path="/ormawa/profil-organisasi" element={<AnyOrmawaGuard />} />
 
         {/* ================= HAK AKSES: AKUN MPM ================= */}
         <Route path="/mpm" element={<Navigate to="/mpm/dashboard" replace />} />

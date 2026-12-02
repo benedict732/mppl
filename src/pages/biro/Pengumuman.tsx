@@ -94,6 +94,14 @@ const Pengumuman: React.FC = () => {
               >
                 Proposal &amp; Laporan
               </a>
+
+              <a
+                href="/biro/rekapitulasi"
+                className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
+              >
+                Rekapitulasi
+              </a>
+
               <a
                 href="/biro/kelola-profil"
                 className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"

@@ -215,6 +215,14 @@ const KelolaProfil: React.FC = () => {
             >
               Proposal &amp; Laporan
             </a>
+
+            <a
+              href="/biro/rekapitulasi"
+              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
+            >
+              Rekapitulasi
+            </a>
+
             <a
               href="/biro/kelola-profil"
               className="block rounded-lg bg-blue-600/30 px-5 py-2.5 font-semibold text-blue-200 transition"

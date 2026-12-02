@@ -136,6 +136,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
           </div>
 
           <button
+            type="button"
             onClick={() => setShowTambahModal(true)}
             className="inline-flex items-center justify-center gap-1 px-5 py-2.5 bg-[#1B437C] hover:bg-[#15345F] text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer shrink-0"
           >
@@ -230,6 +231,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <button
+                          type="button"
                           onClick={() => handlePeriksa(doc)}
                           className="text-blue-600 hover:text-blue-800 font-bold text-xs cursor-pointer transition underline-offset-2 hover:underline"
                         >
@@ -274,14 +276,24 @@ export const ProposalLaporanKegiatan: React.FC = () => {
       {showModal && selectedDokumen && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex justify-center items-center z-50 p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4 animate-in fade-in zoom-in duration-200 border border-gray-100 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center border-b border-gray-100 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-gray-900">Detail Dokumen</h3>
-                <p className="text-xs text-gray-500">{selectedDokumen.kegiatan}</p>
+            <div className="flex justify-between items-start gap-3 border-b border-gray-100 pb-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                  Detail Dokumen · {selectedDokumen.dokumen}
+                </p>
+                <div className="mt-1.5 rounded-xl border border-blue-200/80 bg-gradient-to-r from-blue-50 via-indigo-50/70 to-blue-50 px-3.5 py-2.5 shadow-2xs">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#1B437C]">
+                    Nama Kegiatan
+                  </span>
+                  <h3 className="mt-0.5 text-base sm:text-lg font-extrabold text-slate-900 leading-snug break-words">
+                    {selectedDokumen.kegiatan}
+                  </h3>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={() => setShowModal(false)}
-                className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition cursor-pointer shrink-0"
               >
                 ✕
               </button>
@@ -335,15 +347,6 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                 </div>
               )}
 
-              {selectedDokumen.dokumen === 'Laporan' && selectedDokumen.catatanTambahan && (
-                <div>
-                  <label className="block text-gray-600 font-bold mb-1">Catatan Tambahan Ormawa</label>
-                  <div className="p-3 bg-gray-50 border border-gray-100 rounded-xl text-gray-700 leading-relaxed">
-                    {selectedDokumen.catatanTambahan}
-                  </div>
-                </div>
-              )}
-
               <div>
                 <label className="block text-gray-600 font-bold mb-1">
                   Catatan Pemeriksaan MPM
@@ -370,6 +373,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                     <span className="font-medium text-gray-800">{selectedDokumen.fileUrl}</span>
                   </div>
                   <button
+                    type="button"
                     onClick={() => alert(`Mengunduh berkas: ${selectedDokumen.fileUrl}`)}
                     className="px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg text-[11px] transition cursor-pointer"
                   >
@@ -466,6 +470,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                     selectedDokumen.statusMPM === 'Revisi'))
               ) ? (
                 <button
+                  type="button"
                   onClick={() => {
                     const prefix = window.location.pathname.split('/')[1] || 'ormawa';
 
@@ -482,6 +487,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
               )}
 
               <button
+                type="button"
                 onClick={() => setShowModal(false)}
                 className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition cursor-pointer"
               >
@@ -508,6 +514,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
               </div>
 
               <button
+                type="button"
                 onClick={() => {
                   setShowTambahModal(false);
                   setJenisDokumenBaru(null);
@@ -520,6 +527,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
 
             <div className="space-y-3">
               <button
+                type="button"
                 onClick={() => setJenisDokumenBaru('Proposal')}
                 className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition cursor-pointer ${
                   jenisDokumenBaru === 'Proposal'
@@ -548,6 +556,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
               </button>
 
               <button
+                type="button"
                 onClick={() => setJenisDokumenBaru('Laporan')}
                 className={`w-full flex items-center gap-3 p-4 rounded-xl border text-left transition cursor-pointer ${
                   jenisDokumenBaru === 'Laporan'
@@ -578,6 +587,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
 
             <div className="flex justify-end gap-3 mt-6">
               <button
+                type="button"
                 onClick={() => {
                   setShowTambahModal(false);
                   setJenisDokumenBaru(null);
@@ -588,6 +598,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
               </button>
 
               <button
+                type="button"
                 onClick={handleTambahDokumen}
                 disabled={!jenisDokumenBaru}
                 className="px-5 py-2.5 text-xs font-bold text-white bg-[#1B437C] hover:bg-[#15345F] disabled:bg-gray-300 disabled:cursor-not-allowed rounded-xl transition cursor-pointer"

@@ -8,6 +8,12 @@ import {
   perbaruiDokumen,
 } from '../../utils/dokumenStorage';
 
+const getNamaFileDokumen = (dokumen: DokumenItem): string =>
+  dokumen.riwayatVersi.find((versi) => versi.versi === dokumen.versiAktif)
+    ?.namaFile ||
+  (!/^data:/i.test(dokumen.fileUrl) ? dokumen.fileUrl : '') ||
+  `${dokumen.dokumen}-${dokumen.kegiatan}.pdf`;
+
 export const MPMPengumpulanLaporan: React.FC = () => {
   const [daftarPengumpulan, setDaftarPengumpulan] = useState<DokumenItem[]>([]);
   const [search, setSearch] = useState('');
@@ -50,6 +56,34 @@ export const MPMPengumpulanLaporan: React.FC = () => {
     window.location.href = '/ormawa/login';
   };
 
+  const handleUnduhFile = (dokumen: DokumenItem) => {
+    if (!dokumen.fileUrl) {
+      alert('Berkas dokumen tidak tersedia.');
+      return;
+    }
+
+    const namaFile = getNamaFileDokumen(dokumen);
+
+    if (/^data:/i.test(dokumen.fileUrl)) {
+      const link = document.createElement('a');
+      link.href = dokumen.fileUrl;
+      link.download = namaFile;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      return;
+    }
+
+    const link = document.createElement('a');
+    link.href = dokumen.fileUrl;
+    link.download = namaFile;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   // Statistik dokumen aktual
   const totalDokumen = daftarPengumpulan.length;
 
@@ -71,10 +105,9 @@ export const MPMPengumpulanLaporan: React.FC = () => {
 
     return daftarPengumpulan.filter((item) =>
       [
-        item.pengirim,
         item.kegiatan,
+        item.pengirim,
         item.dokumen,
-        item.fileUrl,
       ].some((nilai) => nilai.toLowerCase().includes(q))
     );
   }, [daftarPengumpulan, search]);
@@ -191,30 +224,17 @@ export const MPMPengumpulanLaporan: React.FC = () => {
 
       {/* ================= KONTEN UTAMA AKUN MPM ================= */}
       <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
-        {/* Header Bar Atas dengan User Profile */}
-        <div className="flex justify-between items-start gap-4 mb-6 shrink-0">
-          <div>
-            <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">
-              MPM / PEMERIKSAAN PROPOSAL BEM/BPM
-            </p>
-            <h1 className="text-xl font-bold text-gray-900">
-              Pemeriksaan Proposal BEM/BPM
-            </h1>
-            <p className="text-xs text-gray-500 mt-1">
-              Periksa proposal kegiatan BEM dan BPM sebelum diteruskan kepada Biro Kemahasiswaan. Laporan kegiatan diperiksa langsung oleh Biro.
-            </p>
-          </div>
-
-          {/* Profile Avatar Kanan */}
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-xs shadow-sm">
-              A
-            </div>
-            <div className="text-right hidden sm:block">
-              <p className="text-xs font-bold text-gray-900 leading-tight">Nama Admin</p>
-              <p className="text-[10px] text-gray-400">Admin MPM</p>
-            </div>
-          </div>
+        {/* Header Bar Atas */}
+        <div className="mb-6 shrink-0">
+          <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">
+            MPM / PEMERIKSAAN PROPOSAL BEM/BPM
+          </p>
+          <h1 className="text-xl font-bold text-gray-900">
+            Pemeriksaan Proposal BEM/BPM
+          </h1>
+          <p className="text-xs text-gray-500 mt-1">
+            Periksa proposal kegiatan BEM dan BPM sebelum diteruskan kepada Biro Kemahasiswaan. Laporan kegiatan diperiksa langsung oleh Biro.
+          </p>
         </div>
 
         {/* 4 Summary Cards (KPI Metrics dengan GLASSMORPHISM) */}
@@ -283,7 +303,7 @@ export const MPMPengumpulanLaporan: React.FC = () => {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari nama proposal atau organisasi..."
+                  placeholder="Cari nama kegiatan atau organisasi..."
                   className="w-full pl-9 pr-4 py-2.5 bg-white/90 border border-gray-200/80 rounded-xl text-xs text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 placeholder-gray-400 transition"
                 />
                 <span className="absolute left-3 top-3 text-gray-400 text-xs">🔍</span>
@@ -296,11 +316,11 @@ export const MPMPengumpulanLaporan: React.FC = () => {
             <table className="w-full text-left border-collapse whitespace-nowrap">
               <thead>
                 <tr className="bg-white/50 border-b border-gray-100 text-[10px] text-gray-400 font-bold uppercase tracking-wider">
+                  <th className="py-3 px-4">KEGIATAN</th>
                   <th className="py-3 px-4">ORGANISASI</th>
                   <th className="py-3 px-4">JENIS DOKUMEN</th>
                   <th className="py-3 px-4">TANGGAL MASUK</th>
                   <th className="py-3 px-4 text-center">STATUS MPM</th>
-                  <th className="py-3 px-4">FILE</th>
                   <th className="py-3 px-4 text-right">AKSI</th>
                 </tr>
               </thead>
@@ -309,6 +329,9 @@ export const MPMPengumpulanLaporan: React.FC = () => {
                   filteredList.map((item) => (
                     <tr key={item.id} className="hover:bg-white/60 transition">
                       <td className="py-3.5 px-4 font-bold text-gray-900">
+                        {item.kegiatan}
+                      </td>
+                      <td className="py-3.5 px-4 font-medium text-gray-700">
                         {item.pengirim}
                       </td>
                       <td className="py-3.5 px-4 text-gray-600">
@@ -330,12 +353,6 @@ export const MPMPengumpulanLaporan: React.FC = () => {
                           }`}
                         >
                           {item.statusMPM}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-blue-600 font-medium hover:underline cursor-pointer">
-                        <span className="flex items-center gap-1.5" onClick={() => alert(`Mengunduh berkas: ${item.fileUrl}`)}>
-                          <span>📄</span>
-                          <span>{item.fileUrl}</span>
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right">
@@ -435,14 +452,19 @@ export const MPMPengumpulanLaporan: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl p-6 space-y-5 animate-in fade-in zoom-in duration-200 border border-gray-100 max-h-[90vh] overflow-y-auto">
 
             {/* Header */}
-            <div className="flex justify-between items-center border-b border-gray-100 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-gray-900">
-                  Pemeriksaan Proposal BEM/BPM
-                </h3>
-                <p className="text-xs text-gray-500">
-                  {selectedDoc.pengirim} · {selectedDoc.kegiatan}
+            <div className="flex justify-between items-start gap-3 border-b border-gray-100 pb-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                  Pemeriksaan Proposal BEM/BPM · {selectedDoc.pengirim}
                 </p>
+                <div className="mt-1.5 rounded-xl border border-blue-200/80 bg-gradient-to-r from-blue-50 via-indigo-50/70 to-blue-50 px-3.5 py-2.5 shadow-2xs">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#1B437C]">
+                    Nama Kegiatan
+                  </span>
+                  <h3 className="mt-0.5 text-base sm:text-lg font-extrabold text-slate-900 leading-snug break-words">
+                    {selectedDoc.kegiatan}
+                  </h3>
+                </div>
               </div>
 
               <button
@@ -451,7 +473,7 @@ export const MPMPengumpulanLaporan: React.FC = () => {
                   setSelectedDoc(null);
                   setCatatanMPM('');
                 }}
-                className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition cursor-pointer shrink-0"
               >
                 ✕
               </button>
@@ -547,17 +569,21 @@ export const MPMPengumpulanLaporan: React.FC = () => {
                 File Dokumen
               </label>
 
-              <div className="flex items-center justify-between p-3 border border-gray-200 rounded-xl bg-white">
+              <div className="flex items-center justify-between gap-3 p-3 border border-gray-200 rounded-xl bg-white">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="text-base">📄</span>
+                  <span className="text-base shrink-0">📄</span>
                   <span className="font-medium text-gray-800 text-xs truncate">
-                    {selectedDoc.fileUrl}
+                    {getNamaFileDokumen(selectedDoc)}
                   </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => handleUnduhFile(selectedDoc)}
+                  className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg text-[11px] transition cursor-pointer shrink-0"
+                >
+                  Unduh File
+                </button>
               </div>
-              <p className="text-[10px] text-gray-400 mt-1">
-                Saat ini sistem menyimpan nama file, belum menyimpan isi berkas PDF.
-              </p>
             </div>
 
             {/* Catatan Pemeriksaan */}
@@ -673,7 +699,8 @@ export const MPMPengumpulanLaporan: React.FC = () => {
                 Permintaan Revisi Proposal
               </h3>
               <p className="text-xs text-gray-500 mt-1">
-                Catatan ini akan dikirim kepada {selectedDoc.pengirim}.
+                Catatan ini akan dikirim kepada {selectedDoc.pengirim} untuk kegiatan{' '}
+                <strong className="text-gray-800">{selectedDoc.kegiatan}</strong>.
               </p>
             </div>
 
