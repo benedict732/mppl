@@ -16,7 +16,7 @@ import ProfilBeasiswa from './pages/visitor/ProfilBeasiswa';
 import Ormawa from './pages/visitor/Ormawa';
 import ProfilOrmawa from './pages/visitor/ProfilOrmawa';
 import KegiatanAgenda from './pages/visitor/Pengumuman';
-import DetailKegiatanVisitor from './pages/visitor/DetailKegiatan';
+
 
 // ================= HALAMAN SUPER ADMIN =================
 import DashboardSuperAdmin from './pages/superAdmin/DashboardSuperAdmin';
@@ -137,7 +137,6 @@ function App() {
 
         {/* Rute Kegiatan & Agenda Visitor */}
         <Route path="/kegiatan-agenda" element={<KegiatanAgenda />} />
-        <Route path="/kegiatan-agenda/detail" element={<DetailKegiatanVisitor />} />
 
         {/* Redirect kompatibilitas path lama */}
         <Route path="/berita-kegiatan" element={<Navigate to="/kegiatan-agenda" replace />} />
