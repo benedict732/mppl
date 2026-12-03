@@ -1,8 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Search,
+  SlidersHorizontal,
+  UserPlus,
+  UserPen,
+  X,
+  ChevronDown,
+} from 'lucide-react';
+import { SidebarBiro } from './components/SidebarBiro';
+import {
   EVENT_ANGGOTA_UPDATED,
   type AnggotaOrmawaItem,
 } from '../../utils/anggotaStorage';
+import {
+  EVENT_PERIODE_UPDATED,
+  ambilDaftarTahunPeriode,
+  ambilPeriodeAktif,
+  normalisasiTahunPeriode,
+} from '../../utils/periodeStorage';
 
 interface AnggotaOrmawa extends AnggotaOrmawaItem {
   nim: string;
@@ -24,6 +39,7 @@ const NIM_DUMMY_ORMAWA = new Set([
   '24041015',
   '23011044',
 ]);
+const ITEMS_PER_PAGE = 10;
 
 const bersihkanAnggotaDummy = (items: AnggotaOrmawa[]): AnggotaOrmawa[] => {
   return items.filter(
@@ -132,17 +148,23 @@ const filterKosong = {
   statusKeanggotaan: '',
 };
 
+const inputFieldClass =
+  'w-full px-3.5 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 transition-colors';
+
+const selectFieldClass =
+  'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors';
+
 export const DataAnggotaOrmawa: React.FC = () => {
-  const [isBeasiswaOpen, setIsBeasiswaOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [periode, setPeriode] = useState('2026/2027');
+  const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(() =>
+    ambilDaftarTahunPeriode()
+  );
+  const [periode, setPeriode] = useState<string>(() => ambilPeriodeAktif());
   const [selectedOrmawaTab, setSelectedOrmawaTab] = useState<string>('Semua');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [activeModal, setActiveModal] = useState<'tambah' | 'edit' | 'filter' | 'hapus' | null>(null);
   const [selectedAnggota, setSelectedAnggota] = useState<AnggotaOrmawa | null>(null);
-
-  // State untuk Pop-up Konfirmasi Logout
-  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const [formData, setFormData] = useState({
     nama: '',
@@ -153,15 +175,10 @@ export const DataAnggotaOrmawa: React.FC = () => {
     ormawa: 'BEM',
     statusKeanggotaan: 'AKTIF',
     jabatan: 'Anggota',
-    periode: '2026/2027',
+    periode: ambilPeriodeAktif(),
   });
 
   const [filterState, setFilterState] = useState(filterKosong);
-
-  const handleLogout = () => {
-    localStorage.removeItem('adminToken');
-    window.location.href = '/biro/login';
-  };
 
   const [dataAnggota, setDataAnggota] = useState<AnggotaOrmawa[]>(() =>
     muatDataAnggotaAsli()
@@ -169,14 +186,36 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
   useEffect(() => {
     const muatAnggota = () => setDataAnggota(muatDataAnggotaAsli());
+    const muatPeriode = () => {
+      const opsiBaru = ambilDaftarTahunPeriode();
+      setDaftarPeriodeMaster(opsiBaru);
+      if (!opsiBaru.includes(periode)) {
+        setPeriode(ambilPeriodeAktif());
+      }
+    };
+
     muatAnggota();
+    muatPeriode();
     window.addEventListener(EVENT_ANGGOTA_UPDATED, muatAnggota);
+    window.addEventListener(EVENT_PERIODE_UPDATED, muatPeriode);
     window.addEventListener('storage', muatAnggota);
+    window.addEventListener('storage', muatPeriode);
     return () => {
       window.removeEventListener(EVENT_ANGGOTA_UPDATED, muatAnggota);
+      window.removeEventListener(EVENT_PERIODE_UPDATED, muatPeriode);
       window.removeEventListener('storage', muatAnggota);
+      window.removeEventListener('storage', muatPeriode);
     };
-  }, []);
+  }, [periode]);
+
+  const opsiPeriodeTersedia = Array.from(
+    new Set([
+      ...daftarPeriodeMaster,
+      periode,
+      formData.periode,
+      ...dataAnggota.map((item) => normalisasiTahunPeriode(item.periode)),
+    ].filter(Boolean))
+  );
 
   const handleOpenEdit = (item: AnggotaOrmawa) => {
     setSelectedAnggota(item);
@@ -196,7 +235,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
       ormawa: item.ormawa,
       statusKeanggotaan: item.statusKeanggotaan,
       jabatan: item.jabatan,
-      periode: item.periode || periode,
+      periode: normalisasiTahunPeriode(item.periode || periode),
     });
     setActiveModal('edit');
   };
@@ -225,6 +264,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const handleResetFilter = () => {
     setFilterState(filterKosong);
     setSelectedOrmawaTab('Semua');
+    setCurrentPage(1);
   };
 
   const simpanAnggotaBaru = (e: React.FormEvent) => {
@@ -249,7 +289,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
       prodi: formData.prodi || opsiProdi[0] || '',
       ormawa: formData.ormawa as 'BEM' | 'BPM' | 'MPM',
       jabatan: formData.jabatan,
-      periode: formData.periode || periode,
+      periode: normalisasiTahunPeriode(formData.periode || periode),
     };
 
     const updated = [...dataAnggota, itemBaru];
@@ -279,7 +319,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
       prodi: formData.prodi || opsiProdi[0] || '',
       ormawa: formData.ormawa as 'BEM' | 'BPM' | 'MPM',
       jabatan: formData.jabatan,
-      periode: formData.periode || periode,
+      periode: normalisasiTahunPeriode(formData.periode || periode),
     };
 
     const updated = dataAnggota.map((item) =>
@@ -329,7 +369,8 @@ export const DataAnggotaOrmawa: React.FC = () => {
     const matchStatusFilter =
       !filterState.statusKeanggotaan ||
       item.statusKeanggotaan === filterState.statusKeanggotaan;
-    const matchPeriode = (item.periode || '2026/2027') === periode;
+    const matchPeriode =
+      normalisasiTahunPeriode(item.periode) === normalisasiTahunPeriode(periode);
 
     return (
       matchSearch &&
@@ -342,95 +383,45 @@ export const DataAnggotaOrmawa: React.FC = () => {
     );
   });
 
+  const totalAnggotaUnik = filteredAnggota.length;
+  const totalPages = Math.max(1, Math.ceil(totalAnggotaUnik / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const dataHalaman = filteredAnggota.slice(
+    (safePage - 1) * ITEMS_PER_PAGE,
+    safePage * ITEMS_PER_PAGE
+  );
+
   return (
     <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+      <style>{`
+        @keyframes sibeoCardEnter {
+          0% {
+            opacity: 0;
+            transform: translateY(18px) scale(0.985);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+        .animate-card-enter {
+          opacity: 0;
+          animation: sibeoCardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+      `}</style>
 
       {/* SIDEBAR KIRI (TETAP / STILL) */}
-      <aside className="w-64 h-full bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0 overflow-hidden">
-        <div>
-          <div className="flex items-center gap-3 mb-6 px-2 pt-2">
-            <img
-              src="/logo.jpg"
-              alt="Logo Kampus"
-              className="w-9 h-9 object-contain rounded-lg shrink-0 bg-white p-0.5 shadow"
-            />
-            <div>
-              <span className="text-[10px] font-bold text-blue-300 tracking-wider uppercase block">
-                KEMAHASISWAAN
-              </span>
-              <span className="text-xs text-gray-400 block mt-0.5">Portal Manajemen</span>
-            </div>
-          </div>
-
-          <nav className="space-y-1 text-xs">
-            <a href="/biro/dashboard" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Dashboard
-            </a>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
-                className="w-full flex items-center justify-between px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg text-left transition cursor-pointer"
-              >
-                <span>Data Beasiswa</span>
-                <span className="text-[10px]">{isBeasiswaOpen ? '▲' : '▼'}</span>
-              </button>
-
-              {isBeasiswaOpen && (
-                <div className="ml-5 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
-                  <a href="/biro/beasiswa/penerima" className="block py-1.5 px-3 rounded-lg text-xs text-gray-300 hover:bg-white/20 hover:text-white hover:font-semibold transition">
-                    Data Penerima
-                  </a>
-                  <a href="/biro/beasiswa/calon" className="block py-1.5 px-3 rounded-lg text-xs text-gray-300 hover:bg-white/20 hover:text-white hover:font-semibold transition">
-                    Data Calon Penerima
-                  </a>
-                </div>
-              )}
-            </div>
-
-            <a href="/biro/ormawa" className="block px-5 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition">
-              Data Ormawa
-            </a>
-            <a href="/biro/pengumuman" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Pengumuman
-            </a>
-
-            <a href="/biro/agenda-kegiatan" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Kegiatan
-            </a>
-
-            <a href="/biro/proposal" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Proposal &amp; Laporan
-            </a>
-            <a href="/biro/rekapitulasi" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Rekapitulasi
-            </a>
-            <a href="/biro/kelola-profil" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Kelola Profil
-            </a>
-            <a href="/biro/struktur" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Struktur Kepengurusan
-            </a>
-          </nav>
-        </div>
-
-        <div className="pt-4 border-t border-gray-700/50">
-          <button
-            type="button"
-            onClick={() => setIsLogoutModalOpen(true)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
-          >
-            <span>Logout</span>
-          </button>
-        </div>
-      </aside>
+      <SidebarBiro currentMenu="ormawa" />
 
       {/* AREA KONTEN UTAMA (HANYA BAGIAN INI YANG SCROLL VERTIKAL) */}
       <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+        {/* Header Breadcrumb & Tombol Tambah */}
+        <div
+          style={{ animationDelay: '0ms' }}
+          className="animate-card-enter flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6"
+        >
           <div>
-            <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">ORMAWA / ANGGOTA</p>
+            <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">ORMAWA / ANGGOTA</p>
             <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Data Anggota Ormawa</h1>
             <p className="text-xs text-gray-500 mt-0.5">Kelola anggota, jabatan, struktur, dan riwayat kepengurusan tiap ormawa.</p>
           </div>
@@ -439,54 +430,74 @@ export const DataAnggotaOrmawa: React.FC = () => {
             <button
               type="button"
               onClick={handleOpenTambah}
-              className="px-4 py-2.5 bg-[#0B2545] hover:bg-[#133763] text-white text-xs font-semibold rounded-xl shadow-sm transition cursor-pointer"
+              className="px-4 py-2.5 bg-[#0B2545] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2"
             >
-              Tambah Anggota
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Tambah Anggota</span>
             </button>
           </div>
         </div>
 
-        <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-6">
+        {/* Kartu Pencarian & Filter */}
+        <div
+          style={{ animationDelay: '80ms' }}
+          className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-6"
+        >
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div className="md:col-span-8">
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Cari Anggota</label>
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Nama atau NIM..."
-                className="w-full px-4 py-2 border border-gray-200/80 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white/90"
-              />
+              <label className="block text-xs font-bold text-gray-800 mb-1.5">Cari Anggota</label>
+              <div className="relative">
+                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Masukkan nama atau NIM..."
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-xs outline-none bg-gray-50/70"
+                />
+              </div>
             </div>
 
             <div className="md:col-span-4">
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Filter</label>
+              <label className="block text-xs font-bold text-gray-800 mb-1.5">Filter</label>
               <div
                 onClick={() => setActiveModal('filter')}
-                className="w-full px-4 py-2 border border-gray-200/80 rounded-xl text-xs flex justify-between items-center cursor-pointer bg-white/90 text-gray-600 hover:border-blue-400 transition"
+                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-xs flex justify-between items-center gap-2 cursor-pointer bg-gray-50/70 text-gray-600"
               >
-                <span className="truncate">
+                <span className="truncate font-medium">
                   {ringkasanFilter.length > 0
                     ? `Filter: ${ringkasanFilter.join(' · ')}`
-                    : 'Filter berdasarkan kriteria...'}
+                    : 'Semua kriteria'}
                 </span>
-                <span>🔍</span>
+                <SlidersHorizontal className="w-4 h-4 text-gray-500 shrink-0" />
               </div>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 bg-white/50 backdrop-blur-sm p-4 rounded-xl border border-gray-200/60 shadow-sm">
+        {/* Bar Filter Periode & Ormawa */}
+        <div
+          style={{ animationDelay: '130ms' }}
+          className="animate-card-enter flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 bg-white p-4 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
+        >
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-gray-600">Periode:</span>
             <select
               value={periode}
-              onChange={(e) => setPeriode(e.target.value)}
-              className="bg-white px-3 py-1.5 border border-gray-200 rounded-lg text-xs font-semibold text-gray-800 outline-none cursor-pointer shadow-sm"
+              onChange={(e) => {
+                setPeriode(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="bg-gray-50/70 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 outline-none cursor-pointer"
             >
-              <option value="2026/2027">2026/2027</option>
-              <option value="2025/2026">2025/2026</option>
-              <option value="2024/2025">2024/2025</option>
+              {opsiPeriodeTersedia.map((tahun) => (
+                <option key={tahun} value={tahun}>
+                  {tahun}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -494,8 +505,11 @@ export const DataAnggotaOrmawa: React.FC = () => {
             <span className="text-xs font-bold text-gray-600">Ormawa:</span>
             <select
               value={selectedOrmawaTab}
-              onChange={(e) => setSelectedOrmawaTab(e.target.value)}
-              className="bg-white px-3 py-1.5 border border-gray-200 rounded-lg text-xs font-semibold text-blue-700 outline-none cursor-pointer shadow-sm"
+              onChange={(e) => {
+                setSelectedOrmawaTab(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="bg-gray-50/70 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-semibold text-blue-700 outline-none cursor-pointer"
             >
               <option value="Semua">Semua Ormawa</option>
               <option value="MPM">MPM</option>
@@ -505,61 +519,73 @@ export const DataAnggotaOrmawa: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm mb-8">
-          <div className="flex justify-between items-center mb-4">
+        {/* Kartu Daftar Anggota */}
+        <section
+          style={{ animationDelay: '180ms' }}
+          className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-6"
+        >
+          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-5">
             <div>
               <h3 className="text-sm font-bold text-gray-900">Anggota</h3>
+              <p className="text-[11px] text-gray-400 mt-0.5">Menampilkan data mahasiswa pengurus &amp; anggota ormawa</p>
             </div>
-            <span className="text-xs bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-xl border border-blue-100">
-              Total Anggota: {filteredAnggota.length} Mahasiswa
+            <span className="text-xs border border-gray-200 text-gray-800 font-bold px-3.5 py-1.5 rounded-xl self-start sm:self-auto">
+              Total Anggota: <span className="text-[#1B5299]">{totalAnggotaUnik} Mahasiswa</span>
             </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-gray-50/80 text-gray-500 font-semibold uppercase text-[10px]">
+              <thead className="bg-gray-50/90 text-gray-500 font-semibold uppercase text-[10px] tracking-wider">
                 <tr>
-                  <th className="p-3">NIM</th>
-                  <th className="p-3">NAMA LENGKAP</th>
-                  <th className="p-3 text-center">SEMESTER</th>
-                  <th className="p-3">FAKULTAS</th>
-                  <th className="p-3">PROGRAM STUDI</th>
-                  <th className="p-3">ORMAWA</th>
-                  <th className="p-3">JABATAN</th>
-                  <th className="p-3">STATUS KEANGGOTAAN</th>
-                  <th className="p-3 text-right">AKSI</th>
+                  <th className="p-3.5 rounded-l-xl">NIM</th>
+                  <th className="p-3.5">NAMA LENGKAP</th>
+                  <th className="p-3.5 text-center">SEMESTER</th>
+                  <th className="p-3.5">FAKULTAS</th>
+                  <th className="p-3.5">PROGRAM STUDI</th>
+                  <th className="p-3.5">ORMAWA</th>
+                  <th className="p-3.5">JABATAN</th>
+                  <th className="p-3.5 text-center">STATUS KEANGGOTAAN</th>
+                  <th className="p-3.5 text-center rounded-r-xl">AKSI</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredAnggota.length === 0 ? (
+                {dataHalaman.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="p-6 text-center text-xs text-gray-400">
-                      Belum ada data anggota ormawa pada periode ini. Klik <strong>Tambah Anggota</strong> untuk menambahkan.
+                    <td colSpan={9} className="p-10 text-center">
+                      <p className="text-xs font-semibold text-gray-500">Belum ada data anggota ormawa</p>
+                      <p className="text-[11px] text-gray-400 mt-0.5">
+                        Belum ada data anggota ormawa pada periode {periode}. Klik <strong>Tambah Anggota</strong> untuk menambahkan.
+                      </p>
                     </td>
                   </tr>
                 ) : (
-                  filteredAnggota.map((item) => (
-                    <tr key={item.id} className="hover:bg-white/60 transition">
-                      <td className="p-3 text-gray-600 font-medium">{item.nim}</td>
-                      <td className="p-3 font-bold text-gray-900">{item.nama}</td>
-                      <td className="p-3 text-center text-gray-600">{item.semester}</td>
-                      <td className="p-3 text-gray-600">{item.fakultas}</td>
-                      <td className="p-3 text-gray-600">{item.prodi}</td>
-                      <td className="p-3 font-semibold text-gray-800">{item.ormawa}</td>
-                      <td className="p-3 text-gray-600 font-medium">{item.jabatan}</td>
-                      <td className="p-3">
+                  dataHalaman.map((item) => (
+                    <tr key={item.id}>
+                      <td className="p-3.5 font-mono text-gray-600 font-semibold">{item.nim}</td>
+                      <td className="p-3.5 font-bold text-gray-900">{item.nama}</td>
+                      <td className="p-3.5 text-center text-gray-600">{item.semester}</td>
+                      <td className="p-3.5 text-gray-600">{item.fakultas}</td>
+                      <td className="p-3.5 text-gray-600">{item.prodi}</td>
+                      <td className="p-3.5">
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700">
+                          {item.ormawa}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-gray-600 font-medium">{item.jabatan}</td>
+                      <td className="p-3.5 text-center">
                         <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-semibold ${
                           item.statusKeanggotaan === 'AKTIF' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'
                         }`}>
                           {item.statusKeanggotaan}
                         </span>
                       </td>
-                      <td className="p-3 text-right">
+                      <td className="p-3.5 text-center">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(item)}
-                            className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs transition inline-flex items-center justify-center cursor-pointer shadow-sm"
+                            className="p-1.5 bg-blue-600 text-white rounded-lg text-xs inline-flex items-center justify-center cursor-pointer shadow-sm"
                             title="Edit"
                           >
                             ✏️
@@ -567,7 +593,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleOpenHapus(item)}
-                            className="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs transition inline-flex items-center justify-center cursor-pointer shadow-sm"
+                            className="p-1.5 bg-red-600 text-white rounded-lg text-xs inline-flex items-center justify-center cursor-pointer shadow-sm"
                             title="Hapus"
                           >
                             🗑️
@@ -582,20 +608,42 @@ export const DataAnggotaOrmawa: React.FC = () => {
           </div>
 
           <div className="flex justify-between items-center mt-6 pt-4 border-t border-gray-100 text-xs text-gray-500">
-            <span>Menampilkan {filteredAnggota.length} data</span>
-            <div className="flex items-center gap-2">
-              <button type="button" className="w-10 h-10 bg-[#0B1E36] hover:bg-[#133763] text-white rounded-xl flex items-center justify-center cursor-pointer shadow-sm transition" title="Sebelumnya">◄</button>
-              <button type="button" className="w-10 h-10 bg-[#0B1E36] hover:bg-[#133763] text-white rounded-xl flex items-center justify-center cursor-pointer shadow-sm transition" title="Selanjutnya">►</button>
+            <span>Halaman {safePage} dari {totalPages}</span>
+            <div className="flex items-center gap-1.5">
+              {safePage > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="w-8 h-8 bg-[#0B1E36] text-white rounded-lg flex items-center justify-center cursor-pointer shadow-sm"
+                  title="Sebelumnya"
+                >
+                  ◄
+                </button>
+              )}
+              {safePage < totalPages && (
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="w-8 h-8 bg-[#0B1E36] text-white rounded-lg flex items-center justify-center cursor-pointer shadow-sm"
+                  title="Selanjutnya"
+                >
+                  ►
+                </button>
+              )}
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm flex flex-col md:flex-row justify-between items-center gap-4 mb-24">
+        {/* Kartu Riwayat Kepengurusan */}
+        <div
+          style={{ animationDelay: '220ms' }}
+          className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] flex flex-col md:flex-row justify-between items-center gap-4 mb-24"
+        >
           <div>
             <h3 className="text-sm font-bold text-gray-900">Riwayat kepengurusan</h3>
             <p className="text-[11px] text-gray-500">Simpan daftar pengurus dan jabatan per tahun; anggota lama tetap tercatat.</p>
           </div>
-          <a href="/biro/struktur" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition cursor-pointer shadow-sm inline-flex items-center gap-2">
+          <a href="/biro/struktur" className="px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl cursor-pointer shadow-sm inline-flex items-center gap-2">
             <span>🌿</span>
             <span>Lihat struktur</span>
           </a>
@@ -615,71 +663,98 @@ export const DataAnggotaOrmawa: React.FC = () => {
         </footer>
       </main>
 
+      {/* MODAL FILTER */}
       {activeModal === 'filter' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6 space-y-4">
+          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6 space-y-4">
             <div className="flex justify-between items-center border-b border-gray-100 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-gray-900">Filter Anggota Ormawa</h3>
                 <p className="text-[11px] text-gray-400">Pilih satu atau beberapa kriteria sekaligus</p>
               </div>
-              <button type="button" onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-xs cursor-pointer">✕</button>
+              <button type="button" onClick={() => setActiveModal(null)} className="text-gray-400 font-bold text-xs cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <div className="space-y-3 text-xs">
               <div>
                 <label className="block text-[11px] font-bold text-gray-700 mb-1">Ormawa</label>
-                <select
-                  value={filterState.ormawa}
-                  onChange={(e) => setFilterState({ ...filterState, ormawa: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value="">Semua Ormawa</option>
-                  {['BEM', 'BPM', 'MPM'].map((b) => (
-                    <option key={b} value={b}>{b}</option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={filterState.ormawa}
+                    onChange={(e) => {
+                      setFilterState({ ...filterState, ormawa: e.target.value });
+                      setCurrentPage(1);
+                    }}
+                    className={selectFieldClass}
+                  >
+                    <option value="">Semua Ormawa</option>
+                    {['BEM', 'BPM', 'MPM'].map((b) => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-gray-700 mb-1">Fakultas</label>
-                <select
-                  value={filterState.fakultas}
-                  onChange={(e) => setFilterState({ ...filterState, fakultas: e.target.value, prodi: '' })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value="">Semua Fakultas</option>
-                  {Object.keys(prodiMapping).map((f) => (
-                    <option key={f} value={f}>{f}</option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={filterState.fakultas}
+                    onChange={(e) => {
+                      setFilterState({ ...filterState, fakultas: e.target.value, prodi: '' });
+                      setCurrentPage(1);
+                    }}
+                    className={selectFieldClass}
+                  >
+                    <option value="">Semua Fakultas</option>
+                    {Object.keys(prodiMapping).map((f) => (
+                      <option key={f} value={f}>{f}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-gray-700 mb-1">Program Studi</label>
-                <select
-                  value={filterState.prodi}
-                  onChange={(e) => setFilterState({ ...filterState, prodi: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value="">Semua Program Studi</option>
-                  {availableProdiFilter.map((p) => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={filterState.prodi}
+                    onChange={(e) => {
+                      setFilterState({ ...filterState, prodi: e.target.value });
+                      setCurrentPage(1);
+                    }}
+                    className={selectFieldClass}
+                  >
+                    <option value="">Semua Program Studi</option>
+                    {availableProdiFilter.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-gray-700 mb-1">Status Keanggotaan</label>
-                <select
-                  value={filterState.statusKeanggotaan}
-                  onChange={(e) => setFilterState({ ...filterState, statusKeanggotaan: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                >
-                  <option value="">Semua Status</option>
-                  <option value="AKTIF">AKTIF</option>
-                  <option value="TIDAK AKTIF">TIDAK AKTIF</option>
-                </select>
+                <div className="relative">
+                  <select
+                    value={filterState.statusKeanggotaan}
+                    onChange={(e) => {
+                      setFilterState({ ...filterState, statusKeanggotaan: e.target.value });
+                      setCurrentPage(1);
+                    }}
+                    className={selectFieldClass}
+                  >
+                    <option value="">Semua Status</option>
+                    <option value="AKTIF">AKTIF</option>
+                    <option value="TIDAK AKTIF">TIDAK AKTIF</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
             </div>
 
@@ -687,14 +762,14 @@ export const DataAnggotaOrmawa: React.FC = () => {
               <button
                 type="button"
                 onClick={handleResetFilter}
-                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer transition"
+                className="px-4 py-2 bg-gray-100 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer"
               >
                 Reset
               </button>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="px-5 py-2 bg-[#1B5299] hover:bg-[#15417a] text-white text-xs font-semibold rounded-xl cursor-pointer transition"
+                className="px-5 py-2 bg-[#1B5299] text-white text-xs font-semibold rounded-xl cursor-pointer"
               >
                 Selesai
               </button>
@@ -703,199 +778,366 @@ export const DataAnggotaOrmawa: React.FC = () => {
         </div>
       )}
 
+      {/* MODAL TAMBAH ANGGOTA */}
       {activeModal === 'tambah' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-gray-100 animate-in fade-in zoom-in duration-200">
-            <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100">
-              <div className="flex items-center gap-2">
-                <span className="p-1 bg-blue-600 text-white text-xs rounded-xl font-bold">+</span>
-                <h3 className="text-sm font-bold text-gray-900">Tambah Anggota</h3>
+          <div className="animate-card-enter bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-gray-200/80">
+            <div className="flex justify-between items-center px-6 py-4 bg-slate-50/70 border-b border-gray-200/80">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#1B5299] text-white flex items-center justify-center shadow-sm">
+                  <UserPlus className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">Tambah Anggota</h3>
+                  <p className="text-[10px] text-gray-500">Lengkapi identitas dan jabatan pengurus ormawa</p>
+                </div>
               </div>
-              <button type="button" onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="w-7 h-7 rounded-lg text-gray-400 flex items-center justify-center cursor-pointer"
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <form onSubmit={simpanAnggotaBaru} className="p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Nama Mahasiswa</label>
-                  <input type="text" placeholder="Masukkan Nama Lengkap" value={formData.nama} onChange={(e) => setFormData({ ...formData, nama: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white" required />
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Nama Mahasiswa</label>
+                  <input
+                    type="text"
+                    placeholder="Masukkan Nama Lengkap"
+                    value={formData.nama}
+                    onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
+                    className={inputFieldClass}
+                    required
+                  />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">NIM</label>
-                  <input type="text" placeholder="Masukkan NIM" value={formData.nim} onChange={(e) => setFormData({ ...formData, nim: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white" required />
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">NIM</label>
+                  <input
+                    type="text"
+                    placeholder="Masukkan NIM"
+                    value={formData.nim}
+                    onChange={(e) => setFormData({ ...formData, nim: e.target.value })}
+                    className={inputFieldClass}
+                    required
+                  />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Semester (1-8)</label>
-                  <select value={formData.semester} onChange={(e) => setFormData({ ...formData, semester: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
-                      <option key={sem} value={sem}>Semester {sem}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Semester (1-8)</label>
+                  <div className="relative">
+                    <select
+                      value={formData.semester}
+                      onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
+                        <option key={sem} value={sem}>Semester {sem}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Fakultas</label>
-                  <select
-                    value={formData.fakultas}
-                    onChange={(e) => {
-                      const selectedFak = normalisasiFakultas(e.target.value);
-                      const firstProdi = daftarProdiUntukFakultas(selectedFak)[0] || '';
-                      setFormData({ ...formData, fakultas: selectedFak, prodi: firstProdi });
-                    }}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer"
-                  >
-                    {Object.keys(prodiMapping).map((fak) => (
-                      <option key={fak} value={fak}>{fak}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Fakultas</label>
+                  <div className="relative">
+                    <select
+                      value={formData.fakultas}
+                      onChange={(e) => {
+                        const selectedFak = normalisasiFakultas(e.target.value);
+                        const firstProdi = daftarProdiUntukFakultas(selectedFak)[0] || '';
+                        setFormData({ ...formData, fakultas: selectedFak, prodi: firstProdi });
+                      }}
+                      className={selectFieldClass}
+                    >
+                      {Object.keys(prodiMapping).map((fak) => (
+                        <option key={fak} value={fak}>{fak}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Program Studi</label>
-                  <select value={formData.prodi} onChange={(e) => setFormData({ ...formData, prodi: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {availableProdiForm.map((p) => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Program Studi</label>
+                  <div className="relative">
+                    <select
+                      value={formData.prodi}
+                      onChange={(e) => setFormData({ ...formData, prodi: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {availableProdiForm.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Ormawa</label>
-                  <select value={formData.ormawa} onChange={(e) => setFormData({ ...formData, ormawa: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {['BEM', 'BPM', 'MPM'].map((orm) => (
-                      <option key={orm} value={orm}>{orm}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Ormawa</label>
+                  <div className="relative">
+                    <select
+                      value={formData.ormawa}
+                      onChange={(e) => setFormData({ ...formData, ormawa: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {['BEM', 'BPM', 'MPM'].map((orm) => (
+                        <option key={orm} value={orm}>{orm}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Jabatan</label>
-                  <select value={formData.jabatan} onChange={(e) => setFormData({ ...formData, jabatan: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Koordinator', 'Anggota'].map((jbt) => (
-                      <option key={jbt} value={jbt}>{jbt}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Jabatan</label>
+                  <div className="relative">
+                    <select
+                      value={formData.jabatan}
+                      onChange={(e) => setFormData({ ...formData, jabatan: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Koordinator', 'Anggota'].map((jbt) => (
+                        <option key={jbt} value={jbt}>{jbt}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Status Keanggotaan</label>
-                  <select value={formData.statusKeanggotaan} onChange={(e) => setFormData({ ...formData, statusKeanggotaan: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {['AKTIF', 'TIDAK AKTIF'].map((st) => (
-                      <option key={st} value={st}>{st}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Status Keanggotaan</label>
+                  <div className="relative">
+                    <select
+                      value={formData.statusKeanggotaan}
+                      onChange={(e) => setFormData({ ...formData, statusKeanggotaan: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {['AKTIF', 'TIDAK AKTIF'].map((st) => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Periode</label>
-                  <select value={formData.periode} onChange={(e) => setFormData({ ...formData, periode: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {['2026/2027', '2025/2026', '2024/2025'].map((prd) => (
-                      <option key={prd} value={prd}>{prd}</option>
-                    ))}
-                  </select>
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Periode</label>
+                  <div className="relative">
+                    <select
+                      value={formData.periode}
+                      onChange={(e) => setFormData({ ...formData, periode: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {opsiPeriodeTersedia.map((prd) => (
+                        <option key={prd} value={prd}>{prd}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
               </div>
 
-              <div className="flex justify-end pt-4 border-t border-gray-100 mt-6">
-                <button type="submit" className="px-6 py-2 bg-[#1B5299] hover:bg-[#143E75] text-white text-xs font-semibold rounded-xl cursor-pointer">Simpan</button>
+              <div className="flex justify-end gap-2.5 pt-4 border-t border-gray-200/80 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setActiveModal(null)}
+                  className="px-5 py-2.5 border border-slate-300 bg-white text-gray-700 text-xs font-semibold rounded-xl cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 bg-[#1B5299] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer"
+                >
+                  Simpan
+                </button>
               </div>
             </form>
           </div>
         </div>
       )}
 
+      {/* MODAL EDIT ANGGOTA */}
       {activeModal === 'edit' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-gray-100 animate-in fade-in zoom-in duration-200">
-            <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100">
-              <div className="flex items-center gap-2">
-                <span className="p-1 bg-blue-600 text-white text-xs rounded-xl font-bold">✏️</span>
-                <h3 className="text-sm font-bold text-gray-900">Edit Data Anggota Ormawa</h3>
+          <div className="animate-card-enter bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-gray-200/80">
+            <div className="flex justify-between items-center px-6 py-4 bg-slate-50/70 border-b border-gray-200/80">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#1B5299] text-white flex items-center justify-center shadow-sm">
+                  <UserPen className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">Edit Data Anggota Ormawa</h3>
+                  <p className="text-[10px] text-gray-500">Perbarui data keanggotaan dan jabatan mahasiswa</p>
+                </div>
               </div>
-              <button type="button" onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="w-7 h-7 rounded-lg text-gray-400 flex items-center justify-center cursor-pointer"
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <form onSubmit={simpanPerubahanAnggota} className="p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Nama Mahasiswa</label>
-                  <input type="text" value={formData.nama} onChange={(e) => setFormData({ ...formData, nama: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white" required />
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Nama Mahasiswa</label>
+                  <input
+                    type="text"
+                    value={formData.nama}
+                    onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
+                    className={inputFieldClass}
+                    required
+                  />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">NIM</label>
-                  <input type="text" value={formData.nim} onChange={(e) => setFormData({ ...formData, nim: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white" required />
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">NIM</label>
+                  <input
+                    type="text"
+                    value={formData.nim}
+                    onChange={(e) => setFormData({ ...formData, nim: e.target.value })}
+                    className={inputFieldClass}
+                    required
+                  />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Semester (1-8)</label>
-                  <select value={formData.semester} onChange={(e) => setFormData({ ...formData, semester: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
-                      <option key={sem} value={sem}>Semester {sem}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Semester (1-8)</label>
+                  <div className="relative">
+                    <select
+                      value={formData.semester}
+                      onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
+                        <option key={sem} value={sem}>Semester {sem}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Fakultas</label>
-                  <select
-                    value={formData.fakultas}
-                    onChange={(e) => {
-                      const selectedFak = normalisasiFakultas(e.target.value);
-                      const firstProdi = daftarProdiUntukFakultas(selectedFak)[0] || '';
-                      setFormData({ ...formData, fakultas: selectedFak, prodi: firstProdi });
-                    }}
-                    className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer"
-                  >
-                    {Object.keys(prodiMapping).map((fak) => (
-                      <option key={fak} value={fak}>{fak}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Fakultas</label>
+                  <div className="relative">
+                    <select
+                      value={formData.fakultas}
+                      onChange={(e) => {
+                        const selectedFak = normalisasiFakultas(e.target.value);
+                        const firstProdi = daftarProdiUntukFakultas(selectedFak)[0] || '';
+                        setFormData({ ...formData, fakultas: selectedFak, prodi: firstProdi });
+                      }}
+                      className={selectFieldClass}
+                    >
+                      {Object.keys(prodiMapping).map((fak) => (
+                        <option key={fak} value={fak}>{fak}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Program Studi</label>
-                  <select value={formData.prodi} onChange={(e) => setFormData({ ...formData, prodi: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {availableProdiForm.map((p) => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Program Studi</label>
+                  <div className="relative">
+                    <select
+                      value={formData.prodi}
+                      onChange={(e) => setFormData({ ...formData, prodi: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {availableProdiForm.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Ormawa</label>
-                  <select value={formData.ormawa} onChange={(e) => setFormData({ ...formData, ormawa: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {['BEM', 'BPM', 'MPM'].map((orm) => (
-                      <option key={orm} value={orm}>{orm}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Ormawa</label>
+                  <div className="relative">
+                    <select
+                      value={formData.ormawa}
+                      onChange={(e) => setFormData({ ...formData, ormawa: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {['BEM', 'BPM', 'MPM'].map((orm) => (
+                        <option key={orm} value={orm}>{orm}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Jabatan</label>
-                  <select value={formData.jabatan} onChange={(e) => setFormData({ ...formData, jabatan: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Koordinator', 'Anggota'].map((jbt) => (
-                      <option key={jbt} value={jbt}>{jbt}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Jabatan</label>
+                  <div className="relative">
+                    <select
+                      value={formData.jabatan}
+                      onChange={(e) => setFormData({ ...formData, jabatan: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {['Ketua', 'Wakil Ketua', 'Sekretaris', 'Bendahara', 'Koordinator', 'Anggota'].map((jbt) => (
+                        <option key={jbt} value={jbt}>{jbt}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Status Keanggotaan</label>
-                  <select value={formData.statusKeanggotaan} onChange={(e) => setFormData({ ...formData, statusKeanggotaan: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {['AKTIF', 'TIDAK AKTIF'].map((st) => (
-                      <option key={st} value={st}>{st}</option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Status Keanggotaan</label>
+                  <div className="relative">
+                    <select
+                      value={formData.statusKeanggotaan}
+                      onChange={(e) => setFormData({ ...formData, statusKeanggotaan: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {['AKTIF', 'TIDAK AKTIF'].map((st) => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Periode</label>
-                  <select value={formData.periode} onChange={(e) => setFormData({ ...formData, periode: e.target.value })} className="w-full px-3 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-white cursor-pointer">
-                    {['2026/2027', '2025/2026', '2024/2025'].map((prd) => (
-                      <option key={prd} value={prd}>{prd}</option>
-                    ))}
-                  </select>
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Periode</label>
+                  <div className="relative">
+                    <select
+                      value={formData.periode}
+                      onChange={(e) => setFormData({ ...formData, periode: e.target.value })}
+                      className={selectFieldClass}
+                    >
+                      {opsiPeriodeTersedia.map((prd) => (
+                        <option key={prd} value={prd}>{prd}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
               </div>
 
-              <div className="flex justify-end pt-4 border-t border-gray-100 mt-6">
-                <button type="submit" className="px-6 py-2 bg-[#1B5299] hover:bg-[#143E75] text-white text-xs font-semibold rounded-xl cursor-pointer">Simpan Perubahan</button>
+              <div className="flex justify-end gap-2.5 pt-4 border-t border-gray-200/80 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setActiveModal(null)}
+                  className="px-5 py-2.5 border border-slate-300 bg-white text-gray-700 text-xs font-semibold rounded-xl cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 bg-[#1B5299] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer"
+                >
+                  Simpan Perubahan
+                </button>
               </div>
             </form>
           </div>
         </div>
       )}
 
+      {/* MODAL HAPUS */}
       {activeModal === 'hapus' && selectedAnggota && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center">
+          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center">
             <div className="my-4 flex justify-center">
               <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center text-red-500 text-3xl font-extrabold border-4 border-red-200">!</div>
             </div>
@@ -904,40 +1146,6 @@ export const DataAnggotaOrmawa: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <button type="button" onClick={() => setActiveModal(null)} className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
               <button type="button" onClick={handleHapusAnggota} className="py-2.5 bg-red-600 text-white text-xs font-semibold rounded-xl cursor-pointer">Hapus</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================= MODAL KONFIRMASI LOGOUT ================= */}
-      {isLogoutModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center animate-in fade-in zoom-in duration-200 border border-gray-100">
-            <div className="my-3 flex justify-center">
-              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
-                🚪
-              </div>
-            </div>
-            <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
-            <p className="text-xs text-gray-500 mb-5 px-2">
-              Apakah Anda yakin ingin keluar dari sesi admin <br />
-              <span className="font-bold text-gray-800">Biro Kemahasiswaan SI-BEO</span>?
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setIsLogoutModalOpen(false)}
-                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
-              >
-                Ya, Keluar
-              </button>
             </div>
           </div>
         </div>

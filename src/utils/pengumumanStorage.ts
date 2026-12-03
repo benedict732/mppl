@@ -84,6 +84,18 @@ const validasiUrl = (value: string, label: string): void => {
   }
 };
 
+const validasiFotoUnggahan = (value: string): void => {
+  const bersih = value.trim();
+  if (!bersih) {
+    throw new Error('Foto pengumuman wajib diunggah.');
+  }
+
+  const isDataImage = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(bersih);
+  if (!isDataImage) {
+    throw new Error('Format foto harus JPG, JPEG, PNG, atau WEBP yang diunggah dari perangkat.');
+  }
+};
+
 const validasiLengkap = (item: {
   judul: string;
   isi: string;
@@ -106,8 +118,8 @@ const validasiLengkap = (item: {
   if (!item.tahunAkademik || !/^\d{4}\/\d{4}$/.test(item.tahunAkademik)) {
     throw new Error('Tahun akademik wajib dipilih.');
   }
-  if (!item.gambarUrl?.trim()) throw new Error('URL gambar/poster wajib diisi.');
-  validasiUrl(item.gambarUrl, 'URL gambar/poster');
+  if (!item.gambarUrl?.trim()) throw new Error('Foto pengumuman wajib diunggah.');
+  validasiFotoUnggahan(item.gambarUrl);
 
   if (item.kategori === 'Beasiswa') {
     if (!item.namaBeasiswa?.trim()) throw new Error('Nama beasiswa wajib dipilih.');

@@ -27,6 +27,7 @@ const ProfilBeasiswa: React.FC = () => {
       daftar[0];
 
   const [isCursorInside, setIsCursorInside] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   const glowMainRef = useRef<HTMLDivElement | null>(null);
   const glowTrail1Ref = useRef<HTMLDivElement | null>(null);
@@ -38,6 +39,15 @@ const ProfilBeasiswa: React.FC = () => {
   const posTrail1 = useRef({ x: 0, y: 0 });
   const posTrail2 = useRef({ x: 0, y: 0 });
   const posTrail3 = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 20);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   useEffect(() => {
     let animationFrameId: number;
@@ -95,11 +105,106 @@ const ProfilBeasiswa: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800">
+    <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800 overflow-x-hidden">
+      <header
+        className={`fixed top-0 left-0 right-0 z-50 border-b transition-all duration-300 ${
+          isScrolled
+            ? 'bg-[#0B1E36]/75 backdrop-blur-xl border-white/15 shadow-[0_8px_32px_rgba(11,30,54,0.35)]'
+            : 'bg-transparent border-white/10'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2.5 lg:py-0 flex items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 sm:gap-3 px-2 sm:px-3 py-1.5 rounded-xl border border-transparent hover:border-white/25 hover:bg-white/10 transition min-w-0"
+          >
+            <img
+              src="/logo.jpg"
+              alt="Logo Kampus"
+              className="w-8 h-8 sm:w-9 sm:h-9 object-contain rounded-lg p-0.5 bg-white shadow-sm shrink-0"
+            />
+            <div className="min-w-0">
+              <span className="text-[9px] sm:text-[10px] text-blue-200 font-bold uppercase tracking-wider block truncate">
+                UNIVERSITAS KATOLIK DE LA SALLE MANADO
+              </span>
+              <span className="text-xs sm:text-sm font-extrabold text-white tracking-tight block truncate">
+                PORTAL KEMAHASISWAAN
+              </span>
+            </div>
+          </Link>
+          <nav className="hidden lg:flex items-center gap-2 text-xs font-semibold shrink-0">
+            <Link
+              to="/"
+              className="px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
+            >
+              Beranda
+            </Link>
+            <Link
+              to="/beasiswa"
+              className="px-4 py-2 bg-white text-[#0B1E36] font-bold rounded-xl shadow-sm transition"
+            >
+              Beasiswa
+            </Link>
+            <Link
+              to="/ormawa"
+              className="px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
+            >
+              Ormawa
+            </Link>
+            <Link
+              to="/kegiatan-agenda"
+              className="px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
+            >
+              Pengumuman
+            </Link>
+          </nav>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <Link
+              to="/ormawa/login"
+              className="px-2.5 sm:px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 text-[11px] sm:text-xs font-bold rounded-xl transition whitespace-nowrap"
+            >
+              Login Ormawa
+            </Link>
+            <Link
+              to="/biro/login"
+              className="px-2.5 sm:px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 text-[11px] sm:text-xs font-bold rounded-xl transition whitespace-nowrap"
+            >
+              Login Biro
+            </Link>
+          </div>
+        </div>
+        <nav className="flex lg:hidden items-center gap-1.5 px-4 sm:px-6 pb-2.5 overflow-x-auto text-xs font-semibold">
+          <Link
+            to="/"
+            className="px-3.5 py-1.5 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
+          >
+            Beranda
+          </Link>
+          <Link
+            to="/beasiswa"
+            className="px-3.5 py-1.5 bg-white text-[#0B1E36] font-bold rounded-xl shadow-sm transition whitespace-nowrap"
+          >
+            Beasiswa
+          </Link>
+          <Link
+            to="/ormawa"
+            className="px-3.5 py-1.5 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
+          >
+            Ormawa
+          </Link>
+          <Link
+            to="/kegiatan-agenda"
+            className="px-3.5 py-1.5 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
+          >
+            Pengumuman
+          </Link>
+        </nav>
+      </header>
+
       <div
         onMouseMove={handleHeroMouseMove}
         onMouseLeave={handleHeroMouseLeave}
-        className="relative overflow-hidden bg-linear-to-r from-[#0B1E36] via-[#12365F] to-[#1B437C] text-white"
+        className="relative overflow-hidden bg-linear-to-r from-[#0B1E36] via-[#12365F] to-[#1B437C] text-white pt-24 lg:pt-16"
       >
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
@@ -144,71 +249,8 @@ const ProfilBeasiswa: React.FC = () => {
           />
         </div>
 
-        <header className="relative z-40 border-b border-white/10">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <Link
-              to="/"
-              className="flex items-center gap-3 px-3 py-1.5 rounded-xl border border-transparent hover:border-white/25 hover:bg-[#0B1E36] transition"
-            >
-              <img
-                src="/logo.jpg"
-                alt="Logo Kampus"
-                className="w-9 h-9 object-contain rounded-lg p-0.5 bg-white shadow-sm"
-              />
-              <div>
-                <span className="text-[10px] text-blue-200 font-bold uppercase tracking-wider block">
-                  UNIVERSITAS KATOLIK DE LA SALLE MANADO
-                </span>
-                <span className="text-sm font-extrabold text-white tracking-tight block">
-                  PORTAL KEMAHASISWAAN
-                </span>
-              </div>
-            </Link>
-            <nav className="hidden md:flex items-center gap-2 text-xs font-semibold">
-              <Link
-                to="/"
-                className="px-4 py-2 text-gray-200 hover:text-white hover:bg-[#0B1E36] rounded-xl font-bold transition"
-              >
-                Beranda
-              </Link>
-              <Link
-                to="/beasiswa"
-                className="px-4 py-2 bg-white text-[#0B1E36] font-bold rounded-xl shadow-sm transition"
-              >
-                Beasiswa
-              </Link>
-              <Link
-                to="/ormawa"
-                className="px-4 py-2 text-gray-200 hover:text-white hover:bg-[#0B1E36] rounded-xl font-bold transition"
-              >
-                Ormawa
-              </Link>
-              <Link
-                to="/kegiatan-agenda"
-                className="px-4 py-2 text-gray-200 hover:text-white hover:bg-[#0B1E36] rounded-xl font-bold transition"
-              >
-                Pengumuman
-              </Link>
-            </nav>
-            <div className="flex items-center gap-2">
-              <Link
-                to="/ormawa/login"
-                className="px-4 py-2 text-gray-200 hover:text-white hover:bg-[#0B1E36] text-xs font-bold rounded-xl transition"
-              >
-                Login Ormawa
-              </Link>
-              <Link
-                to="/biro/login"
-                className="px-4 py-2 text-gray-200 hover:text-white hover:bg-[#0B1E36] text-xs font-bold rounded-xl transition"
-              >
-                Login Biro
-              </Link>
-            </div>
-          </div>
-        </header>
-
         {current && (
-          <section className="relative z-10 py-14 px-4 sm:px-6 lg:px-8">
+          <section className="relative z-10 py-10 sm:py-14 px-4 sm:px-6 lg:px-8">
             <div className="max-w-7xl mx-auto space-y-4">
               <div className="text-xs text-amber-300 font-bold flex items-center gap-1.5">
                 <Link to="/beasiswa" className="hover:underline">
@@ -217,7 +259,7 @@ const ProfilBeasiswa: React.FC = () => {
                 <span>/</span>
                 <span>Detail Profil</span>
               </div>
-              <h1 className="text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+              <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
                 {current.nama}
               </h1>
               <p className="text-sm sm:text-base text-gray-200">
@@ -242,7 +284,7 @@ const ProfilBeasiswa: React.FC = () => {
       </div>
 
       {current ? (
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 pb-16 w-full flex-1">
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 pb-16 w-full flex-1">
           <Link
             to="/beasiswa"
             className="inline-flex items-center justify-center mb-7 px-5 py-2.5 bg-[#1B437C] hover:bg-blue-900 text-white rounded-xl text-xs font-bold shadow-sm transition"
@@ -310,7 +352,7 @@ const ProfilBeasiswa: React.FC = () => {
           </div>
         </main>
       ) : (
-        <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center flex-1 flex flex-col items-center justify-center">
+        <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center flex-1 flex flex-col items-center justify-center w-full">
           <div className="bg-white rounded-2xl border border-gray-100 p-8 sm:p-10 shadow-sm w-full">
             <h1 className="font-bold text-xl text-gray-900">Profil beasiswa tidak ditemukan</h1>
             <p className="text-sm text-gray-500 mt-2">

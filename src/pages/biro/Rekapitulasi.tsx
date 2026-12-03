@@ -1,6 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import {
+  ChevronDown,
+  FileDown,
+  GraduationCap,
+  Users,
+  UserCheck,
+  CalendarDays,
+  FileCheck2,
+  FileClock,
+  Clock,
+} from 'lucide-react';
+import { SidebarBiro } from './components/SidebarBiro';
 import type { DokumenItem } from '../../types/dokumen';
 import { ambilSemuaDokumen } from '../../utils/dokumenStorage';
 import {
@@ -65,11 +77,12 @@ const cocokkanPeriode = (
   return itemPeriode === tahunAwal || itemPeriode.startsWith(`${tahunAwal}/`);
 };
 
+const selectFieldClass =
+  'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors';
+
 export const Rekapitulasi: React.FC = () => {
-  const [isBeasiswaOpen, setIsBeasiswaOpen] = useState(false);
   const [jenisRekap, setJenisRekap] = useState<JenisRekap>('beasiswa');
   const [periodeAktif, setPeriodeAktif] = useState('2026/2027');
-  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const [semuaDokumen, setSemuDokumen] = useState<DokumenItem[]>([]);
   const [daftarPenerima, setDaftarPenerima] = useState<PenerimaBeasiswaItem[]>(
@@ -123,11 +136,6 @@ export const Rekapitulasi: React.FC = () => {
     return [...gabungan, 'Semua periode'];
   }, [semuaDokumen, daftarPenerima, daftarCalon]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('adminToken');
-    window.location.href = '/biro/login';
-  };
-
   // ================= REKAPITULASI ORMAWA =================
   const rekapOrmawa = useMemo(() => {
     const dokumenPeriode =
@@ -157,7 +165,7 @@ export const Rekapitulasi: React.FC = () => {
       (p) => !kegiatanPunyaLaporan.has(p.kegiatan.trim().toLowerCase())
     );
 
-    const daftarOrmawa: Array<'BEM' | 'BPM' | 'MPM'> = ['BEM', 'BPM', 'MPM'];
+    const daftarOrmawa: Array<'MPM' | 'BPM' | 'BEM'> = ['MPM', 'BPM', 'BEM'];
     const perOrmawa = daftarOrmawa.map((ormawa) => {
       const totalKegOrmawa = proposalList.filter(
         (p) => p.pengirim === ormawa
@@ -210,7 +218,7 @@ export const Rekapitulasi: React.FC = () => {
     const totalCalon = calonPeriode.length;
     const totalPendaftar = totalCalon + totalPenerima;
 
-    const kategoriUtama = ['KIP Kuliah', 'VDMI', 'Kebanksentralan'];
+    const kategoriUtama = ['Program Indonesia Pintar', ' Van Deventer-Maas Indonesia', 'Program Bantuan Kebanksentralan'];
     const perKategori = kategoriUtama.map((namaBeasiswa) => {
       const jumlah = penerimaPeriode.filter(
         (p) => p.beasiswa === namaBeasiswa && p.status === 'Penerima'
@@ -244,89 +252,232 @@ export const Rekapitulasi: React.FC = () => {
       format: 'a4',
     });
 
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const marginX = 40;
+    const contentWidth = pageWidth - marginX * 2;
+
     const judul =
       jenisRekap === 'beasiswa'
-        ? 'Rekapitulasi Beasiswa'
-        : 'Rekapitulasi Kegiatan Ormawa';
+        ? 'LAPORAN REKAPITULASI BEASISWA'
+        : 'LAPORAN REKAPITULASI KEGIATAN ORMAWA';
 
+    const tanggalCetak = new Date().toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+
+    // Kop Dokumen Resmi
+    doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
-    doc.setTextColor(100, 116, 139);
-    doc.text('SI-BEO · BIRO KEMAHASISWAAN', 40, 42);
+    doc.setTextColor(27, 82, 153);
+    doc.text('SI-BEO · SISTEM INFORMASI BEASISWA & ORMAWA', marginX, 40);
 
-    doc.setFontSize(16);
+    doc.setFontSize(11);
+    doc.setTextColor(11, 30, 54);
+    doc.text('BIRO KEMAHASISWAAN', marginX, 55);
+
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(1);
+    doc.line(marginX, 64, pageWidth - marginX, 64);
+
+    // Judul & Metadata Periode
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
     doc.setTextColor(15, 23, 42);
-    doc.text(judul, 40, 62);
+    doc.text(judul, marginX, 86);
 
-    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
     doc.setTextColor(71, 85, 105);
-    doc.text(`Tahun Akademik: ${periodeAktif}`, 40, 78);
+    doc.text(`Tahun Akademik: ${periodeAktif}`, marginX, 102);
+    doc.text(`Tanggal Cetak: ${tanggalCetak}`, pageWidth - marginX, 102, {
+      align: 'right',
+    });
 
-    const getLastY = (fallback: number) =>
-      (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
-        ?.finalY
-        ? (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable
-            .finalY + 18
-        : fallback;
+    const getLastY = (fallback: number) => {
+      const finalY = (doc as unknown as { lastAutoTable?: { finalY: number } })
+        .lastAutoTable?.finalY;
+      return finalY ? finalY + 20 : fallback;
+    };
+
+    const gambarSubjudul = (teks: string, y: number) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(15, 23, 42);
+      doc.text(teks, marginX, y);
+      return y + 8;
+    };
 
     if (jenisRekap === 'beasiswa') {
+      let currentY = gambarSubjudul('1. Ringkasan Statistik Beasiswa', 124);
+
       autoTable(doc, {
-        startY: 94,
+        startY: currentY,
+        margin: { left: marginX, right: marginX },
         head: [['Metrik', 'Jumlah']],
         body: [
           [
-            'Total Penerima Beasiswa (NIM Unik)',
-            String(rekapBeasiswa.totalPenerima),
+            'Total Penerima Beasiswa',
+            `${rekapBeasiswa.totalPenerima} Mahasiswa`,
           ],
-          ['Total Pendaftar', String(rekapBeasiswa.totalPendaftar)],
-          ['Total Penerima Beasiswa Aktif', String(rekapBeasiswa.totalAktif)],
+          ['Total Pendaftar', `${rekapBeasiswa.totalPendaftar} Mahasiswa`],
+          [
+            'Total Penerima Beasiswa Aktif',
+            `${rekapBeasiswa.totalAktif} Mahasiswa`,
+          ],
         ],
-        headStyles: { fillColor: [11, 30, 54] },
-        styles: { fontSize: 9 },
+        theme: 'grid',
+        headStyles: {
+          fillColor: [11, 30, 54],
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 9,
+          cellPadding: 7,
+        },
+        bodyStyles: {
+          fontSize: 9,
+          textColor: [30, 41, 59],
+          cellPadding: 7,
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: contentWidth - 140, halign: 'left' },
+          1: { cellWidth: 140, halign: 'right', fontStyle: 'bold' },
+        },
       });
 
+      currentY = gambarSubjudul(
+        '2. Penerima Aktif per Kategori Beasiswa',
+        getLastY(220)
+      );
+
       autoTable(doc, {
-        startY: getLastY(180),
+        startY: currentY,
+        margin: { left: marginX, right: marginX },
         head: [['Kategori Beasiswa', 'Penerima Aktif']],
         body: rekapBeasiswa.perKategori.map((k) => [
           k.namaBeasiswa,
-          String(k.jumlah),
+          `${k.jumlah} Mahasiswa`,
         ]),
-        headStyles: { fillColor: [27, 67, 124] },
-        styles: { fontSize: 9 },
+        theme: 'grid',
+        headStyles: {
+          fillColor: [27, 82, 153],
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 9,
+          cellPadding: 7,
+        },
+        bodyStyles: {
+          fontSize: 9,
+          textColor: [30, 41, 59],
+          cellPadding: 7,
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: contentWidth - 140, halign: 'left' },
+          1: { cellWidth: 140, halign: 'right', fontStyle: 'bold' },
+        },
       });
 
+      currentY = gambarSubjudul(
+        '3. Daftar Penerima Beasiswa',
+        getLastY(330)
+      );
+
       autoTable(doc, {
-        startY: getLastY(280),
-        head: [['NIM', 'Nama', 'Program Studi', 'Beasiswa', 'Status']],
+        startY: currentY,
+        margin: { left: marginX, right: marginX },
+        head: [['No', 'NIM', 'Nama Mahasiswa', 'Program Studi', 'Beasiswa', 'Status']],
         body:
           rekapBeasiswa.penerimaPeriode.length > 0
-            ? rekapBeasiswa.penerimaPeriode.map((m) => [
+            ? rekapBeasiswa.penerimaPeriode.map((m, idx) => [
+                String(idx + 1),
                 m.nim,
                 m.nama,
                 m.prodi,
                 m.beasiswa,
                 m.status,
               ])
-            : [['-', 'Tidak ada data', '-', '-', '-']],
-        headStyles: { fillColor: [27, 67, 124] },
-        styles: { fontSize: 9 },
+            : [
+                [
+                  {
+                    content: `Belum ada data penerima beasiswa untuk tahun akademik ${periodeAktif}.`,
+                    colSpan: 6,
+                    styles: {
+                      halign: 'center',
+                      textColor: [100, 116, 139],
+                      fontStyle: 'italic',
+                      cellPadding: 14,
+                    },
+                  },
+                ],
+              ],
+        theme: 'grid',
+        headStyles: {
+          fillColor: [27, 82, 153],
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 8.5,
+          cellPadding: 7,
+        },
+        bodyStyles: {
+          fontSize: 8.5,
+          textColor: [30, 41, 59],
+          cellPadding: 6.5,
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 28, halign: 'center' },
+          1: { cellWidth: 72, halign: 'left' },
+          2: { cellWidth: 'auto', halign: 'left' },
+          3: { cellWidth: 105, halign: 'left' },
+          4: { cellWidth: 90, halign: 'left' },
+          5: { cellWidth: 68, halign: 'center' },
+        },
       });
     } else {
-      autoTable(doc, {
-        startY: 94,
-        head: [['Metrik', 'Jumlah']],
-        body: [
-          ['Total Kegiatan (Proposal)', String(rekapOrmawa.totalKegiatan)],
-          ['Laporan Terkumpul', String(rekapOrmawa.laporanTerkumpul)],
-          ['Belum Dikumpulkan', String(rekapOrmawa.belumDikumpulkan)],
-          ['Menunggu / Revisi', String(rekapOrmawa.menungguVerifikasi)],
-        ],
-        headStyles: { fillColor: [11, 30, 54] },
-        styles: { fontSize: 9 },
-      });
+      let currentY = gambarSubjudul('1. Ringkasan Kegiatan & Laporan', 124);
 
       autoTable(doc, {
-        startY: getLastY(200),
+        startY: currentY,
+        margin: { left: marginX, right: marginX },
+        head: [['Metrik', 'Jumlah']],
+        body: [
+          ['Total Kegiatan (Proposal)', `${rekapOrmawa.totalKegiatan} Kegiatan`],
+          ['Laporan Terkumpul', `${rekapOrmawa.laporanTerkumpul} Berkas`],
+          ['Belum Dikumpulkan', `${rekapOrmawa.belumDikumpulkan} Kegiatan`],
+          ['Menunggu / Revisi', `${rekapOrmawa.menungguVerifikasi} Berkas`],
+        ],
+        theme: 'grid',
+        headStyles: {
+          fillColor: [11, 30, 54],
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 9,
+          cellPadding: 7,
+        },
+        bodyStyles: {
+          fontSize: 9,
+          textColor: [30, 41, 59],
+          cellPadding: 7,
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: contentWidth - 140, halign: 'left' },
+          1: { cellWidth: 140, halign: 'right', fontStyle: 'bold' },
+        },
+      });
+
+      currentY = gambarSubjudul(
+        '2. Kelengkapan Laporan per Ormawa',
+        getLastY(240)
+      );
+
+      autoTable(doc, {
+        startY: currentY,
+        margin: { left: marginX, right: marginX },
         head: [['Ormawa', 'Laporan Terkumpul', 'Total Proposal', 'Persentase']],
         body: rekapOrmawa.perOrmawa.map((r) => [
           r.ormawa,
@@ -334,23 +485,41 @@ export const Rekapitulasi: React.FC = () => {
           String(r.total),
           `${r.persen}%`,
         ]),
-        headStyles: { fillColor: [27, 67, 124] },
-        styles: { fontSize: 9 },
+        theme: 'grid',
+        headStyles: {
+          fillColor: [27, 82, 153],
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 9,
+          cellPadding: 7,
+        },
+        bodyStyles: {
+          fontSize: 9,
+          textColor: [30, 41, 59],
+          cellPadding: 7,
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 'auto', halign: 'left', fontStyle: 'bold' },
+          1: { cellWidth: 110, halign: 'center' },
+          2: { cellWidth: 100, halign: 'center' },
+          3: { cellWidth: 85, halign: 'right', fontStyle: 'bold' },
+        },
       });
 
+      currentY = gambarSubjudul(
+        '3. Kegiatan yang Belum Mengumpulkan Laporan',
+        getLastY(360)
+      );
+
       autoTable(doc, {
-        startY: getLastY(310),
-        head: [
-          [
-            'Kegiatan Belum Mengumpulkan Laporan',
-            'Ormawa',
-            'Tanggal Pelaksanaan',
-            'Status',
-          ],
-        ],
+        startY: currentY,
+        margin: { left: marginX, right: marginX },
+        head: [['No', 'Nama Kegiatan', 'Ormawa', 'Tanggal Pelaksanaan', 'Status']],
         body:
           rekapOrmawa.belumMengumpulkanList.length > 0
-            ? rekapOrmawa.belumMengumpulkanList.map((p) => [
+            ? rekapOrmawa.belumMengumpulkanList.map((p, idx) => [
+                String(idx + 1),
                 p.kegiatan,
                 p.pengirim,
                 p.tanggalPelaksanaan || '-',
@@ -358,180 +527,191 @@ export const Rekapitulasi: React.FC = () => {
               ])
             : [
                 [
-                  'Semua kegiatan sudah mengumpulkan laporan',
-                  '-',
-                  '-',
-                  '-',
+                  {
+                    content:
+                      'Semua kegiatan pada tahun akademik ini sudah mengumpulkan laporan atau belum ada data proposal.',
+                    colSpan: 5,
+                    styles: {
+                      halign: 'center',
+                      textColor: [100, 116, 139],
+                      fontStyle: 'italic',
+                      cellPadding: 14,
+                    },
+                  },
                 ],
               ],
-        headStyles: { fillColor: [27, 67, 124] },
-        styles: { fontSize: 9 },
+        theme: 'grid',
+        headStyles: {
+          fillColor: [27, 82, 153],
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 8.5,
+          cellPadding: 7,
+        },
+        bodyStyles: {
+          fontSize: 8.5,
+          textColor: [30, 41, 59],
+          cellPadding: 6.5,
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 28, halign: 'center' },
+          1: { cellWidth: 'auto', halign: 'left' },
+          2: { cellWidth: 65, halign: 'center' },
+          3: { cellWidth: 110, halign: 'center' },
+          4: { cellWidth: 105, halign: 'center' },
+        },
       });
+    }
+
+    // Footer & Nomor Halaman di setiap halaman
+    const totalPages = doc.getNumberOfPages();
+    for (let i = 1; i <= totalPages; i++) {
+      doc.setPage(i);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.75);
+      doc.line(marginX, pageHeight - 36, pageWidth - marginX, pageHeight - 36);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(148, 163, 184);
+      doc.text(
+        '© 2026 SI-BEO · Biro Kemahasiswaan',
+        marginX,
+        pageHeight - 22
+      );
+      doc.text(
+        `Halaman ${i} dari ${totalPages}`,
+        pageWidth - marginX,
+        pageHeight - 22,
+        { align: 'right' }
+      );
     }
 
     const periodeSlug = periodeAktif.replace(/[^a-zA-Z0-9_-]+/g, '-');
     doc.save(`rekapitulasi-${jenisRekap}-${periodeSlug}.pdf`);
   };
 
+  const kpiBeasiswa = [
+    {
+      label: 'Total penerima beasiswa',
+      value: rekapBeasiswa.totalPenerima,
+      sublabel: 'Mahasiswa (NIM unik)',
+      icon: <GraduationCap className="w-5 h-5" />,
+    },
+    {
+      label: 'Total pendaftar',
+      value: rekapBeasiswa.totalPendaftar,
+      sublabel: `Calon (${rekapBeasiswa.totalCalon}) + Penerima (${rekapBeasiswa.totalPenerima})`,
+      icon: <Users className="w-5 h-5" />,
+    },
+    {
+      label: 'Total penerima beasiswa aktif',
+      value: rekapBeasiswa.totalAktif,
+      sublabel: 'Status: Penerima',
+      icon: <UserCheck className="w-5 h-5" />,
+    },
+  ];
+
+  const kpiOrmawa = [
+    {
+      label: 'Total kegiatan (Proposal)',
+      value: rekapOrmawa.totalKegiatan,
+      icon: <CalendarDays className="w-4 h-4" />,
+    },
+    {
+      label: 'Laporan terkumpul',
+      value: rekapOrmawa.laporanTerkumpul,
+      icon: <FileCheck2 className="w-4 h-4" />,
+    },
+    {
+      label: 'Belum dikumpulkan',
+      value: rekapOrmawa.belumDikumpulkan,
+      icon: <FileClock className="w-4 h-4" />,
+    },
+    {
+      label: 'Menunggu / Revisi',
+      value: rekapOrmawa.menungguVerifikasi,
+      icon: <Clock className="w-4 h-4" />,
+    },
+  ];
+
   return (
     <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+      <style>{`
+        @keyframes sibeoCardEnter {
+          0% {
+            opacity: 0;
+            transform: translateY(18px) scale(0.985);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+        .animate-card-enter {
+          opacity: 0;
+          animation: sibeoCardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+      `}</style>
+
       {/* ================= SIDEBAR KIRI ================= */}
-      <aside className="w-64 h-full bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0 overflow-y-auto">
-        <div>
-          <div className="flex items-center gap-3 mb-6 px-2 pt-2">
-            <img
-              src="/logo.jpg"
-              alt="Logo Kampus"
-              className="w-9 h-9 object-contain rounded-lg shrink-0 bg-white p-0.5 shadow"
-            />
-            <div>
-              <span className="text-[10px] font-bold text-blue-300 tracking-wider uppercase block">
-                KEMAHASISWAAN
-              </span>
-              <span className="text-xs text-gray-400 block mt-0.5">
-                Portal Manajemen
-              </span>
-            </div>
-          </div>
-
-          <nav className="space-y-1 text-xs">
-            <a
-              href="/biro/dashboard"
-              className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
-            >
-              Dashboard
-            </a>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
-                className="w-full flex items-center justify-between px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg text-left transition cursor-pointer"
-              >
-                <span>Data Beasiswa</span>
-                <span className="text-[10px]">{isBeasiswaOpen ? '▲' : '▼'}</span>
-              </button>
-
-              {isBeasiswaOpen && (
-                <div className="ml-5 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
-                  <a
-                    href="/biro/beasiswa/penerima"
-                    className="block py-1.5 px-3 rounded-lg text-xs text-gray-300 hover:bg-white/20 hover:text-white hover:font-semibold transition"
-                  >
-                    Data Penerima
-                  </a>
-                  <a
-                    href="/biro/beasiswa/calon"
-                    className="block py-1.5 px-3 rounded-lg text-xs text-gray-300 hover:bg-white/20 hover:text-white hover:font-semibold transition"
-                  >
-                    Data Calon Penerima
-                  </a>
-                </div>
-              )}
-            </div>
-
-            <a
-              href="/biro/ormawa"
-              className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
-            >
-              Data Ormawa
-            </a>
-            <a
-              href="/biro/pengumuman"
-              className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
-            >
-              Pengumuman
-            </a>
-            <a
-              href="/biro/agenda-kegiatan"
-              className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
-            >
-              Kegiatan
-            </a>
-            <a
-              href="/biro/proposal"
-              className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
-            >
-              Proposal &amp; Laporan
-            </a>
-            <a
-              href="/biro/rekapitulasi"
-              className="block px-5 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg transition"
-            >
-              Rekapitulasi
-            </a>
-            <a
-              href="/biro/kelola-profil"
-              className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
-            >
-              Kelola Profil
-            </a>
-            <a
-              href="/biro/struktur"
-              className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition"
-            >
-              Struktur Kepengurusan
-            </a>
-          </nav>
-        </div>
-
-        <div className="pt-4 border-t border-gray-700/50">
-          <button
-            type="button"
-            onClick={() => setIsLogoutModalOpen(true)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition cursor-pointer"
-          >
-            <span>Logout</span>
-          </button>
-        </div>
-      </aside>
+      <SidebarBiro currentMenu="rekapitulasi" />
 
       {/* ================= KONTEN UTAMA ================= */}
       <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 shrink-0">
+        {/* Header Breadcrumb & Jenis Rekap */}
+        <div
+          style={{ animationDelay: '0ms' }}
+          className="animate-card-enter flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 shrink-0"
+        >
           <div>
-            <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">
+            <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">
               KEPALA BIRO / REKAPITULASI
             </p>
-            <h1 className="text-xl font-bold text-gray-900">
+            <h1 className="text-2xl font-bold text-gray-900 mt-0.5">
               {jenisRekap === 'beasiswa'
                 ? 'Rekapitulasi Beasiswa'
                 : 'Rekapitulasi Kegiatan Ormawa'}
             </h1>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-gray-500 mt-0.5">
               {jenisRekap === 'beasiswa'
                 ? 'Pantau perkembangan data penerima dan pendaftar beasiswa per tahun akademik.'
                 : 'Pantau kegiatan per tahun akademik dan kelengkapan laporan berdasarkan data dokumen.'}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 bg-white/90 px-4 py-2.5 border border-gray-200/80 rounded-xl shadow-sm shrink-0">
-            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
-              JENIS REKAP:
-            </span>
-            <select
-              value={jenisRekap}
-              onChange={(e) => setJenisRekap(e.target.value as JenisRekap)}
-              className="text-xs font-bold text-[#1B437C] outline-none bg-transparent cursor-pointer"
-            >
-              <option value="beasiswa">📈 Rekapitulasi Beasiswa</option>
-              <option value="ormawa">📊 Rekapitulasi Ormawa</option>
-            </select>
+          <div className="flex items-center gap-2 bg-white px-3.5 py-2 border border-gray-200/80 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] shrink-0">
+            <span className="text-xs font-bold text-gray-500">Jenis Rekap:</span>
+            <div className="relative">
+              <select
+                value={jenisRekap}
+                onChange={(e) => setJenisRekap(e.target.value as JenisRekap)}
+                className="appearance-none bg-transparent text-xs font-bold text-[#1B5299] outline-none cursor-pointer pr-5"
+              >
+                <option value="beasiswa">Rekapitulasi Beasiswa</option>
+                <option value="ormawa">Rekapitulasi Ormawa</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-[#1B5299] absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
           </div>
         </div>
 
         {/* Filter Tahun Akademik & Tombol Unduh PDF */}
-        <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm mb-6 shrink-0">
+        <div
+          style={{ animationDelay: '80ms' }}
+          className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-6 shrink-0"
+        >
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <label className="block text-[11px] font-semibold text-gray-700 mb-1.5">
+            <div className="min-w-[220px]">
+              <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
                 Tahun Akademik
               </label>
               <div className="relative">
                 <select
                   value={periodeAktif}
                   onChange={(e) => setPeriodeAktif(e.target.value)}
-                  className="bg-white/90 border border-gray-200/80 rounded-xl px-4 py-2.5 text-xs font-medium text-gray-700 outline-none focus:ring-2 focus:ring-blue-500 shadow-sm min-w-[210px] cursor-pointer appearance-none pr-9"
+                  className={selectFieldClass}
                 >
                   {pilihanTahunAkademik.map((tahun) => (
                     <option key={tahun} value={tahun}>
@@ -539,65 +719,56 @@ export const Rekapitulasi: React.FC = () => {
                     </option>
                   ))}
                 </select>
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none">
-                  ▼
-                </span>
+                <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
 
             <button
               type="button"
               onClick={handleUnduhPdf}
-              className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
+              className="px-4 py-2.5 bg-[#1B5299] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2"
             >
-              Unduh PDF
+              <FileDown className="w-4 h-4" />
+              <span>Unduh PDF</span>
             </button>
           </div>
         </div>
 
         {/* ================= REKAPITULASI BEASISWA ================= */}
         {jenisRekap === 'beasiswa' && (
-          <div className="space-y-6 mb-20 shrink-0">
+          <div className="space-y-6 mb-24 shrink-0">
+            {/* 3 KPI Utama (Seragam dengan Dashboard) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 border-l-blue-600">
-                <p className="text-[11px] text-gray-500 font-medium">
-                  Total penerima beasiswa
-                </p>
-                <p className="text-3xl font-extrabold text-gray-900 mt-1">
-                  {rekapBeasiswa.totalPenerima}
-                </p>
-                <p className="text-[10px] text-gray-400 mt-1">
-                  Mahasiswa (NIM unik)
-                </p>
-              </div>
-              <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 border-l-emerald-600">
-                <p className="text-[11px] text-gray-500 font-medium">
-                  Total pendaftar
-                </p>
-                <p className="text-3xl font-extrabold text-gray-900 mt-1">
-                  {rekapBeasiswa.totalPendaftar}
-                </p>
-                <p className="text-[10px] text-gray-400 mt-1">
-                  Calon ({rekapBeasiswa.totalCalon}) + Penerima (
-                  {rekapBeasiswa.totalPenerima})
-                </p>
-              </div>
-              <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 border-l-amber-500">
-                <p className="text-[11px] text-gray-500 font-medium">
-                  Total penerima beasiswa aktif
-                </p>
-                <p className="text-3xl font-extrabold text-gray-900 mt-1">
-                  {rekapBeasiswa.totalAktif}
-                </p>
-                <p className="text-[10px] text-gray-400 mt-1">
-                  Status: Penerima
-                </p>
-              </div>
+              {kpiBeasiswa.map((item, idx) => (
+                <div
+                  key={item.label}
+                  style={{ animationDelay: `${140 + idx * 70}ms` }}
+                  className="animate-card-enter bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-start justify-between gap-3"
+                >
+                  <div>
+                    <p className="text-xs text-gray-500 font-semibold">
+                      {item.label}
+                    </p>
+                    <p className="text-3xl font-extrabold mt-2 text-gray-900">
+                      {item.value}
+                    </p>
+                    <p className="text-[11px] text-gray-400 mt-1.5">
+                      {item.sublabel}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-xl border border-gray-200 text-gray-500 flex items-center justify-center shrink-0">
+                    {item.icon}
+                  </div>
+                </div>
+              ))}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-8 bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm">
-                <h2 className="text-sm font-bold text-gray-900 mb-1">
+            <div
+              style={{ animationDelay: '340ms' }}
+              className="animate-card-enter grid grid-cols-1 lg:grid-cols-12 gap-6"
+            >
+              <div className="lg:col-span-8 bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm">
+                <h2 className="text-sm font-bold text-gray-900 mb-0.5">
                   Penerima Aktif per Kategori Beasiswa
                 </h2>
                 <p className="text-[11px] text-gray-400 mb-6">
@@ -610,13 +781,13 @@ export const Rekapitulasi: React.FC = () => {
                         <span className="text-gray-800">
                           {kat.namaBeasiswa}
                         </span>
-                        <span className="text-gray-500 font-bold">
+                        <span className="text-gray-600 font-bold">
                           {kat.jumlah} Mahasiswa
                         </span>
                       </div>
-                      <div className="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-[#1B437C] rounded-full transition-all"
+                          className="h-full bg-[#1B5299] rounded-full transition-all duration-700 ease-out"
                           style={{ width: `${kat.persen}%` }}
                         />
                       </div>
@@ -625,57 +796,80 @@ export const Rekapitulasi: React.FC = () => {
                 </div>
               </div>
 
-              <div className="lg:col-span-4 bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm space-y-3">
-                <h2 className="text-sm font-bold text-gray-900 mb-4">
-                  Ringkasan Data
-                </h2>
-                <div className="p-4 bg-[#1B65A4] text-white rounded-xl flex justify-between items-center shadow-sm">
-                  <span className="text-xs font-semibold">Total penerima</span>
+              <div className="lg:col-span-4 bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm space-y-3">
+                <div className="mb-3">
+                  <h2 className="text-sm font-bold text-gray-900">
+                    Ringkasan Data
+                  </h2>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Ikhtisar angka periode {periodeAktif}
+                  </p>
+                </div>
+                <div className="p-4 bg-[#0B1E36] text-white rounded-xl flex justify-between items-center shadow-sm">
+                  <span className="text-xs font-semibold text-blue-100">Total penerima</span>
                   <span className="text-xl font-extrabold">
                     {rekapBeasiswa.totalPenerima}
                   </span>
                 </div>
-                <div className="p-4 bg-[#168553] text-white rounded-xl flex justify-between items-center shadow-sm">
-                  <span className="text-xs font-semibold">Total pendaftar</span>
+                <div className="p-4 bg-[#1B5299] text-white rounded-xl flex justify-between items-center shadow-sm">
+                  <span className="text-xs font-semibold text-blue-100">Total pendaftar</span>
                   <span className="text-xl font-extrabold">
                     {rekapBeasiswa.totalPendaftar}
                   </span>
                 </div>
-                <div className="p-4 bg-[#E2D4A8] text-amber-900 rounded-xl flex justify-between items-center shadow-sm">
-                  <span className="text-xs font-semibold">Penerima aktif</span>
-                  <span className="text-xl font-extrabold">
+                <div className="p-4 bg-slate-100 border border-slate-200 text-gray-900 rounded-xl flex justify-between items-center">
+                  <span className="text-xs font-semibold text-gray-700">Penerima aktif</span>
+                  <span className="text-xl font-extrabold text-[#1B5299]">
                     {rekapBeasiswa.totalAktif}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm">
-              <h2 className="text-sm font-bold text-gray-900 mb-4">
-                Daftar Penerima Beasiswa ({periodeAktif})
-              </h2>
-              <div className="overflow-x-auto border border-gray-100 rounded-xl bg-white/50">
+            <div
+              style={{ animationDelay: '420ms' }}
+              className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm"
+            >
+              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-4">
+                <div>
+                  <h2 className="text-sm font-bold text-gray-900">
+                    Daftar Penerima Beasiswa ({periodeAktif})
+                  </h2>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Rekapitulasi mahasiswa penerima beasiswa pada periode terpilih
+                  </p>
+                </div>
+                <span className="text-xs border border-gray-200 text-gray-800 font-bold px-3.5 py-1.5 rounded-xl self-start sm:self-auto">
+                  Total Data: <span className="text-[#1B5299]">{rekapBeasiswa.penerimaPeriode.length} Mahasiswa</span>
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs whitespace-nowrap">
-                  <thead className="bg-gray-50/80 text-gray-500 font-semibold uppercase text-[10px]">
+                  <thead className="bg-gray-50/90 text-gray-500 font-semibold uppercase text-[10px] tracking-wider">
                     <tr>
-                      <th className="p-3">NIM</th>
-                      <th className="p-3">NAMA</th>
-                      <th className="p-3">BEASISWA</th>
-                      <th className="p-3 text-center">STATUS</th>
+                      <th className="p-3.5 rounded-l-xl">NIM</th>
+                      <th className="p-3.5">NAMA</th>
+                      <th className="p-3.5">BEASISWA</th>
+                      <th className="p-3.5 text-center rounded-r-xl">STATUS</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {rekapBeasiswa.penerimaPeriode.length > 0 ? (
                       rekapBeasiswa.penerimaPeriode.map((mhs) => (
-                        <tr key={mhs.id} className="hover:bg-white/60 transition">
-                          <td className="p-3 text-gray-600 font-medium">
+                        <tr key={mhs.id}>
+                          <td className="p-3.5 font-mono text-gray-600 font-semibold">
                             {mhs.nim}
                           </td>
-                          <td className="p-3 font-semibold text-gray-800">
+                          <td className="p-3.5 font-bold text-gray-900">
                             {mhs.nama}
                           </td>
-                          <td className="p-3 text-gray-600">{mhs.beasiswa}</td>
-                          <td className="p-3 text-center">
+                          <td className="p-3.5">
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700">
+                              {mhs.beasiswa}
+                            </span>
+                          </td>
+                          <td className="p-3.5 text-center">
                             <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-semibold">
                               {mhs.status}
                             </span>
@@ -684,9 +878,13 @@ export const Rekapitulasi: React.FC = () => {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={4} className="p-6 text-center text-gray-400">
-                          Belum ada data penerima beasiswa untuk tahun akademik{' '}
-                          {periodeAktif}.
+                        <td colSpan={4} className="p-10 text-center">
+                          <p className="text-xs font-semibold text-gray-500">
+                            Belum ada data penerima beasiswa
+                          </p>
+                          <p className="text-[11px] text-gray-400 mt-0.5">
+                            Data penerima beasiswa untuk tahun akademik {periodeAktif} akan ditampilkan di sini.
+                          </p>
                         </td>
                       </tr>
                     )}
@@ -699,45 +897,36 @@ export const Rekapitulasi: React.FC = () => {
 
         {/* ================= REKAPITULASI ORMAWA ================= */}
         {jenisRekap === 'ormawa' && (
-          <div className="space-y-6 mb-20 shrink-0">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 border-l-blue-600">
-                <p className="text-[11px] text-gray-500 font-medium">
-                  Total kegiatan (Proposal)
-                </p>
-                <p className="text-3xl font-extrabold text-gray-900 mt-1">
-                  {rekapOrmawa.totalKegiatan}
-                </p>
-              </div>
-              <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 border-l-emerald-600">
-                <p className="text-[11px] text-gray-500 font-medium">
-                  Laporan terkumpul
-                </p>
-                <p className="text-3xl font-extrabold text-gray-900 mt-1">
-                  {rekapOrmawa.laporanTerkumpul}
-                </p>
-              </div>
-              <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 border-l-amber-500">
-                <p className="text-[11px] text-gray-500 font-medium">
-                  Belum dikumpulkan
-                </p>
-                <p className="text-3xl font-extrabold text-gray-900 mt-1">
-                  {rekapOrmawa.belumDikumpulkan}
-                </p>
-              </div>
-              <div className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/60 shadow-sm border-l-4 border-l-blue-400">
-                <p className="text-[11px] text-gray-500 font-medium">
-                  Menunggu / Revisi
-                </p>
-                <p className="text-3xl font-extrabold text-gray-900 mt-1">
-                  {rekapOrmawa.menungguVerifikasi}
-                </p>
-              </div>
+          <div className="space-y-6 mb-24 shrink-0">
+            {/* 4 KPI Administrasi (Seragam dengan Dashboard) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              {kpiOrmawa.map((item, idx) => (
+                <div
+                  key={item.label}
+                  style={{ animationDelay: `${140 + idx * 65}ms` }}
+                  className="animate-card-enter bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-start justify-between gap-2"
+                >
+                  <div>
+                    <p className="text-[11px] text-gray-500 font-semibold">
+                      {item.label}
+                    </p>
+                    <p className="text-2xl font-extrabold mt-1.5 text-gray-900">
+                      {item.value}
+                    </p>
+                  </div>
+                  <div className="w-9 h-9 rounded-xl border border-gray-200 text-gray-500 flex items-center justify-center shrink-0">
+                    {item.icon}
+                  </div>
+                </div>
+              ))}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-8 bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm">
-                <h2 className="text-sm font-bold text-gray-900 mb-1">
+            <div
+              style={{ animationDelay: '380ms' }}
+              className="animate-card-enter grid grid-cols-1 lg:grid-cols-12 gap-6"
+            >
+              <div className="lg:col-span-8 bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm">
+                <h2 className="text-sm font-bold text-gray-900 mb-0.5">
                   Kelengkapan laporan per ormawa
                 </h2>
                 <p className="text-[11px] text-gray-400 mb-6">
@@ -748,13 +937,13 @@ export const Rekapitulasi: React.FC = () => {
                     <div key={row.ormawa}>
                       <div className="flex justify-between font-semibold mb-1.5">
                         <span className="text-gray-800">{row.ormawa}</span>
-                        <span className="text-gray-500 font-bold">
+                        <span className="text-gray-600 font-bold">
                           {row.terkumpul}/{row.total}
                         </span>
                       </div>
-                      <div className="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-[#1B437C] rounded-full transition-all"
+                          className="h-full bg-[#1B5299] rounded-full transition-all duration-700 ease-out"
                           style={{ width: `${row.persen}%` }}
                         />
                       </div>
@@ -763,64 +952,84 @@ export const Rekapitulasi: React.FC = () => {
                 </div>
               </div>
 
-              <div className="lg:col-span-4 bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm space-y-3">
-                <h2 className="text-sm font-bold text-gray-900 mb-4">
-                  Ringkasan Laporan
-                </h2>
-                <div className="p-4 bg-[#EAF7ED] text-emerald-900 rounded-xl flex justify-between items-center shadow-sm">
-                  <span className="text-xs font-semibold">Disetujui Biro</span>
-                  <span className="text-2xl font-extrabold text-emerald-800">
+              <div className="lg:col-span-4 bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm space-y-3">
+                <div className="mb-3">
+                  <h2 className="text-sm font-bold text-gray-900">
+                    Ringkasan Laporan
+                  </h2>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Status laporan kegiatan Ormawa
+                  </p>
+                </div>
+                <div className="p-4 bg-[#0B1E36] text-white rounded-xl flex justify-between items-center shadow-sm">
+                  <span className="text-xs font-semibold text-blue-100">Disetujui Biro</span>
+                  <span className="text-xl font-extrabold">
                     {rekapOrmawa.laporanDisetujui}
                   </span>
                 </div>
-                <div className="p-4 bg-[#FCE8E8] text-red-900 rounded-xl flex justify-between items-center shadow-sm">
-                  <span className="text-xs font-semibold">
+                <div className="p-4 bg-[#1B5299] text-white rounded-xl flex justify-between items-center shadow-sm">
+                  <span className="text-xs font-semibold text-blue-100">
                     Belum dikumpulkan
                   </span>
-                  <span className="text-2xl font-extrabold text-red-800">
+                  <span className="text-xl font-extrabold">
                     {rekapOrmawa.belumDikumpulkan}
                   </span>
                 </div>
-                <div className="p-4 bg-[#FEF6E6] text-amber-900 rounded-xl flex justify-between items-center shadow-sm">
-                  <span className="text-xs font-semibold">
+                <div className="p-4 bg-slate-100 border border-slate-200 text-gray-900 rounded-xl flex justify-between items-center">
+                  <span className="text-xs font-semibold text-gray-700">
                     Menunggu / Revisi
                   </span>
-                  <span className="text-2xl font-extrabold text-amber-800">
+                  <span className="text-xl font-extrabold text-[#1B5299]">
                     {rekapOrmawa.menungguVerifikasi}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm">
-              <h2 className="text-sm font-bold text-gray-900 mb-4">
-                Kegiatan yang belum mengumpulkan laporan
-              </h2>
-              <div className="overflow-x-auto border border-gray-100 rounded-xl bg-white/50">
+            <div
+              style={{ animationDelay: '460ms' }}
+              className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm"
+            >
+              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-4">
+                <div>
+                  <h2 className="text-sm font-bold text-gray-900">
+                    Kegiatan yang belum mengumpulkan laporan
+                  </h2>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Daftar proposal yang belum memiliki berkas laporan kegiatan
+                  </p>
+                </div>
+                <span className="text-xs border border-gray-200 text-gray-800 font-bold px-3.5 py-1.5 rounded-xl self-start sm:self-auto">
+                  Total Belum Lapor: <span className="text-[#1B5299]">{rekapOrmawa.belumMengumpulkanList.length} Kegiatan</span>
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs whitespace-nowrap">
-                  <thead className="bg-gray-50/80 text-gray-500 font-semibold uppercase text-[10px]">
+                  <thead className="bg-gray-50/90 text-gray-500 font-semibold uppercase text-[10px] tracking-wider">
                     <tr>
-                      <th className="p-3">KEGIATAN</th>
-                      <th className="p-3">ORMAWA</th>
-                      <th className="p-3">TANGGAL PELAKSANAAN</th>
-                      <th className="p-3 text-center">STATUS</th>
+                      <th className="p-3.5 rounded-l-xl">KEGIATAN</th>
+                      <th className="p-3.5">ORMAWA</th>
+                      <th className="p-3.5">TANGGAL PELAKSANAAN</th>
+                      <th className="p-3.5 text-center rounded-r-xl">STATUS</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {rekapOrmawa.belumMengumpulkanList.length > 0 ? (
                       rekapOrmawa.belumMengumpulkanList.map((prop) => (
-                        <tr
-                          key={prop.id}
-                          className="hover:bg-white/60 transition"
-                        >
-                          <td className="p-3 font-semibold text-gray-800">
+                        <tr key={prop.id}>
+                          <td className="p-3.5 font-bold text-gray-900">
                             {prop.kegiatan}
                           </td>
-                          <td className="p-3 text-gray-600">{prop.pengirim}</td>
-                          <td className="p-3 text-gray-600">
+                          <td className="p-3.5">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700">
+                              {prop.pengirim}
+                            </span>
+                          </td>
+                          <td className="p-3.5 text-gray-600 font-medium">
                             {prop.tanggalPelaksanaan || '-'}
                           </td>
-                          <td className="p-3 text-center">
+                          <td className="p-3.5 text-center">
                             <span className="px-3 py-1 bg-red-100 text-red-600 rounded-full text-[10px] font-semibold">
                               Belum dikumpulkan
                             </span>
@@ -829,9 +1038,13 @@ export const Rekapitulasi: React.FC = () => {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={4} className="p-6 text-center text-gray-400">
-                          Semua kegiatan pada tahun akademik ini sudah
-                          mengumpulkan laporan atau belum ada data proposal.
+                        <td colSpan={4} className="p-10 text-center">
+                          <p className="text-xs font-semibold text-gray-500">
+                            Tidak ada tunggakan laporan
+                          </p>
+                          <p className="text-[11px] text-gray-400 mt-0.5">
+                            Semua kegiatan pada tahun akademik ini sudah mengumpulkan laporan atau belum ada data proposal.
+                          </p>
                         </td>
                       </tr>
                     )}
@@ -865,45 +1078,6 @@ export const Rekapitulasi: React.FC = () => {
           </div>
         </footer>
       </main>
-
-      {/* ================= MODAL KONFIRMASI LOGOUT ================= */}
-      {isLogoutModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center animate-in fade-in zoom-in duration-200 border border-gray-100">
-            <div className="my-3 flex justify-center">
-              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
-                🚪
-              </div>
-            </div>
-            <h4 className="text-base font-bold text-gray-900 mb-1">
-              Konfirmasi Keluar
-            </h4>
-            <p className="text-xs text-gray-500 mb-5 px-2">
-              Apakah Anda yakin ingin keluar dari sesi admin <br />
-              <span className="font-bold text-gray-800">
-                Biro Kemahasiswaan SI-BEO
-              </span>
-              ?
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setIsLogoutModalOpen(false)}
-                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
-              >
-                Ya, Keluar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

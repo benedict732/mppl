@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import * as XLSX from 'xlsx';
+import { Search, SlidersHorizontal, Upload, X } from 'lucide-react';
+import { SidebarBiro } from '../components/SidebarBiro';
 import {
   ambilSemuaPenerimaBeasiswa,
   simpanSemuaPenerimaBeasiswa,
@@ -8,24 +11,19 @@ import {
   EVENT_PENERIMA_UPDATED,
   type PenerimaBeasiswaItem,
 } from '../../../utils/penerimaBeasiswaStorage';
+import {
+  EVENT_PERIODE_UPDATED,
+  ambilDaftarTahunPeriode,
+  ambilPeriodeAktif,
+  normalisasiTahunPeriode,
+} from '../../../utils/periodeStorage';
 
 type MahasiswaPenerima = PenerimaBeasiswaItem;
 
 const STORAGE_KEY_CALON = 'sibeo_calon_penerima_beasiswa';
 const EVENT_CALON_UPDATED = 'sibeo_calon_penerima_updated';
 const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
-const PERIODE_DEFAULT = '2026/2027';
-const OPSI_PERIODE = ['2026/2027', '2025/2026', '2024/2025', '2023/2024'];
-
-const normalisasiPeriode = (nilai?: string): string => {
-  const bersih = String(nilai || '').trim();
-  if (!bersih) return PERIODE_DEFAULT;
-  if (bersih === '2026') return '2026/2027';
-  if (bersih === '2025') return '2025/2026';
-  if (bersih === '2024') return '2024/2025';
-  if (bersih === '2023') return '2023/2024';
-  return bersih;
-};
+const ITEMS_PER_PAGE = 10;
 
 interface CalonBeasiswaMasuk {
   id?: string;
@@ -56,7 +54,7 @@ const bersihkanDummyDanDuplikat = (
   for (const item of items) {
     const nimBersih = String(item.nim || '').trim();
     const nimKey = nimBersih.toLowerCase();
-    const periodeKey = normalisasiPeriode(item.periode);
+    const periodeKey = normalisasiTahunPeriode(item.periode);
 
     if (!nimBersih || NIM_DUMMY.has(nimBersih)) continue;
 
@@ -94,7 +92,7 @@ const sinkronkanCalonPenerimaAktif = (): MahasiswaPenerima[] => {
               prodi: c.prodi || 'Informatika',
               beasiswa: mapBeasiswaCalon(c.mendaftarBeasiswa),
               status: 'Penerima',
-              periode: normalisasiPeriode(c.periode),
+              periode: normalisasiTahunPeriode(c.periode),
             });
           });
       }
@@ -149,21 +147,50 @@ const filterKosong = {
   statusMahasiswa: ''
 };
 
+const ambilNilaiKolom = (row: Record<string, unknown>, keys: string[]): string => {
+  const normalizedEntries = Object.entries(row).map(([k, v]) => [
+    k.toLowerCase().replace(/[^a-z0-9]/g, ''),
+    v,
+  ]);
+
+  for (const target of keys) {
+    const cleanTarget = target.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const found = normalizedEntries.find(([k]) => k === cleanTarget);
+    if (found && found[1] !== undefined && found[1] !== null) {
+      return String(found[1]).trim();
+    }
+  }
+  return '';
+};
+
 export const DataPenerima: React.FC = () => {
-  const [isBeasiswaOpen, setIsBeasiswaOpen] = useState(true);
   const [search, setSearch] = useState('');
-  const [periode, setPeriode] = useState(PERIODE_DEFAULT);
+  const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(() =>
+    ambilDaftarTahunPeriode()
+  );
+  const [periode, setPeriode] = useState<string>(() => ambilPeriodeAktif());
   const [currentPage, setCurrentPage] = useState(1);
 
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [selectedMhs, setSelectedMhs] = useState<MahasiswaPenerima | null>(null);
 
-  // State Modal CRUD (Edit, Hapus)
-  const [activeModal, setActiveModal] = useState<'edit' | 'hapus' | null>(null);
+  const [uploadBeasiswa, setUploadBeasiswa] = useState<string>('KIP Kuliah');
+  const [uploadPeriode, setUploadPeriode] = useState<string>(() => ambilPeriodeAktif());
+  const [uploadFileName, setUploadFileName] = useState<string>('');
+  const [uploadRows, setUploadRows] = useState<
+    Array<{
+      nim: string;
+      nama: string;
+      semester: number;
+      fakultas: string;
+      prodi: string;
+    }>
+  >([]);
+  const [uploadError, setUploadError] = useState<string>('');
 
-  // State untuk Pop-up Konfirmasi Logout
-  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [activeModal, setActiveModal] = useState<'edit' | 'hapus' | null>(null);
 
   const [formData, setFormData] = useState({
     nim: '',
@@ -173,7 +200,7 @@ export const DataPenerima: React.FC = () => {
     prodi: 'Informatika',
     beasiswa: 'KIP Kuliah',
     status: 'Penerima',
-    periode: PERIODE_DEFAULT
+    periode: ambilPeriodeAktif()
   });
 
   const [filterState, setFilterState] = useState(filterKosong);
@@ -189,25 +216,122 @@ export const DataPenerima: React.FC = () => {
 
   useEffect(() => {
     const muatPenerima = () => setDataMahasiswa(sinkronkanCalonPenerimaAktif());
+    const muatPeriode = () => {
+      const opsiBaru = ambilDaftarTahunPeriode();
+      setDaftarPeriodeMaster(opsiBaru);
+      if (!opsiBaru.includes(periode)) {
+        setPeriode(ambilPeriodeAktif());
+      }
+    };
+
     muatPenerima();
+    muatPeriode();
     window.addEventListener(EVENT_PENERIMA_UPDATED, muatPenerima);
     window.addEventListener(EVENT_CALON_UPDATED, muatPenerima);
+    window.addEventListener(EVENT_PERIODE_UPDATED, muatPeriode);
     window.addEventListener('storage', muatPenerima);
+    window.addEventListener('storage', muatPeriode);
     return () => {
       window.removeEventListener(EVENT_PENERIMA_UPDATED, muatPenerima);
       window.removeEventListener(EVENT_CALON_UPDATED, muatPenerima);
+      window.removeEventListener(EVENT_PERIODE_UPDATED, muatPeriode);
       window.removeEventListener('storage', muatPenerima);
+      window.removeEventListener('storage', muatPeriode);
     };
-  }, []);
+  }, [periode]);
 
   const opsiPeriodeTersedia = Array.from(
     new Set([
-      ...OPSI_PERIODE,
+      ...daftarPeriodeMaster,
       periode,
+      uploadPeriode,
       formData.periode,
-      ...dataMahasiswa.map((item) => normalisasiPeriode(item.periode)),
+      ...dataMahasiswa.map((item) => normalisasiTahunPeriode(item.periode)),
     ].filter(Boolean))
   );
+
+  const handleFileExcelChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    setUploadError('');
+    setUploadRows([]);
+    setUploadFileName('');
+
+    if (!file) return;
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[firstSheetName];
+      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, {
+        defval: '',
+      });
+
+      const parsedRows = rawRows
+        .map((row) => {
+          const nim = ambilNilaiKolom(row, ['nim']);
+          const nama = ambilNilaiKolom(row, ['namalengkap', 'nama', 'namamahasiswa']);
+          const semesterRaw = ambilNilaiKolom(row, ['semester', 'smt']);
+          const fakultasRaw = ambilNilaiKolom(row, ['fakultas', 'fak']).toUpperCase();
+          const prodiRaw = ambilNilaiKolom(row, ['programstudi', 'prodi', 'jurusan']);
+
+          const fakultas = prodiMapping[fakultasRaw] ? fakultasRaw : fakultasRaw || 'TEKNIK';
+          const prodi = prodiRaw || prodiMapping[fakultas]?.[0] || 'Informatika';
+          const semester = Number(String(semesterRaw).replace(/[^0-9]/g, '')) || 1;
+
+          return {
+            nim,
+            nama,
+            semester,
+            fakultas,
+            prodi,
+          };
+        })
+        .filter((r) => r.nim && r.nama);
+
+      if (parsedRows.length === 0) {
+        setUploadError('Tidak ada data valid (pastikan terdapat kolom NIM dan Nama Lengkap).');
+        return;
+      }
+
+      setUploadFileName(file.name);
+      setUploadRows(parsedRows);
+    } catch {
+      setUploadError('Gagal membaca file Excel. Pastikan format file .xlsx, .xls, atau .csv valid.');
+    }
+  };
+
+  const handleSimpanUploadExcel = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (uploadRows.length === 0) {
+      setUploadError('Pilih file Excel terlebih dahulu.');
+      return;
+    }
+
+    const periodeDipilih = normalisasiTahunPeriode(uploadPeriode || periode);
+
+    uploadRows.forEach((row) => {
+      if (NIM_DUMMY.has(row.nim)) return;
+      upsertPenerimaBeasiswa({
+        nim: row.nim,
+        nama: row.nama,
+        semester: row.semester,
+        fakultas: row.fakultas,
+        prodi: row.prodi,
+        beasiswa: uploadBeasiswa,
+        status: 'Penerima',
+        periode: periodeDipilih,
+      });
+    });
+
+    setDataMahasiswa(sinkronkanCalonPenerimaAktif());
+    setPeriode(periodeDipilih);
+    setCurrentPage(1);
+    setIsUploadOpen(false);
+    setUploadFileName('');
+    setUploadRows([]);
+    setUploadError('');
+  };
 
   const handleOpenDetail = (mhs: MahasiswaPenerima) => {
     setSelectedMhs(mhs);
@@ -224,7 +348,7 @@ export const DataPenerima: React.FC = () => {
       prodi: mhs.prodi,
       beasiswa: mhs.beasiswa,
       status: mhs.status,
-      periode: normalisasiPeriode(mhs.periode || periode)
+      periode: normalisasiTahunPeriode(mhs.periode || periode)
     });
     setActiveModal('edit');
   };
@@ -253,7 +377,7 @@ export const DataPenerima: React.FC = () => {
 
   const dataTerfilter = bersihkanDummyDanDuplikat(
     dataMahasiswa.filter((item) => {
-      const cocokPeriode = normalisasiPeriode(item.periode) === normalisasiPeriode(periode);
+      const cocokPeriode = normalisasiTahunPeriode(item.periode) === normalisasiTahunPeriode(periode);
       const cocokCari =
         item.nama.toLowerCase().includes(search.toLowerCase()) ||
         item.nim.includes(search);
@@ -274,14 +398,21 @@ export const DataPenerima: React.FC = () => {
       );
     })
   );
+
   const totalNimUnik = dataTerfilter.length;
+  const totalPages = Math.max(1, Math.ceil(totalNimUnik / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const dataHalaman = dataTerfilter.slice(
+    (safePage - 1) * ITEMS_PER_PAGE,
+    safePage * ITEMS_PER_PAGE
+  );
 
   const riwayatPenerimaLain = selectedMhs
     ? bersihkanDummyDanDuplikat(dataMahasiswa).filter(
         (m) =>
           m.nim.toLowerCase() === selectedMhs.nim.toLowerCase() &&
           !(
-            normalisasiPeriode(m.periode) === normalisasiPeriode(selectedMhs.periode) &&
+            normalisasiTahunPeriode(m.periode) === normalisasiTahunPeriode(selectedMhs.periode) &&
             m.beasiswa === selectedMhs.beasiswa
           )
       )
@@ -291,104 +422,49 @@ export const DataPenerima: React.FC = () => {
 
   return (
     <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+      <style>{`
+        @keyframes sibeoCardEnter {
+          0% {
+            opacity: 0;
+            transform: translateY(18px) scale(0.985);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+        .animate-card-enter {
+          opacity: 0;
+          animation: sibeoCardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+      `}</style>
 
       {/* SIDEBAR KIRI (TETAP / STILL) */}
-      <aside className="w-64 h-full bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0 overflow-hidden">
-        <div>
-          <div className="flex items-center gap-3 mb-6 px-2 pt-2">
-            <img
-              src="/logo.jpg"
-              alt="Logo Kampus"
-              className="w-9 h-9 object-contain rounded-lg shrink-0 bg-white p-0.5 shadow"
-            />
-            <div>
-              <span className="text-[10px] font-bold text-blue-300 tracking-wider uppercase block">
-                KEMAHASISWAAN
-              </span>
-              <span className="text-xs text-gray-400 block mt-0.5">Portal Manajemen</span>
-            </div>
-          </div>
-
-          <nav className="space-y-1 text-xs">
-            <a href="/biro/dashboard" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Dashboard
-            </a>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
-                className="w-full flex items-center justify-between px-5 py-2.5 bg-blue-600/30 text-blue-300 font-semibold rounded-lg text-left cursor-pointer"
-              >
-                <span>Data Beasiswa</span>
-                <span className="text-[10px]">{isBeasiswaOpen ? '▲' : '▼'}</span>
-              </button>
-
-              {isBeasiswaOpen && (
-                <div className="ml-5 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
-                  <a href="/biro/beasiswa/penerima" className="block py-1.5 px-3 text-xs text-blue-300 font-semibold bg-white/10 rounded-lg">
-                    Data Penerima
-                  </a>
-                  <a href="/biro/beasiswa/calon" className="block py-1.5 px-3 rounded-lg text-xs text-gray-300 hover:bg-white/20 hover:text-white hover:font-semibold transition">
-                    Data Calon Penerima
-                  </a>
-                </div>
-              )}
-            </div>
-
-            <a href="/biro/ormawa" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Data Ormawa
-            </a>
-            <a href="/biro/pengumuman" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Pengumuman
-            </a>
-
-            <a href="/biro/agenda-kegiatan" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Kegiatan
-            </a>
-
-            <a href="/biro/proposal" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Proposal &amp; Laporan
-            </a>
-            <a href="/biro/rekapitulasi" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Rekapitulasi
-            </a>
-            <a href="/biro/kelola-profil" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Kelola Profil
-            </a>
-            <a href="/biro/struktur" className="block px-5 py-2.5 text-gray-300 hover:bg-white/25 hover:text-white hover:font-semibold rounded-lg transition">
-              Struktur Kepengurusan
-            </a>
-          </nav>
-        </div>
-
-        <div className="pt-4 border-t border-gray-700/50">
-          <button
-            type="button"
-            onClick={() => setIsLogoutModalOpen(true)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition shadow-sm cursor-pointer"
-          >
-            <span>Logout</span>
-          </button>
-        </div>
-      </aside>
+      <SidebarBiro currentMenu="beasiswa-penerima" onLogout={handleLogout} />
 
       {/* AREA KONTEN UTAMA (HANYA BAGIAN INI YANG SCROLL VERTIKAL) */}
       <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
-        <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        {/* Header Breadcrumb, Periode & Tombol Upload Excel */}
+        <div
+          style={{ animationDelay: '0ms' }}
+          className="animate-card-enter mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+        >
           <div>
-            <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wide">BEASISWA / BASIS DATA</p>
+            <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">BEASISWA / BASIS DATA</p>
             <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Data Penerima</h1>
             <p className="text-xs text-gray-500 mt-0.5">Data mahasiswa penerima beasiswa, riwayat penerimaan, serta pengelolaan data.</p>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-gray-100 shadow-sm">
+            <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-2xl border border-gray-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
               <span className="text-xs font-bold text-gray-500">Periode:</span>
               <select
                 value={periode}
-                onChange={(e) => setPeriode(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-gray-800 outline-none cursor-pointer"
+                onChange={(e) => {
+                  setPeriode(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="bg-transparent text-xs font-bold text-gray-800 outline-none cursor-pointer"
               >
                 {opsiPeriodeTersedia.map((tahun) => (
                   <option key={tahun} value={tahun}>
@@ -397,127 +473,177 @@ export const DataPenerima: React.FC = () => {
                 ))}
               </select>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setUploadPeriode(periode);
+                setUploadError('');
+                setUploadFileName('');
+                setUploadRows([]);
+                setIsUploadOpen(true);
+              }}
+              className="px-4 py-2.5 bg-[#0B2545] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Upload Excel</span>
+            </button>
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm mb-6">
+        {/* Kartu Pencarian & Filter */}
+        <div
+          style={{ animationDelay: '80ms' }}
+          className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-6"
+        >
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div className="md:col-span-8">
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Cari Nama atau NIM Mahasiswa</label>
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Nama atau NIM..."
-                className="w-full px-4 py-2 border border-gray-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50/70"
-              />
+              <label className="block text-xs font-bold text-gray-800 mb-1.5">Cari Nama atau NIM Mahasiswa</label>
+              <div className="relative">
+                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Masukkan nama atau NIM..."
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-xs outline-none bg-gray-50/70"
+                />
+              </div>
             </div>
 
             <div className="md:col-span-4">
-              <label className="block text-xs font-semibold text-gray-700 mb-1.5">Filter</label>
+              <label className="block text-xs font-bold text-gray-800 mb-1.5">Filter</label>
               <div
                 onClick={() => setIsFilterOpen(true)}
-                className="w-full px-4 py-2 border border-gray-200 rounded-xl text-xs flex justify-between items-center cursor-pointer bg-gray-50/70 text-gray-600 hover:border-blue-400 transition"
+                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-xs flex justify-between items-center gap-2 cursor-pointer bg-gray-50/70 text-gray-600"
               >
-                <span className="truncate">
+                <span className="truncate font-medium">
                   {ringkasanFilter.length > 0
                     ? `Filter: ${ringkasanFilter.join(' · ')}`
-                    : 'Filter berdasarkan kriteria...'}
+                    : 'Semua kriteria'}
                 </span>
-                <span>🔍</span>
+                <SlidersHorizontal className="w-4 h-4 text-gray-500 shrink-0" />
               </div>
             </div>
           </div>
         </div>
 
-        <section className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm mb-24">
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-4">
+        {/* Kartu Daftar Mahasiswa */}
+        <section
+          style={{ animationDelay: '160ms' }}
+          className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-24"
+        >
+          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-5">
             <div>
               <h3 className="text-sm font-bold text-gray-900">Daftar mahasiswa</h3>
               <p className="text-[11px] text-gray-400 mt-0.5">Menampilkan data mahasiswa penerima beasiswa</p>
             </div>
-            <span className="text-xs bg-blue-50 text-blue-700 font-bold px-3 py-1 rounded-lg">
-              Total Penerima: {totalNimUnik} Mahasiswa
+            <span className="text-xs border border-gray-200 text-gray-800 font-bold px-3.5 py-1.5 rounded-xl self-start sm:self-auto">
+              Total Penerima: <span className="text-[#1B5299]">{totalNimUnik} Mahasiswa</span>
             </span>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-gray-50 text-gray-500 font-semibold uppercase text-[10px]">
+              <thead className="bg-gray-50/90 text-gray-500 font-semibold uppercase text-[10px] tracking-wider">
                 <tr>
-                  <th className="p-3">NIM</th>
-                  <th className="p-3">NAMA LENGKAP</th>
-                  <th className="p-3 text-center">SEMESTER</th>
-                  <th className="p-3">FAKULTAS</th>
-                  <th className="p-3">PROGRAM STUDI</th>
-                  <th className="p-3">BEASISWA AKTIF</th>
-                  <th className="p-3 text-center">KETERANGAN</th>
-                  <th className="p-3 text-center">AKSI</th>
+                  <th className="p-3.5 rounded-l-xl">NIM</th>
+                  <th className="p-3.5">NAMA LENGKAP</th>
+                  <th className="p-3.5 text-center">SEMESTER</th>
+                  <th className="p-3.5">FAKULTAS</th>
+                  <th className="p-3.5">PROGRAM STUDI</th>
+                  <th className="p-3.5">BEASISWA AKTIF</th>
+                  <th className="p-3.5 text-center">KETERANGAN</th>
+                  <th className="p-3.5 text-center rounded-r-xl">AKSI</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {dataTerfilter.map((item: MahasiswaPenerima) => (
-                  <tr key={item.id} className="hover:bg-gray-50 transition">
-                    <td className="p-3 text-gray-600 font-medium">{item.nim}</td>
-                    <td className="p-3 font-bold text-gray-900">{item.nama}</td>
-                    <td className="p-3 text-center text-gray-600">{item.semester}</td>
-                    <td className="p-3 text-gray-600">{item.fakultas}</td>
-                    <td className="p-3 text-gray-600">{item.prodi}</td>
-                    <td className="p-3 text-gray-600 font-medium">{item.beasiswa}</td>
-                    <td className="p-3 text-center">
-                      <span className={`px-3 py-1 rounded-full text-[10px] font-semibold ${
-                        item.status === 'Penerima' ? 'bg-emerald-100 text-emerald-700' :
-                        item.status === 'Mantan Penerima' ? 'bg-blue-100 text-blue-700' :
-                        'bg-red-100 text-red-600'
-                      }`}>
-                        {item.status}
-                      </span>
-                    </td>
-                    <td className="p-3 text-center">
-                      <div className="flex justify-center items-center gap-1.5">
-                        <button
-                          onClick={() => handleOpenDetail(item)}
-                          className="px-2.5 py-1 text-blue-600 hover:underline font-semibold text-xs cursor-pointer"
-                        >
-                          Detail
-                        </button>
-                        <button
-                          onClick={() => handleOpenEdit(item)}
-                          className="p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs transition cursor-pointer shadow-sm"
-                          title="Edit"
-                        >
-                          ✏️
-                        </button>
-                        <button
-                          onClick={() => handleOpenHapus(item)}
-                          className="p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs transition cursor-pointer shadow-sm"
-                          title="Hapus"
-                        >
-                          🗑️
-                        </button>
-                      </div>
+                {dataHalaman.length > 0 ? (
+                  dataHalaman.map((item: MahasiswaPenerima) => (
+                    <tr key={item.id}>
+                      <td className="p-3.5 font-mono text-gray-600 font-semibold">{item.nim}</td>
+                      <td className="p-3.5 font-bold text-gray-900">{item.nama}</td>
+                      <td className="p-3.5 text-center text-gray-600">{item.semester}</td>
+                      <td className="p-3.5 text-gray-600">{item.fakultas}</td>
+                      <td className="p-3.5 text-gray-600">{item.prodi}</td>
+                      <td className="p-3.5">
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700">
+                          {item.beasiswa}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-center">
+                        <span className={`px-3 py-1 rounded-full text-[10px] font-semibold ${
+                          item.status === 'Penerima' ? 'bg-emerald-100 text-emerald-700' :
+                          item.status === 'Mantan Penerima' ? 'bg-blue-100 text-blue-700' :
+                          'bg-red-100 text-red-600'
+                        }`}>
+                          {item.status}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-center">
+                        <div className="flex justify-center items-center gap-1.5">
+                          <button
+                            onClick={() => handleOpenDetail(item)}
+                            className="px-3 py-1.5 border border-gray-200 text-gray-700 rounded-lg font-semibold text-xs cursor-pointer"
+                          >
+                            Detail
+                          </button>
+                          <button
+                            onClick={() => handleOpenEdit(item)}
+                            className="p-1.5 bg-blue-600 text-white rounded-lg text-xs cursor-pointer shadow-sm"
+                            title="Edit"
+                          >
+                            ✏️
+                          </button>
+                          <button
+                            onClick={() => handleOpenHapus(item)}
+                            className="p-1.5 bg-red-600 text-white rounded-lg text-xs cursor-pointer shadow-sm"
+                            title="Hapus"
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={8} className="p-10 text-center">
+                      <p className="text-xs font-semibold text-gray-500">Belum ada data penerima beasiswa</p>
+                      <p className="text-[11px] text-gray-400 mt-0.5">
+                        Data mahasiswa penerima pada periode {periode} akan tampil di sini.
+                      </p>
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
 
           <div className="flex justify-between items-center mt-6 pt-4 border-t border-gray-100 text-xs text-gray-500">
-            <span>Halaman {currentPage} dari total data</span>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                className="w-8 h-8 bg-[#0B1E36] hover:bg-[#133763] text-white rounded-lg flex items-center justify-center cursor-pointer shadow-sm transition"
-              >
-                ◄
-              </button>
-              <button
-                onClick={() => setCurrentPage(p => p + 1)}
-                className="w-8 h-8 bg-[#0B1E36] hover:bg-[#133763] text-white rounded-lg flex items-center justify-center cursor-pointer shadow-sm transition"
-              >
-                ►
-              </button>
+            <span>Halaman {safePage} dari {totalPages}</span>
+            <div className="flex items-center gap-1.5">
+              {safePage > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="w-8 h-8 bg-[#0B1E36] text-white rounded-lg flex items-center justify-center cursor-pointer shadow-sm"
+                >
+                  ◄
+                </button>
+              )}
+              {safePage < totalPages && (
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="w-8 h-8 bg-[#0B1E36] text-white rounded-lg flex items-center justify-center cursor-pointer shadow-sm"
+                >
+                  ►
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -540,10 +666,102 @@ export const DataPenerima: React.FC = () => {
         </footer>
       </main>
 
+      {/* MODAL UPLOAD EXCEL */}
+      {isUploadOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-gray-200/80">
+            <div className="flex justify-between items-center px-6 py-4 bg-slate-50/70 border-b border-gray-200/80">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900">Upload Data Penerima (Excel)</h3>
+                <p className="text-[10px] text-gray-500">Semua baris akan dicatat otomatis dengan keterangan Penerima</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsUploadOpen(false)}
+                className="w-7 h-7 rounded-lg text-gray-400 flex items-center justify-center cursor-pointer"
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSimpanUploadExcel} className="p-6 space-y-4 text-xs">
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">Beasiswa Aktif</label>
+                <select
+                  value={uploadBeasiswa}
+                  onChange={(e) => setUploadBeasiswa(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer"
+                >
+                  <option value="KIP Kuliah">KIP Kuliah</option>
+                  <option value="VDMI">VDMI</option>
+                  <option value="Kebanksentralan">Kebanksentralan</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">Periode Penerimaan</label>
+                <select
+                  value={uploadPeriode}
+                  onChange={(e) => setUploadPeriode(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer"
+                >
+                  {opsiPeriodeTersedia.map((tahun) => (
+                    <option key={tahun} value={tahun}>
+                      {tahun}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-gray-700 mb-1">File Excel (.xlsx, .xls, .csv)</label>
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={handleFileExcelChange}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-gray-50/70 text-xs file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#0B2545] file:text-white cursor-pointer"
+                  required
+                />
+                <p className="text-[10px] text-gray-400 mt-1">
+                  Kolom yang dibaca: NIM, Nama Lengkap, Semester, Fakultas, Program Studi. Keterangan otomatis diisi <span className="font-semibold text-gray-600">Penerima</span>.
+                </p>
+              </div>
+
+              {uploadError && (
+                <p className="text-[11px] text-red-600 font-medium">{uploadError}</p>
+              )}
+
+              {uploadRows.length > 0 && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px]">
+                  File <span className="font-bold">{uploadFileName}</span> terbaca: <span className="font-bold">{uploadRows.length}</span> nama mahasiswa siap dicatat sebagai <span className="font-bold">Penerima</span> ({uploadBeasiswa}).
+                </div>
+              )}
+
+              <div className="flex justify-between items-center pt-4 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setIsUploadOpen(false)}
+                  className="px-5 py-2 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-[#1B5299] text-white text-xs font-semibold rounded-xl cursor-pointer"
+                >
+                  Simpan Data Excel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* MODAL DETAIL */}
       {isDetailOpen && selectedMhs && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="animate-card-enter bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-start border-b border-gray-100 pb-3">
               <div>
                 <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">INFORMASI &amp; RIWAYAT</p>
@@ -552,7 +770,7 @@ export const DataPenerima: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsDetailOpen(false)}
-                className="text-gray-400 hover:text-gray-600 font-bold text-xs cursor-pointer"
+                className="text-gray-400 font-bold text-xs cursor-pointer"
               >
                 ✕
               </button>
@@ -601,7 +819,7 @@ export const DataPenerima: React.FC = () => {
               </div>
               <div className="p-3 rounded-xl border border-gray-100 bg-white">
                 <p className="text-[10px] font-semibold text-gray-400 uppercase">Periode Tercatat</p>
-                <p className="font-bold text-gray-800 mt-0.5">{normalisasiPeriode(selectedMhs.periode)}</p>
+                <p className="font-bold text-gray-800 mt-0.5">{normalisasiTahunPeriode(selectedMhs.periode)}</p>
               </div>
             </div>
 
@@ -613,7 +831,7 @@ export const DataPenerima: React.FC = () => {
                 <div>
                   <p className="font-bold text-xs text-gray-900">{selectedMhs.beasiswa}</p>
                   <p className="text-[10px] text-gray-500 mt-0.5">
-                    Periode {normalisasiPeriode(selectedMhs.periode)} · Status:{' '}
+                    Periode {normalisasiTahunPeriode(selectedMhs.periode)} · Status:{' '}
                     <span className="font-semibold text-gray-700">{selectedMhs.status}</span>
                   </p>
                 </div>
@@ -650,7 +868,7 @@ export const DataPenerima: React.FC = () => {
                       <div>
                         <p className="font-bold text-gray-800">{r.beasiswa}</p>
                         <p className="text-[10px] text-gray-500">
-                          Data Penerima · Periode {normalisasiPeriode(r.periode)} · Semester {r.semester}
+                          Data Penerima · Periode {normalisasiTahunPeriode(r.periode)} · Semester {r.semester}
                         </p>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 shrink-0">
@@ -669,7 +887,7 @@ export const DataPenerima: React.FC = () => {
                           {c.mendaftarBeasiswa || 'Beasiswa'}
                         </p>
                         <p className="text-[10px] text-gray-500">
-                          Riwayat Pendaftaran · Periode {normalisasiPeriode(c.periode)}
+                          Riwayat Pendaftaran · Periode {normalisasiTahunPeriode(c.periode)}
                         </p>
                       </div>
                       <span
@@ -693,7 +911,7 @@ export const DataPenerima: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsDetailOpen(false)}
-                className="px-5 py-2 bg-[#1B5299] hover:bg-[#15417a] text-white rounded-lg font-semibold text-xs cursor-pointer transition"
+                className="px-5 py-2 bg-[#1B5299] text-white rounded-lg font-semibold text-xs cursor-pointer"
               >
                 Tutup
               </button>
@@ -705,10 +923,10 @@ export const DataPenerima: React.FC = () => {
       {/* MODAL EDIT DATA */}
       {activeModal === 'edit' && selectedMhs && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6">
+          <div className="animate-card-enter bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6">
             <div className="flex justify-between items-center pb-4 border-b border-gray-100">
               <h3 className="text-sm font-bold text-gray-900">Edit Data Penerima</h3>
-              <button onClick={() => setActiveModal(null)} className="text-gray-400 hover:text-gray-600 font-bold text-sm cursor-pointer">✕</button>
+              <button onClick={() => setActiveModal(null)} className="text-gray-400 font-bold text-sm cursor-pointer">✕</button>
             </div>
 
             <form onSubmit={(e) => {
@@ -718,7 +936,7 @@ export const DataPenerima: React.FC = () => {
                 ...formData,
                 semester: Number(formData.semester) || selectedMhs.semester,
                 status: formData.status as MahasiswaPenerima['status'],
-                periode: normalisasiPeriode(formData.periode || periode),
+                periode: normalisasiTahunPeriode(formData.periode || periode),
               });
               setDataMahasiswa(sinkronkanCalonPenerimaAktif());
               setActiveModal(null);
@@ -789,7 +1007,7 @@ export const DataPenerima: React.FC = () => {
       {/* MODAL HAPUS */}
       {activeModal === 'hapus' && selectedMhs && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center">
+          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center">
             <div className="my-4 flex justify-center">
               <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center text-red-500 text-3xl font-extrabold border-4 border-red-200">!</div>
             </div>
@@ -810,13 +1028,13 @@ export const DataPenerima: React.FC = () => {
       {/* MODAL FILTER */}
       {isFilterOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4 border border-gray-100">
+          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4 border border-gray-100">
             <div className="flex justify-between items-center border-b border-gray-100 pb-3">
               <div>
                 <h3 className="text-sm font-bold text-gray-900">Filter Data Penerima</h3>
                 <p className="text-[11px] text-gray-400">Pilih satu atau beberapa kriteria sekaligus</p>
               </div>
-              <button type="button" onClick={() => setIsFilterOpen(false)} className="text-gray-400 hover:text-gray-600 font-bold text-xs cursor-pointer">✕</button>
+              <button type="button" onClick={() => setIsFilterOpen(false)} className="text-gray-400 font-bold text-xs cursor-pointer">✕</button>
             </div>
 
             <div className="space-y-3 text-xs">
@@ -828,7 +1046,7 @@ export const DataPenerima: React.FC = () => {
                     setFilterState({ ...filterState, beasiswa: e.target.value });
                     setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer"
                 >
                   <option value="">Semua Beasiswa</option>
                   <option value="KIP Kuliah">KIP Kuliah</option>
@@ -845,7 +1063,7 @@ export const DataPenerima: React.FC = () => {
                     setFilterState({ ...filterState, fakultas: e.target.value, prodi: '' });
                     setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer"
                 >
                   <option value="">Semua Fakultas</option>
                   {Object.keys(prodiMapping).map((f: string) => (
@@ -862,7 +1080,7 @@ export const DataPenerima: React.FC = () => {
                     setFilterState({ ...filterState, prodi: e.target.value });
                     setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer"
                 >
                   <option value="">Semua Program Studi</option>
                   {availableProdi.map((p: string) => (
@@ -879,7 +1097,7 @@ export const DataPenerima: React.FC = () => {
                     setFilterState({ ...filterState, statusMahasiswa: e.target.value });
                     setCurrentPage(1);
                   }}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer"
                 >
                   <option value="">Semua Status</option>
                   <option value="Penerima">Penerima</option>
@@ -893,48 +1111,16 @@ export const DataPenerima: React.FC = () => {
               <button
                 type="button"
                 onClick={handleResetFilter}
-                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer transition"
+                className="px-4 py-2 bg-gray-100 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer"
               >
                 Reset
               </button>
               <button
                 type="button"
                 onClick={() => setIsFilterOpen(false)}
-                className="px-5 py-2 bg-[#1B5299] hover:bg-[#15417a] text-white text-xs font-semibold rounded-xl cursor-pointer transition"
+                className="px-5 py-2 bg-[#1B5299] text-white text-xs font-semibold rounded-xl cursor-pointer"
               >
                 Selesai
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================= MODAL KONFIRMASI LOGOUT ================= */}
-      {isLogoutModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center animate-in fade-in zoom-in duration-200 border border-gray-100">
-            <div className="my-3 flex justify-center">
-              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
-                🚪
-              </div>
-            </div>
-            <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
-            <p className="text-xs text-gray-500 mb-5 px-2">
-              Apakah Anda yakin ingin keluar dari sesi admin <br />
-              <span className="font-bold text-gray-800">Biro Kemahasiswaan SI-BEO</span>?
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={() => setIsLogoutModalOpen(false)}
-                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
-              >
-                Batal
-              </button>
-              <button
-                onClick={handleLogout}
-                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
-              >
-                Ya, Keluar
               </button>
             </div>
           </div>

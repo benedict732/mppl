@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronDown, GraduationCap, Users } from 'lucide-react';
+import { SidebarBiro } from './components/SidebarBiro';
 import { endSession } from '../../utils/authStorage';
 import {
   ambilSemuaProfilBeasiswa,
@@ -10,15 +12,47 @@ import type { ProfilBeasiswaItem, ProfilOrmawaItem, StatusPendaftaranBeasiswa } 
 
 type JenisTab = 'beasiswa' | 'ormawa';
 
-const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
-const labelClass = 'mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500';
+const inputClass =
+  'w-full rounded-xl border border-slate-300 bg-slate-50/90 px-3.5 py-2.5 text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none transition-colors focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15';
+const selectClass =
+  'w-full appearance-none rounded-xl border border-slate-300 bg-slate-50/90 pl-3.5 pr-9 py-2.5 text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none transition-colors focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer';
+const labelClass = 'mb-1.5 block text-[11px] font-bold text-gray-700';
+
+const normalisasiNamaBeasiswa = (nama: string): string => {
+  const bersih = nama.trim();
+  const lower = bersih.toLowerCase();
+  if (lower === 'kip' || lower === 'kip kuliah' || lower === 'program indonesia pintar') {
+    return 'Program Indonesia Pintar';
+  }
+  if (lower === 'vdmi' || lower === 'van deventer-maas indonesia') {
+    return 'Van Deventer-Maas Indonesia';
+  }
+  if (
+    lower === 'beasiswa kebanksentralan' ||
+    lower === 'kebanksentralan' ||
+    lower === 'program bantuan kebanksentralan'
+  ) {
+    return 'Program Bantuan Kebanksentralan';
+  }
+  return bersih;
+};
+
+const urutkanOrmawa = (items: ProfilOrmawaItem[]): ProfilOrmawaItem[] => {
+  const prioritas = (item: ProfilOrmawaItem): number => {
+    const nama = item.nama.trim().toUpperCase();
+    const role = item.pemilikRole.trim().toUpperCase();
+    if (nama.includes('MPM') || role === 'MPM') return 0;
+    if (nama.includes('BEM') || role === 'BEM') return 1;
+    return 2;
+  };
+  return [...items].sort((a, b) => prioritas(a) - prioritas(b));
+};
 
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <label className="block"><span className={labelClass}>{label}</span>{children}</label>
 );
 
 const KelolaProfil: React.FC = () => {
-  const [isBeasiswaOpen, setIsBeasiswaOpen] = useState(false);
   const [tab, setTab] = useState<JenisTab>('beasiswa');
   const [beasiswa, setBeasiswa] = useState<ProfilBeasiswaItem[]>([]);
   const [ormawa, setOrmawa] = useState<ProfilOrmawaItem[]>([]);
@@ -27,13 +61,15 @@ const KelolaProfil: React.FC = () => {
   const [formOrmawa, setFormOrmawa] = useState<ProfilOrmawaItem | null>(null);
   const [pesan, setPesan] = useState('');
   const [error, setError] = useState('');
-  const [logoutOpen, setLogoutOpen] = useState(false);
 
   const daftarAktif = useMemo(() => tab === 'beasiswa' ? beasiswa : ormawa, [tab, beasiswa, ormawa]);
 
   const muatData = () => {
-    const daftarBeasiswa = ambilSemuaProfilBeasiswa();
-    const daftarOrmawa = ambilSemuaProfilOrmawa();
+    const daftarBeasiswa = ambilSemuaProfilBeasiswa().map((item) => ({
+      ...item,
+      nama: normalisasiNamaBeasiswa(item.nama),
+    }));
+    const daftarOrmawa = urutkanOrmawa(ambilSemuaProfilOrmawa());
     setBeasiswa(daftarBeasiswa);
     setOrmawa(daftarOrmawa);
     return { daftarBeasiswa, daftarOrmawa };
@@ -48,7 +84,11 @@ const KelolaProfil: React.FC = () => {
   useEffect(() => {
     const item = daftarAktif.find((profil) => profil.id === selectedId);
     if (tab === 'beasiswa') {
-      setFormBeasiswa(item?.jenis === 'beasiswa' ? { ...item, persyaratan: [...item.persyaratan] } : null);
+      setFormBeasiswa(
+        item?.jenis === 'beasiswa'
+          ? { ...item, nama: normalisasiNamaBeasiswa(item.nama), persyaratan: [...item.persyaratan] }
+          : null
+      );
     } else {
       setFormOrmawa(item?.jenis === 'ormawa' ? { ...item, misi: [...item.misi], mediaSosial: [...item.mediaSosial], struktur: { ...item.struktur, koordinator: [...item.struktur.koordinator] } } : null);
     }
@@ -70,12 +110,39 @@ const KelolaProfil: React.FC = () => {
     window.location.href = '/biro/login';
   };
 
+  const handleUploadLogoOrmawa = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const namaLower = file.name.toLowerCase();
+    const tipeValid = file.type === 'image/jpeg' || file.type === 'image/jpg';
+    const ekstensiValid = namaLower.endsWith('.jpg') || namaLower.endsWith('.jpeg');
+
+    if (!tipeValid && !ekstensiValid) {
+      setError('Logo organisasi harus berupa gambar berformat JPG atau JPEG.');
+      setPesan('');
+      event.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        updateOrmawa('logoUrl', reader.result);
+        setError('');
+      }
+    };
+    reader.readAsDataURL(file);
+    event.target.value = '';
+  };
+
   const simpanBeasiswa = (event: React.FormEvent) => {
     event.preventDefault();
     if (!formBeasiswa) return;
     try {
+      const namaNorm = normalisasiNamaBeasiswa(formBeasiswa.nama);
       const updated = perbaruiProfilBeasiswa(formBeasiswa.id, {
-        nama: formBeasiswa.nama,
+        nama: namaNorm,
         penyelenggara: formBeasiswa.penyelenggara,
         tentang: formBeasiswa.tentang,
         persyaratan: formBeasiswa.persyaratan.map((item) => item.trim()).filter(Boolean),
@@ -83,8 +150,9 @@ const KelolaProfil: React.FC = () => {
         tautanResmi: formBeasiswa.tautanResmi,
         statusPendaftaran: formBeasiswa.statusPendaftaran,
       });
-      setBeasiswa((current) => current.map((item) => item.id === updated.id ? updated : item));
-      setFormBeasiswa(updated);
+      const updatedNorm = { ...updated, nama: normalisasiNamaBeasiswa(updated.nama) };
+      setBeasiswa((current) => current.map((item) => item.id === updatedNorm.id ? updatedNorm : item));
+      setFormBeasiswa(updatedNorm);
       setPesan('Profil beasiswa berhasil diperbarui.');
       setError('');
     } catch (err) {
@@ -114,7 +182,9 @@ const KelolaProfil: React.FC = () => {
         nomorKontak: formOrmawa.nomorKontak,
         mediaSosial: formOrmawa.mediaSosial.map((item) => item.trim()).filter(Boolean),
       });
-      setOrmawa((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setOrmawa((current) =>
+        urutkanOrmawa(current.map((item) => item.id === updated.id ? updated : item))
+      );
       setFormOrmawa(updated);
       setPesan('Profil Ormawa berhasil diperbarui.');
       setError('');
@@ -132,164 +202,78 @@ const KelolaProfil: React.FC = () => {
   };
 
   return (
-    <div className="h-screen bg-[#F4F7FC] flex font-sans text-slate-800 relative overflow-hidden">
+    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+      <style>{`
+        @keyframes sibeoCardEnter {
+          0% {
+            opacity: 0;
+            transform: translateY(18px) scale(0.985);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+        .animate-card-enter {
+          opacity: 0;
+          animation: sibeoCardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+      `}</style>
 
-      {/* SIDEBAR TETAP (STILL) TANPA SCROLLBAR */}
-      <aside className="w-64 h-full bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0 overflow-hidden">
-        <div>
-          <div className="mb-7 flex items-center gap-3 px-2 pt-2">
-            <img
-              src="/logo.jpg"
-              alt="Logo Kampus"
-              className="h-9 w-9 shrink-0 rounded-lg bg-white p-0.5 object-contain shadow"
-            />
-            <div>
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-blue-300">
-                KEMAHASISWAAN
-              </span>
-              <span className="mt-0.5 block text-xs text-slate-400">Portal Manajemen</span>
-            </div>
-          </div>
-
-          <nav className="space-y-1 text-xs">
-            <a
-              href="/biro/dashboard"
-              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
-            >
-              Dashboard
-            </a>
-
-            {/* ACCORDION DATA BEASISWA */}
-            <div>
-              <button
-                type="button"
-                onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
-                className="flex w-full cursor-pointer items-center justify-between rounded-lg px-5 py-2.5 text-left text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
-              >
-                <span>Data Beasiswa</span>
-                <span className="text-[10px]">{isBeasiswaOpen ? '▲' : '▼'}</span>
-              </button>
-
-              {isBeasiswaOpen && (
-                <div className="ml-5 mt-1 space-y-1 border-l border-blue-400/30 pl-3">
-                  <a
-                    href="/biro/beasiswa/penerima"
-                    className="block rounded-lg py-1.5 px-3 text-xs text-slate-300 transition hover:bg-white/20 hover:text-white hover:font-semibold"
-                  >
-                    Data Penerima
-                  </a>
-                  <a
-                    href="/biro/beasiswa/calon"
-                    className="block rounded-lg py-1.5 px-3 text-xs text-slate-300 transition hover:bg-white/20 hover:text-white hover:font-semibold"
-                  >
-                    Data Calon Penerima
-                  </a>
-                </div>
-              )}
-            </div>
-
-            <a
-              href="/biro/ormawa"
-              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
-            >
-              Data Ormawa
-            </a>
-
-            <a
-              href="/biro/pengumuman"
-              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
-            >
-              Pengumuman
-            </a>
-
-            <a
-              href="/biro/agenda-kegiatan"
-              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
-            >
-              Kegiatan
-            </a>
-
-            <a
-              href="/biro/proposal"
-              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
-            >
-              Proposal &amp; Laporan
-            </a>
-
-            <a
-              href="/biro/rekapitulasi"
-              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
-            >
-              Rekapitulasi
-            </a>
-
-            <a
-              href="/biro/kelola-profil"
-              className="block rounded-lg bg-blue-600/30 px-5 py-2.5 font-semibold text-blue-200 transition"
-            >
-              Kelola Profil
-            </a>
-
-            <a
-              href="/biro/struktur"
-              className="block rounded-lg px-5 py-2.5 text-slate-300 transition hover:bg-white/25 hover:text-white hover:font-semibold"
-            >
-              Struktur Kepengurusan
-            </a>
-          </nav>
-        </div>
-
-        <div className="mt-6 border-t border-gray-700/50 pt-4">
-          <button
-            type="button"
-            onClick={() => setLogoutOpen(true)}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-red-700"
-          >
-            <span>Logout</span>
-          </button>
-        </div>
-      </aside>
+      {/* SIDEBAR TETAP (STILL) */}
+      <SidebarBiro currentMenu="kelola-profil" onLogout={handleLogout} />
 
       {/* AREA KONTEN UTAMA (HANYA BAGIAN INI YANG SCROLL VERTIKAL) */}
-      <main className="min-w-0 flex-1 h-full overflow-y-auto p-5 md:p-8 flex flex-col">
-        <div className="mb-6">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+      <main className="min-w-0 flex-1 h-full overflow-y-auto p-6 md:p-8 flex flex-col">
+        <div
+          style={{ animationDelay: '0ms' }}
+          className="animate-card-enter mb-6"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
             MANAJEMEN KONTEN / PROFIL
           </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Kelola Profil</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="mt-0.5 text-2xl font-bold text-gray-900">Kelola Profil</h1>
+          <p className="mt-0.5 text-xs text-gray-500">
             Perbarui profil Beasiswa dan Ormawa yang ditampilkan kepada Visitor. Profil tidak dapat dihapus.
           </p>
         </div>
 
-        <div className="mb-5 flex flex-wrap gap-2">
+        <div
+          style={{ animationDelay: '80ms' }}
+          className="animate-card-enter mb-5 flex flex-wrap gap-2.5"
+        >
           <button
             type="button"
             onClick={() => pilihTab('beasiswa')}
-            className={`cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+            className={`cursor-pointer rounded-xl px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
               tab === 'beasiswa'
-                ? 'bg-blue-700 text-white shadow'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                ? 'bg-[#1B5299] text-white shadow-sm'
+                : 'border border-gray-200/80 bg-white text-gray-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
             }`}
           >
-            🎓 Profil Beasiswa
+            <GraduationCap className="w-4 h-4" />
+            <span>Profil Beasiswa</span>
           </button>
           <button
             type="button"
             onClick={() => pilihTab('ormawa')}
-            className={`cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+            className={`cursor-pointer rounded-xl px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
               tab === 'ormawa'
-                ? 'bg-blue-700 text-white shadow'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                ? 'bg-[#1B5299] text-white shadow-sm'
+                : 'border border-gray-200/80 bg-white text-gray-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
             }`}
           >
-            👥 Profil Ormawa
+            <Users className="w-4 h-4" />
+            <span>Profil Ormawa</span>
           </button>
         </div>
 
-        <div className="mb-24 grid grid-cols-1 items-start gap-5 xl:grid-cols-[280px_minmax(0,1fr)]">
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="mb-3 text-sm font-bold text-slate-800">
+        <div
+          style={{ animationDelay: '160ms' }}
+          className="animate-card-enter mb-24 grid grid-cols-1 items-start gap-6 xl:grid-cols-[290px_minmax(0,1fr)]"
+        >
+          <section className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+            <h2 className="mb-3 text-sm font-bold text-gray-900">
               Daftar {tab === 'beasiswa' ? 'Program Beasiswa' : 'Organisasi'}
             </h2>
             <div className="space-y-2">
@@ -298,41 +282,41 @@ const KelolaProfil: React.FC = () => {
                   key={item.id}
                   type="button"
                   onClick={() => setSelectedId(item.id)}
-                  className={`w-full cursor-pointer rounded-xl border p-3 text-left text-sm transition ${
+                  className={`w-full cursor-pointer rounded-xl border p-3.5 text-left text-xs transition-colors ${
                     selectedId === item.id
-                      ? 'border-blue-500 bg-blue-50 text-blue-800'
-                      : 'border-slate-100 bg-slate-50 text-slate-700 hover:border-slate-300'
+                      ? 'border-[#1B5299] bg-blue-50/70 text-[#1B5299]'
+                      : 'border-slate-200/80 bg-slate-50/70 text-gray-800'
                   }`}
                 >
-                  <span className="block font-semibold">{item.nama}</span>
-                  <span className="mt-1 block text-[11px] text-slate-500">
+                  <span className="block font-bold">{item.nama}</span>
+                  <span className="mt-1 block text-[11px] font-medium text-gray-500">
                     {item.jenis === 'beasiswa' ? item.statusPendaftaran : item.pemilikRole.toUpperCase()}
                   </span>
                 </button>
               ))}
             </div>
-            <p className="mt-4 text-[11px] leading-relaxed text-slate-400">
+            <p className="mt-4 text-[11px] leading-relaxed text-gray-400">
               Pilih profil untuk mengubah informasi. Identitas profil dan riwayat pembuatannya tetap dipertahankan.
             </p>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+          <section className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
             {pesan && (
-              <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+              <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700">
                 {pesan}
               </div>
             )}
             {error && (
-              <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
                 {error}
               </div>
             )}
 
             {tab === 'beasiswa' && formBeasiswa && (
               <form onSubmit={simpanBeasiswa} className="space-y-5">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">Informasi Profil Beasiswa</h2>
-                  <p className="text-xs text-slate-500">
+                <div className="border-b border-gray-100 pb-4">
+                  <h2 className="text-base font-bold text-gray-900">Informasi Profil Beasiswa</h2>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
                     Perubahan akan memperbarui profil program yang sama.
                   </p>
                 </div>
@@ -354,17 +338,20 @@ const KelolaProfil: React.FC = () => {
                     />
                   </Field>
                   <Field label="Status Pendaftaran">
-                    <select
-                      className={inputClass}
-                      value={formBeasiswa.statusPendaftaran}
-                      onChange={(e) =>
-                        updateBeasiswa('statusPendaftaran', e.target.value as StatusPendaftaranBeasiswa)
-                      }
-                    >
-                      <option>Belum Dibuka</option>
-                      <option>Dibuka</option>
-                      <option>Ditutup</option>
-                    </select>
+                    <div className="relative">
+                      <select
+                        className={selectClass}
+                        value={formBeasiswa.statusPendaftaran}
+                        onChange={(e) =>
+                          updateBeasiswa('statusPendaftaran', e.target.value as StatusPendaftaranBeasiswa)
+                        }
+                      >
+                        <option>Belum Dibuka</option>
+                        <option>Dibuka</option>
+                        <option>Ditutup</option>
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
                   </Field>
                   <Field label="Tautan Resmi">
                     <input
@@ -401,10 +388,10 @@ const KelolaProfil: React.FC = () => {
                     onChange={(e) => updateBeasiswa('benefit', e.target.value)}
                   />
                 </Field>
-                <div className="flex justify-end border-t border-slate-100 pt-4">
+                <div className="flex justify-end border-t border-gray-200/80 pt-4">
                   <button
                     type="submit"
-                    className="cursor-pointer rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800"
+                    className="cursor-pointer rounded-xl bg-[#1B5299] px-5 py-2.5 text-xs font-semibold text-white shadow-sm"
                   >
                     Simpan Perubahan
                   </button>
@@ -414,9 +401,9 @@ const KelolaProfil: React.FC = () => {
 
             {tab === 'ormawa' && formOrmawa && (
               <form onSubmit={simpanOrmawa} className="space-y-5">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">Informasi Profil Ormawa</h2>
-                  <p className="text-xs text-slate-500">
+                <div className="border-b border-gray-100 pb-4">
+                  <h2 className="text-base font-bold text-gray-900">Informasi Profil Ormawa</h2>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
                     Profil {formOrmawa.nama} · Pemilik: {formOrmawa.pemilikRole.toUpperCase()}
                   </p>
                 </div>
@@ -429,13 +416,12 @@ const KelolaProfil: React.FC = () => {
                       required
                     />
                   </Field>
-                  <Field label="URL Logo Organisasi">
+                  <Field label="Logo Organisasi (JPG / JPEG)">
                     <input
-                      type="url"
-                      className={inputClass}
-                      value={formOrmawa.logoUrl}
-                      onChange={(e) => updateOrmawa('logoUrl', e.target.value)}
-                      placeholder="https://..."
+                      type="file"
+                      accept=".jpg,.jpeg,image/jpeg"
+                      onChange={handleUploadLogoOrmawa}
+                      className={`${inputClass} file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-gray-800`}
                     />
                   </Field>
                 </div>
@@ -463,8 +449,8 @@ const KelolaProfil: React.FC = () => {
                     onChange={(e) => updateOrmawa('misi', e.target.value.split('\n'))}
                   />
                 </Field>
-                <div className="rounded-xl border border-slate-200 p-4">
-                  <h3 className="mb-3 text-sm font-bold">Struktur Organisasi</h3>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                  <h3 className="mb-3 text-xs font-bold text-gray-900">Struktur Organisasi</h3>
                   <div className="grid gap-4 md:grid-cols-2">
                     <Field label="Ketua">
                       <input
@@ -555,10 +541,10 @@ const KelolaProfil: React.FC = () => {
                     placeholder="https://instagram.com/..."
                   />
                 </Field>
-                <div className="flex justify-end border-t border-slate-100 pt-4">
+                <div className="flex justify-end border-t border-gray-200/80 pt-4">
                   <button
                     type="submit"
-                    className="cursor-pointer rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800"
+                    className="cursor-pointer rounded-xl bg-[#1B5299] px-5 py-2.5 text-xs font-semibold text-white shadow-sm"
                   >
                     Simpan Perubahan
                   </button>
@@ -567,7 +553,7 @@ const KelolaProfil: React.FC = () => {
             )}
 
             {((tab === 'beasiswa' && !formBeasiswa) || (tab === 'ormawa' && !formOrmawa)) && (
-              <p className="py-10 text-center text-sm text-slate-500">
+              <p className="py-10 text-center text-xs text-gray-500">
                 Belum ada profil yang dapat ditampilkan.
               </p>
             )}
@@ -591,39 +577,6 @@ const KelolaProfil: React.FC = () => {
           </div>
         </footer>
       </main>
-
-      {logoutOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-2xl">
-            <div className="my-3 flex justify-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full border-4 border-red-50 bg-red-100 text-2xl font-black text-red-600">
-                🚪
-              </div>
-            </div>
-            <h4 className="mb-1 text-base font-bold text-gray-900">Konfirmasi Keluar</h4>
-            <p className="mb-5 px-2 text-xs text-gray-500">
-              Apakah Anda yakin ingin keluar dari sesi admin{' '}
-              <strong className="text-gray-800">Biro Kemahasiswaan SI-BEO</strong>?
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setLogoutOpen(false)}
-                className="cursor-pointer rounded-xl border border-gray-300 py-2.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="cursor-pointer rounded-xl bg-red-600 py-2.5 text-xs font-semibold text-white shadow transition hover:bg-red-700"
-              >
-                Ya, Keluar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
