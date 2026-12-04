@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Plus,
   Megaphone,
   FilePenLine,
   X,
@@ -8,6 +7,8 @@ import {
   Image as ImageIcon,
   Upload,
   Trash2,
+  SquarePen,
+  AlertTriangle,
 } from 'lucide-react';
 import type { KategoriPengumuman, PengumumanItem, RoleOrmawa } from '../../types/pengumuman';
 import {
@@ -284,7 +285,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
           onClick={bukaBuat}
           className="px-4 py-2.5 bg-[#0B2545] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2"
         >
-          <Plus className="w-3.5 h-3.5" />
+          <Megaphone className="w-3.5 h-3.5" />
           <span>Buat Pengumuman</span>
         </button>
       </div>
@@ -375,7 +376,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                   <p className="text-[10px] text-gray-400">Terakhir diedit: {waktuID(item.diperbaruiPada)}</p>
                 </div>
 
-                <div className="flex flex-wrap justify-between items-center gap-2 border-t border-gray-100 pt-3 mt-3">
+                <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-3 mt-3">
                   <button
                     type="button"
                     onClick={() => { setSelected(item); setModal('detail'); }}
@@ -383,21 +384,24 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                   >
                     Selengkapnya
                   </button>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 ml-auto">
                     <button
                       type="button"
                       onClick={() => bukaEdit(item)}
-                      className="px-2.5 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold cursor-pointer shadow-sm"
+                      className="w-8 h-8 inline-flex items-center justify-center bg-[#0F294A]/10 hover:bg-[#0F294A] text-[#0F294A] hover:text-amber-300 border border-[#0F294A]/20 hover:border-[#0F294A] rounded-xl transition-all duration-200 cursor-pointer"
+                      title="Edit Pengumuman"
+                      aria-label="Edit Pengumuman"
                     >
-                      Edit
+                      <SquarePen className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
                       onClick={() => { setSelected(item); setError(''); setModal('hapus'); }}
-                      className="p-1.5 bg-red-600 text-white rounded-lg text-xs cursor-pointer shadow-sm"
+                      className="w-8 h-8 inline-flex items-center justify-center bg-rose-500/12 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-400/30 hover:border-rose-600 rounded-xl transition-all duration-200 cursor-pointer"
                       title="Hapus Pengumuman"
+                      aria-label="Hapus Pengumuman"
                     >
-                      🗑️
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -888,25 +892,27 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
       {/* MODAL HAPUS PENGUMUMAN */}
       {modal === 'hapus' && selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center">
-            <div className="my-4 flex justify-center">
-              <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center text-red-500 text-3xl font-extrabold border-4 border-red-200">!</div>
+          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center border border-gray-100">
+            <div className="my-3 flex justify-center">
+              <div className="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-400/25 flex items-center justify-center text-rose-600">
+                <AlertTriangle className="w-7 h-7" />
+              </div>
             </div>
             <h4 className="text-sm font-bold text-gray-900 mb-1">Hapus pengumuman ini?</h4>
-            <p className="text-[11px] text-gray-400 mb-4">{selected.judul}</p>
+            <p className="text-[11px] text-gray-500 mb-4">{selected.judul}</p>
             {error && <p className="text-xs text-red-600 mb-3">{error}</p>}
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer"
+                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleDelete}
-                className="py-2.5 bg-red-600 text-white text-xs font-semibold rounded-xl cursor-pointer"
+                className="py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors cursor-pointer"
               >
                 Hapus
               </button>

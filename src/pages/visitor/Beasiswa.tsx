@@ -2,6 +2,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ambilSemuaProfilBeasiswa } from '../../utils/profilStorage';
 
+const tampilkanPenyelenggaraBeasiswa = (namaBeasiswa: string, penyelenggara: string): string => {
+  const namaLower = namaBeasiswa.trim().toLowerCase();
+  const bersih = penyelenggara.trim();
+  if (
+    namaLower === 'kip' ||
+    namaLower === 'kip kuliah' ||
+    namaLower === 'program indonesia pintar' ||
+    /kemendik/i.test(bersih)
+  ) {
+    return 'Pemerintah Republik Indonesia';
+  }
+  return penyelenggara;
+};
+
 const Beasiswa: React.FC = () => {
   const daftarBeasiswa = ambilSemuaProfilBeasiswa();
   const [isCursorInside, setIsCursorInside] = useState(false);
@@ -324,7 +338,7 @@ const Beasiswa: React.FC = () => {
                     {item.nama}
                   </h3>
                   <p className="text-[11px] text-gray-400 font-medium mb-3">
-                    Penyelenggara: {item.penyelenggara}
+                    Penyelenggara: {tampilkanPenyelenggaraBeasiswa(item.nama, item.penyelenggara)}
                   </p>
                   <p className="text-xs text-gray-600 leading-relaxed line-clamp-4">
                     {item.tentang}

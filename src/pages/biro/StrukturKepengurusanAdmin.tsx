@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { SidebarBiro } from './components/SidebarBiro';
 
-type JenisStruktur = 'ormawa' | 'biro';
 type OrmawaStruktur = 'BEM' | 'BPM' | 'MPM';
-type TipeTambahBiro = 'inti' | 'unit';
+type TipeTambahOrmawa = 'inti' | 'divisi';
 
 interface BaganStrukturItem {
   id: string;
@@ -18,18 +17,16 @@ interface BaganStrukturItem {
 }
 
 type StrukturOrmawaMap = Record<string, Record<OrmawaStruktur, BaganStrukturItem[]>>;
-type StrukturBiroMap = Record<string, BaganStrukturItem[]>;
 
 const OPSI_PERIODE_STRUKTUR = ['2026/2027', '2025/2026', '2024/2025'];
 const EVENT_STRUKTUR_UPDATED = 'sibeo:struktur-updated';
 const STORAGE_KEY_STRUKTUR = 'sibeo_struktur_kepengurusan_v1';
-const STORAGE_KEY_STRUKTUR_BIRO = 'sibeo_struktur_biro_v1';
-const OPSI_JABATAN_INTI_BIRO = [
-  'Kepala Biro Kemahasiswaan',
-  'Wakil Kepala Biro',
-  'Sekretaris',
-  'Bendahara',
-];
+
+const OPSI_JABATAN_INTI_ORMAWA: Record<OrmawaStruktur, string[]> = {
+  BEM: ['Ketua Umum', 'Wakil Ketua', 'Sekretaris', 'Bendahara'],
+  BPM: ['Ketua BPM', 'Wakil Ketua BPM', 'Sekretaris BPM', 'Bendahara BPM'],
+  MPM: ['Ketua MPM', 'Wakil Ketua MPM', 'Sekretaris MPM', 'Bendahara MPM'],
+};
 
 const templateBawaanOrmawa = (ormawa: OrmawaStruktur): BaganStrukturItem[] => {
   if (ormawa === 'BPM') {
@@ -121,56 +118,6 @@ const templateBawaanOrmawa = (ormawa: OrmawaStruktur): BaganStrukturItem[] => {
   ];
 };
 
-const templateBawaanBiro = (): BaganStrukturItem[] => [
-  {
-    id: 'ketua',
-    jabatan: 'Kepala Biro Kemahasiswaan',
-    nama: 'Nama Kepala Biro',
-    isInti: true,
-    badge: 'LEADER',
-    bisaDihapus: true,
-  },
-  {
-    id: 'wakil',
-    jabatan: 'Wakil Kepala Biro',
-    nama: 'Nama Wakil Kepala Biro',
-    isInti: true,
-    bisaDihapus: true,
-  },
-  {
-    id: 'sekretaris',
-    jabatan: 'Sekretaris',
-    nama: 'Nama Sekretaris Biro',
-    isInti: true,
-    bisaDihapus: true,
-  },
-  {
-    id: 'bendahara',
-    jabatan: 'Bendahara',
-    nama: 'Nama Penanggung Jawab',
-    isInti: true,
-    bisaDihapus: true,
-  },
-  {
-    id: 'unit-beasiswa',
-    jabatan: 'Unit Layanan Beasiswa',
-    nama: 'Layanan Beasiswa',
-    isInti: false,
-    deskripsi: 'Pengelolaan administrasi, seleksi, dan pendataan beasiswa',
-    koordinator: 'Nama Staf / Koordinator',
-    bisaDihapus: true,
-  },
-  {
-    id: 'unit-ormawa',
-    jabatan: 'Unit Pembinaan Ormawa',
-    nama: 'Pembinaan Ormawa',
-    isInti: false,
-    deskripsi: 'Pendampingan kegiatan, proposal, dan laporan Ormawa',
-    koordinator: 'Nama Staf / Koordinator',
-    bisaDihapus: true,
-  },
-];
-
 const bacaMapStrukturOrmawa = (): StrukturOrmawaMap => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_STRUKTUR);
@@ -187,22 +134,6 @@ const tulisMapStrukturOrmawa = (map: StrukturOrmawaMap): void => {
   window.dispatchEvent(new CustomEvent(EVENT_STRUKTUR_UPDATED));
 };
 
-const bacaMapStrukturBiro = (): StrukturBiroMap => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_STRUKTUR_BIRO);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as StrukturBiroMap) : {};
-  } catch {
-    return {};
-  }
-};
-
-const tulisMapStrukturBiro = (map: StrukturBiroMap): void => {
-  localStorage.setItem(STORAGE_KEY_STRUKTUR_BIRO, JSON.stringify(map));
-  window.dispatchEvent(new CustomEvent(EVENT_STRUKTUR_UPDATED));
-};
-
 const ambilStrukturOrmawa = (ormawa: OrmawaStruktur, periode: string): BaganStrukturItem[] => {
   const map = bacaMapStrukturOrmawa();
   const list = map[periode]?.[ormawa];
@@ -210,15 +141,6 @@ const ambilStrukturOrmawa = (ormawa: OrmawaStruktur, periode: string): BaganStru
     return list;
   }
   return templateBawaanOrmawa(ormawa);
-};
-
-const ambilStrukturBiro = (periode: string): BaganStrukturItem[] => {
-  const map = bacaMapStrukturBiro();
-  const list = map[periode];
-  if (Array.isArray(list)) {
-    return list;
-  }
-  return templateBawaanBiro();
 };
 
 const simpanStrukturOrmawa = (
@@ -242,27 +164,13 @@ const simpanStrukturOrmawa = (
   });
 };
 
-const simpanStrukturBiro = (periode: string, items: BaganStrukturItem[]): void => {
-  const map = bacaMapStrukturBiro();
-  tulisMapStrukturBiro({
-    ...map,
-    [periode]: items,
-  });
-};
-
 const getNamaLengkapOrmawa = (ormawa: OrmawaStruktur): string => {
   if (ormawa === 'BEM') return 'Badan Eksekutif Mahasiswa';
   if (ormawa === 'BPM') return 'Badan Perwakilan Mahasiswa';
   return 'Majelis Permusyawaratan Mahasiswa';
 };
 
-const hitungEstimasiPengurusAktif = (
-  items: BaganStrukturItem[],
-  jenis: JenisStruktur
-): number => {
-  if (jenis === 'biro') {
-    return items.length;
-  }
+const hitungEstimasiPengurusAktif = (items: BaganStrukturItem[]): number => {
   const pengurusInti = Math.min(items.length, 4);
   const jumlahDivisi = Math.max(0, items.length - 4);
   return pengurusInti + jumlahDivisi * 4;
@@ -273,36 +181,22 @@ const isItemPengurusInti = (item: BaganStrukturItem, index: number): boolean => 
   return index < 4;
 };
 
-const normalisasiJabatanInti = (jabatan: string): string => {
-  const bersih = jabatan.trim().toLowerCase();
-  if (bersih === 'kepala biro kemahasiswaan' || bersih === 'kepala biro') {
-    return 'Kepala Biro Kemahasiswaan';
-  }
-  if (bersih === 'wakil kepala biro' || bersih === 'wakil kepala') {
-    return 'Wakil Kepala Biro';
-  }
-  if (bersih === 'sekretaris' || bersih === 'sekretaris biro' || bersih === 'sekretearis') {
-    return 'Sekretaris';
-  }
-  if (bersih === 'bendahara' || bersih === 'koordinator administrasi & keuangan') {
-    return 'Bendahara';
-  }
-  return jabatan.trim();
+const getPrioritasJabatanInti = (jabatan: string, ormawa: OrmawaStruktur): number => {
+  const opsi = OPSI_JABATAN_INTI_ORMAWA[ormawa];
+  const idx = opsi.findIndex((item) => item.toLowerCase() === jabatan.trim().toLowerCase());
+  return idx === -1 ? opsi.length : idx;
 };
 
-const getPrioritasJabatanInti = (jabatan: string): number => {
-  const norm = normalisasiJabatanInti(jabatan);
-  const idx = OPSI_JABATAN_INTI_BIRO.indexOf(norm);
-  return idx === -1 ? OPSI_JABATAN_INTI_BIRO.length : idx;
-};
-
-const urutkanStrukturBiro = (items: BaganStrukturItem[]): BaganStrukturItem[] => {
+const urutkanStrukturOrmawa = (
+  items: BaganStrukturItem[],
+  ormawa: OrmawaStruktur
+): BaganStrukturItem[] => {
   const inti = items
     .map((item, idx) => ({ item, idx }))
     .filter(({ item, idx }) => isItemPengurusInti(item, idx))
     .sort((a, b) => {
-      const pa = getPrioritasJabatanInti(a.item.jabatan);
-      const pb = getPrioritasJabatanInti(b.item.jabatan);
+      const pa = getPrioritasJabatanInti(a.item.jabatan, ormawa);
+      const pb = getPrioritasJabatanInti(b.item.jabatan, ormawa);
       if (pa !== pb) return pa - pb;
       return a.idx - b.idx;
     })
@@ -331,12 +225,11 @@ const getInisialInti = (jabatan: string, index: number): string => {
 };
 
 export const StrukturKepengurusanAdmin: React.FC = () => {
-  const [jenisStruktur, setJenisStruktur] = useState<JenisStruktur>('biro');
   const [subOrmawa, setSubOrmawa] = useState<OrmawaStruktur>('BEM');
   const [periode, setPeriode] = useState('2026/2027');
 
   const [daftarBagan, setDaftarBagan] = useState<BaganStrukturItem[]>(() =>
-    ambilStrukturBiro('2026/2027')
+    ambilStrukturOrmawa('BEM', '2026/2027')
   );
 
   const [editItem, setEditItem] = useState<{ item: BaganStrukturItem; isInti: boolean } | null>(null);
@@ -348,9 +241,9 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
     koordinator: '',
   });
 
-  const [bukaTambahBiro, setBukaTambahBiro] = useState(false);
-  const [tipeTambahBiro, setTipeTambahBiro] = useState<TipeTambahBiro>('inti');
-  const [formTambahBiro, setFormTambahBiro] = useState({
+  const [bukaTambahOrmawa, setBukaTambahOrmawa] = useState(false);
+  const [tipeTambahOrmawa, setTipeTambahOrmawa] = useState<TipeTambahOrmawa>('inti');
+  const [formTambahOrmawa, setFormTambahOrmawa] = useState({
     jabatan: '',
     nama: '',
     foto: '',
@@ -359,12 +252,8 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
   });
 
   const muatStruktur = useCallback(() => {
-    if (jenisStruktur === 'biro') {
-      setDaftarBagan(ambilStrukturBiro(periode));
-    } else {
-      setDaftarBagan(ambilStrukturOrmawa(subOrmawa, periode));
-    }
-  }, [jenisStruktur, subOrmawa, periode]);
+    setDaftarBagan(ambilStrukturOrmawa(subOrmawa, periode));
+  }, [subOrmawa, periode]);
 
   useEffect(() => {
     muatStruktur();
@@ -376,17 +265,18 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
     };
   }, [muatStruktur]);
 
-  const gantiJenisStruktur = (nextJenis: JenisStruktur) => {
-    setJenisStruktur(nextJenis);
-    setBukaTambahBiro(false);
+  const gantiSubOrmawa = (nextOrmawa: OrmawaStruktur) => {
+    setSubOrmawa(nextOrmawa);
+    setBukaTambahOrmawa(false);
+    setEditItem(null);
   };
 
-  const toggleFormTambahBiro = () => {
-    setBukaTambahBiro((prev) => {
+  const toggleFormTambahOrmawa = () => {
+    setBukaTambahOrmawa((prev) => {
       const next = !prev;
       if (next) {
-        setTipeTambahBiro('inti');
-        setFormTambahBiro((f) => ({ ...f, jabatan: '' }));
+        setTipeTambahOrmawa('inti');
+        setFormTambahOrmawa({ jabatan: '', nama: '', foto: '', koordinator: '', deskripsi: '' });
       }
       return next;
     });
@@ -407,7 +297,6 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
   };
 
   const bukaEdit = (item: BaganStrukturItem, isInti: boolean) => {
-    if (!isBiro) return;
     setEditItem({ item, isInti });
     setFormEdit({
       jabatan: item.jabatan,
@@ -420,7 +309,7 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
 
   const handleSimpanEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editItem || !isBiro) return;
+    if (!editItem) return;
 
     const diperbarui = daftarBagan.map((item) => {
       if (item.id !== editItem.item.id) return item;
@@ -444,8 +333,8 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
       };
     });
 
-    const terurut = urutkanStrukturBiro(diperbarui);
-    simpanStrukturBiro(periode, terurut);
+    const terurut = urutkanStrukturOrmawa(diperbarui, subOrmawa);
+    simpanStrukturOrmawa(subOrmawa, periode, terurut);
     setDaftarBagan(terurut);
     setEditItem(null);
   };
@@ -453,90 +342,80 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
   const jabatanIntiTerpilih = new Set(
     daftarBagan
       .filter((item, idx) => isItemPengurusInti(item, idx))
-      .map((item) => normalisasiJabatanInti(item.jabatan))
+      .map((item) => item.jabatan.trim().toLowerCase())
   );
   const jabatanSudahDipilih =
-    tipeTambahBiro === 'inti' &&
-    formTambahBiro.jabatan.trim() !== '' &&
-    jabatanIntiTerpilih.has(normalisasiJabatanInti(formTambahBiro.jabatan));
+    tipeTambahOrmawa === 'inti' &&
+    formTambahOrmawa.jabatan.trim() !== '' &&
+    jabatanIntiTerpilih.has(formTambahOrmawa.jabatan.trim().toLowerCase());
 
-  const handleTambahUnitBiro = (e: React.FormEvent) => {
+  const handleTambahJajaranOrmawa = (e: React.FormEvent) => {
     e.preventDefault();
-    if (jenisStruktur !== 'biro') return;
 
-    const jabatanBersih = formTambahBiro.jabatan.trim();
+    const jabatanBersih = formTambahOrmawa.jabatan.trim();
 
-    if (tipeTambahBiro === 'inti') {
-      const namaPengurusBersih = formTambahBiro.nama.trim();
+    if (tipeTambahOrmawa === 'inti') {
+      const namaPengurusBersih = formTambahOrmawa.nama.trim();
       if (!jabatanBersih || !namaPengurusBersih || jabatanSudahDipilih) return;
 
       const itemIntiBaru: BaganStrukturItem = {
-        id: `inti-biro-${Date.now()}`,
-        jabatan: normalisasiJabatanInti(jabatanBersih),
+        id: `inti-ormawa-${Date.now()}`,
+        jabatan: jabatanBersih,
         nama: namaPengurusBersih,
         isInti: true,
-        foto: formTambahBiro.foto || undefined,
+        foto: formTambahOrmawa.foto || undefined,
         bisaDihapus: true,
       };
 
-      const diperbarui = urutkanStrukturBiro([...daftarBagan, itemIntiBaru]);
-      simpanStrukturBiro(periode, diperbarui);
+      const diperbarui = urutkanStrukturOrmawa([...daftarBagan, itemIntiBaru], subOrmawa);
+      simpanStrukturOrmawa(subOrmawa, periode, diperbarui);
       setDaftarBagan(diperbarui);
-      setFormTambahBiro({ jabatan: '', nama: '', foto: '', koordinator: '', deskripsi: '' });
-      setBukaTambahBiro(false);
+      setFormTambahOrmawa({ jabatan: '', nama: '', foto: '', koordinator: '', deskripsi: '' });
+      setBukaTambahOrmawa(false);
       return;
     }
 
-    const koordinatorBersih = formTambahBiro.koordinator.trim();
-    const deskripsiBersih = formTambahBiro.deskripsi.trim();
+    const koordinatorBersih = formTambahOrmawa.koordinator.trim();
+    const deskripsiBersih = formTambahOrmawa.deskripsi.trim();
     if (!jabatanBersih || !koordinatorBersih) return;
 
     const itemBaru: BaganStrukturItem = {
-      id: `unit-biro-${Date.now()}`,
+      id: `div-ormawa-${Date.now()}`,
       jabatan: jabatanBersih,
       nama: jabatanBersih,
       isInti: false,
-      deskripsi: deskripsiBersih || 'Unit / jajaran Biro Kemahasiswaan',
+      deskripsi: deskripsiBersih || 'Bidang / divisi / komisi kepengurusan Ormawa',
       koordinator: koordinatorBersih,
       bisaDihapus: true,
     };
 
-    const diperbarui = urutkanStrukturBiro([...daftarBagan, itemBaru]);
-    simpanStrukturBiro(periode, diperbarui);
+    const diperbarui = urutkanStrukturOrmawa([...daftarBagan, itemBaru], subOrmawa);
+    simpanStrukturOrmawa(subOrmawa, periode, diperbarui);
     setDaftarBagan(diperbarui);
-    setFormTambahBiro({ jabatan: '', nama: '', foto: '', koordinator: '', deskripsi: '' });
-    setBukaTambahBiro(false);
+    setFormTambahOrmawa({ jabatan: '', nama: '', foto: '', koordinator: '', deskripsi: '' });
+    setBukaTambahOrmawa(false);
   };
 
-  const handleHapusItemBiro = (targetId: string) => {
-    if (jenisStruktur !== 'biro') return;
+  const handleHapusItemOrmawa = (targetId: string) => {
     const diperbarui = daftarBagan.filter((item) => item.id !== targetId);
-    simpanStrukturBiro(periode, diperbarui);
+    simpanStrukturOrmawa(subOrmawa, periode, diperbarui);
     setDaftarBagan(diperbarui);
     if (editItem?.item.id === targetId) {
       setEditItem(null);
     }
   };
 
-  const judulEntitas =
-    jenisStruktur === 'biro'
-      ? 'Biro Kemahasiswaan'
-      : getNamaLengkapOrmawa(subOrmawa);
+  const judulEntitas = getNamaLengkapOrmawa(subOrmawa);
+  const labelModalEdit = `${subOrmawa} · ${periode}`;
+  const switchKey = `${subOrmawa}-${periode}`;
 
-  const labelModalEdit =
-    jenisStruktur === 'biro'
-      ? `Biro Kemahasiswaan · ${periode}`
-      : `${subOrmawa} · ${periode}`;
-
-  const switchKey = `${jenisStruktur}-${subOrmawa}-${periode}`;
-
-  const isBiro = jenisStruktur === 'biro';
   const daftarInti = daftarBagan.filter((item, idx) => isItemPengurusInti(item, idx));
   const daftarDivisi = daftarBagan.filter((item, idx) => !isItemPengurusInti(item, idx));
   const ketua = daftarInti[0];
   const wakil = daftarInti[1];
   const intiTambahan = daftarInti.slice(2);
   const editIsDivisi = editItem ? !editItem.isInti : false;
+  const opsiJabatanIntiAktif = OPSI_JABATAN_INTI_ORMAWA[subOrmawa];
 
   const renderCardInti = (
     item: BaganStrukturItem,
@@ -575,26 +454,25 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
           </p>
         </div>
       </div>
-      {isBiro && (
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => bukaEdit(item, true)}
-            className="px-3.5 py-1.5 bg-white group-hover:bg-[#1B5299] text-gray-700 group-hover:text-white border border-gray-200 group-hover:border-[#1B5299] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-            title="Edit petugas"
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            onClick={() => handleHapusItemBiro(item.id)}
-            className="px-2.5 py-1.5 bg-red-50/80 hover:bg-red-100 text-red-600 border border-red-200/80 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-            title="Hapus posisi"
-          >
-            Hapus
-          </button>
-        </div>
-      )}
+
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={() => bukaEdit(item, true)}
+          className="px-3.5 py-1.5 bg-white group-hover:bg-[#1B5299] text-gray-700 group-hover:text-white border border-gray-200 group-hover:border-[#1B5299] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+          title="Edit pengurus"
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          onClick={() => handleHapusItemOrmawa(item.id)}
+          className="px-2.5 py-1.5 bg-red-50/80 hover:bg-red-100 text-red-600 border border-red-200/80 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+          title="Hapus posisi"
+        >
+          Hapus
+        </button>
+      </div>
     </div>
   );
 
@@ -652,53 +530,26 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
         >
           <div>
             <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">
-              PENGELOLAAN / STRUKTUR {isBiro ? 'BIRO KEMAHASISWAAN' : 'ORMAWA'}
+              PENGELOLAAN / STRUKTUR ORMAWA
             </p>
             <h1 className="text-2xl font-bold text-gray-900 mt-0.5">
-              Struktur Kepengurusan {isBiro ? 'Biro Kemahasiswaan' : 'Ormawa'}
+              Struktur Kepengurusan Ormawa
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center bg-white p-1 border border-gray-200/80 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-              <button
-                type="button"
-                onClick={() => gantiJenisStruktur('biro')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  isBiro
-                    ? 'bg-[#1B5299] text-white shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Biro Kemahasiswaan
-              </button>
-              <button
-                type="button"
-                onClick={() => gantiJenisStruktur('ormawa')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  !isBiro
-                    ? 'bg-[#1B5299] text-white shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Ormawa
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 bg-white px-3.5 py-2 border border-gray-200/80 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-              <span className="text-[11px] font-bold text-gray-500">Periode:</span>
-              <select
-                value={periode}
-                onChange={(e) => setPeriode(e.target.value)}
-                className="text-xs font-bold text-gray-800 outline-none bg-transparent cursor-pointer"
-              >
-                {OPSI_PERIODE_STRUKTUR.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="flex items-center gap-2 bg-white px-3.5 py-2 border border-gray-200/80 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+            <span className="text-[11px] font-bold text-gray-500">Periode:</span>
+            <select
+              value={periode}
+              onChange={(e) => setPeriode(e.target.value)}
+              className="text-xs font-bold text-gray-800 outline-none bg-transparent cursor-pointer"
+            >
+              {OPSI_PERIODE_STRUKTUR.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -712,43 +563,39 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
           >
             <div className="space-y-1.5">
               <span className="text-[10px] uppercase tracking-wider text-blue-200 font-semibold block">
-                PANTAU &amp; KELOLA STRUKTUR {isBiro ? 'BIRO KEMAHASISWAAN' : 'ORMAWA'}
+                KELOLA STRUKTUR ORMAWA
               </span>
               <h2 className="text-2xl font-extrabold tracking-tight leading-snug">
                 {judulEntitas}
               </h2>
               <p className="text-xs text-blue-100/85 max-w-xl">
-                {isBiro
-                  ? 'Kelola susunan pimpinan dan unit/jajaran Biro Kemahasiswaan pada periode terpilih.'
-                  : 'Data tersinkronisasi dengan pembaruan struktur dari masing-masing Ormawa pada periode terpilih.'}
+                Kelola pengurus inti serta divisi, komisi, atau jajaran Ormawa pada periode terpilih.
               </p>
 
-              {!isBiro && (
-                <div className="flex flex-wrap gap-2 pt-2.5">
-                  {(['BEM', 'BPM', 'MPM'] as const).map((tab) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setSubOrmawa(tab)}
-                      className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                        subOrmawa === tab
-                          ? 'bg-white text-[#0B1E36] shadow-sm'
-                          : 'bg-white/10 text-blue-100 hover:bg-white/15'
-                      }`}
-                    >
-                      {tab}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="flex flex-wrap gap-2 pt-2.5">
+                {(['BEM', 'BPM', 'MPM'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => gantiSubOrmawa(tab)}
+                    className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                      subOrmawa === tab
+                        ? 'bg-white text-[#0B1E36] shadow-sm'
+                        : 'bg-white/10 text-blue-100 hover:bg-white/15'
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="bg-white/10 backdrop-blur-sm px-6 py-4 rounded-2xl border border-white/15 text-center shrink-0">
               <p className="text-3xl font-extrabold leading-none">
-                {hitungEstimasiPengurusAktif(daftarBagan, jenisStruktur)}
+                {hitungEstimasiPengurusAktif(daftarBagan)}
               </p>
               <p className="text-[10px] text-blue-100 uppercase tracking-wider font-semibold mt-1.5">
-                {isBiro ? 'Personel aktif' : 'Pengurus aktif'}
+                Pengurus aktif
               </p>
               <p className="text-[10px] text-blue-200/80 mt-0.5">T.A. {periode}</p>
             </div>
@@ -769,35 +616,33 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                   Bagan Organisasi ({judulEntitas} · {periode})
                 </h3>
                 <p className="text-[11px] text-gray-400 mt-0.5">
-                  {isBiro
-                    ? 'Ubah struktur, tambah jajaran/unit baru, atau hapus posisi/unit mulai dari Ketua.'
-                    : 'Pantau susunan pengurus dan jajaran yang diperbarui oleh masing-masing Ormawa.'}
+                  Ubah pengurus atau divisi, tambah jajaran baru, atau hapus posisi/divisi Ormawa.
                 </p>
               </div>
 
-              {isBiro && !bukaTambahBiro && (
+              {!bukaTambahOrmawa && (
                 <button
                   type="button"
-                  onClick={toggleFormTambahBiro}
+                  onClick={toggleFormTambahOrmawa}
                   className="px-3.5 py-2 bg-[#1B5299] hover:bg-[#144078] text-white rounded-xl text-xs font-semibold shadow-sm transition-colors cursor-pointer shrink-0"
                 >
-                  + Tambah Unit / Jajaran
+                  Tambah Jajaran / Divisi
                 </button>
               )}
             </div>
 
-            {isBiro && bukaTambahBiro && (
+            {bukaTambahOrmawa && (
               <form
-                onSubmit={handleTambahUnitBiro}
+                onSubmit={handleTambahJajaranOrmawa}
                 className="animate-form-reveal bg-[#F8FAFC] border border-gray-200/80 rounded-2xl p-4 md:p-5 space-y-4 text-xs"
               >
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold text-gray-600">Format:</span>
                   <button
                     type="button"
-                    onClick={() => setTipeTambahBiro('inti')}
+                    onClick={() => setTipeTambahOrmawa('inti')}
                     className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                      tipeTambahBiro === 'inti'
+                      tipeTambahOrmawa === 'inti'
                         ? 'bg-[#1B5299] text-white'
                         : 'bg-white text-gray-600 border border-gray-200 hover:text-gray-900'
                     }`}
@@ -806,41 +651,39 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTipeTambahBiro('unit')}
+                    onClick={() => setTipeTambahOrmawa('divisi')}
                     className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                      tipeTambahBiro === 'unit'
+                      tipeTambahOrmawa === 'divisi'
                         ? 'bg-[#1B5299] text-white'
                         : 'bg-white text-gray-600 border border-gray-200 hover:text-gray-900'
                     }`}
                   >
-                    Unit / Jajaran
+                    Divisi / Komisi / Jajaran
                   </button>
                 </div>
 
-                {tipeTambahBiro === 'inti' ? (
+                {tipeTambahOrmawa === 'inti' ? (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <label className="block font-bold text-gray-700 mb-1.5">
                         Jabatan
                       </label>
-                      <select
-                        value={formTambahBiro.jabatan}
+                      <input
+                        list={`opsi-inti-${subOrmawa}`}
+                        type="text"
+                        value={formTambahOrmawa.jabatan}
                         onChange={(e) =>
-                          setFormTambahBiro({ ...formTambahBiro, jabatan: e.target.value })
+                          setFormTambahOrmawa({ ...formTambahOrmawa, jabatan: e.target.value })
                         }
+                        placeholder={`Contoh: ${opsiJabatanIntiAktif[0]}`}
                         className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
                         required
-                      >
-                        <option value="">Pilih jabatan</option>
-                        {OPSI_JABATAN_INTI_BIRO.map((opsi) => {
-                          const sudahAda = jabatanIntiTerpilih.has(opsi);
-                          return (
-                            <option key={opsi} value={opsi} disabled={sudahAda}>
-                              {opsi}
-                            </option>
-                          );
-                        })}
-                      </select>
+                      />
+                      <datalist id={`opsi-inti-${subOrmawa}`}>
+                        {opsiJabatanIntiAktif.map((opsi) => (
+                          <option key={opsi} value={opsi} />
+                        ))}
+                      </datalist>
                       {jabatanSudahDipilih && (
                         <p className="text-[11px] text-red-600 font-medium mt-1">
                           *jabatan sudah dipilih
@@ -849,15 +692,15 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                     </div>
                     <div>
                       <label className="block font-bold text-gray-700 mb-1.5">
-                        Nama Pengurus / Pejabat
+                        Nama Pengurus
                       </label>
                       <input
                         type="text"
-                        value={formTambahBiro.nama}
+                        value={formTambahOrmawa.nama}
                         onChange={(e) =>
-                          setFormTambahBiro({ ...formTambahBiro, nama: e.target.value })
+                          setFormTambahOrmawa({ ...formTambahOrmawa, nama: e.target.value })
                         }
-                        placeholder="Nama pengurus / pejabat"
+                        placeholder="Nama pengurus"
                         className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
                         required
                       />
@@ -871,7 +714,7 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                         accept="image/*"
                         onChange={(e) =>
                           bacaFileFoto(e.target.files?.[0], (foto) =>
-                            setFormTambahBiro((prev) => ({ ...prev, foto }))
+                            setFormTambahOrmawa((prev) => ({ ...prev, foto }))
                           )
                         }
                         className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-[11px] font-medium text-gray-700 outline-none focus:border-[#1B5299] file:mr-2.5 file:px-2.5 file:py-1 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-slate-100 file:text-gray-700 hover:file:bg-slate-200"
@@ -882,30 +725,30 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <label className="block font-bold text-gray-700 mb-1.5">
-                        Nama Unit / Jajaran
+                        Nama Divisi / Komisi / Jajaran
                       </label>
                       <input
                         type="text"
-                        value={formTambahBiro.jabatan}
+                        value={formTambahOrmawa.jabatan}
                         onChange={(e) =>
-                          setFormTambahBiro({ ...formTambahBiro, jabatan: e.target.value })
+                          setFormTambahOrmawa({ ...formTambahOrmawa, jabatan: e.target.value })
                         }
-                        placeholder="Contoh: Unit Kemahasiswaan & Prestasi"
+                        placeholder="Contoh: Divisi Humas / Komisi C"
                         className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
                         required
                       />
                     </div>
                     <div>
                       <label className="block font-bold text-gray-700 mb-1.5">
-                        Koordinator / Penanggung Jawab
+                        Koordinator
                       </label>
                       <input
                         type="text"
-                        value={formTambahBiro.koordinator}
+                        value={formTambahOrmawa.koordinator}
                         onChange={(e) =>
-                          setFormTambahBiro({ ...formTambahBiro, koordinator: e.target.value })
+                          setFormTambahOrmawa({ ...formTambahOrmawa, koordinator: e.target.value })
                         }
-                        placeholder="Nama penanggung jawab"
+                        placeholder="Nama koordinator"
                         className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
                         required
                       />
@@ -916,11 +759,11 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                       </label>
                       <input
                         type="text"
-                        value={formTambahBiro.deskripsi}
+                        value={formTambahOrmawa.deskripsi}
                         onChange={(e) =>
-                          setFormTambahBiro({ ...formTambahBiro, deskripsi: e.target.value })
+                          setFormTambahOrmawa({ ...formTambahOrmawa, deskripsi: e.target.value })
                         }
-                        placeholder="Tugas pokok unit / jajaran"
+                        placeholder="Tugas pokok divisi / jajaran"
                         className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
                       />
                     </div>
@@ -930,7 +773,7 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                 <div className="flex justify-end gap-2 pt-2 border-t border-gray-200/70">
                   <button
                     type="button"
-                    onClick={() => setBukaTambahBiro(false)}
+                    onClick={() => setBukaTambahOrmawa(false)}
                     className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
                   >
                     Batal
@@ -940,7 +783,7 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                     disabled={jabatanSudahDipilih}
                     className="px-4 py-2 bg-[#1B5299] hover:bg-[#144078] disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm cursor-pointer"
                   >
-                    Simpan Unit
+                    Simpan Jajaran
                   </button>
                 </div>
               </form>
@@ -978,16 +821,14 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                           {divisi.deskripsi || 'Bidang / divisi kepengurusan'}
                         </p>
                       </div>
-                      {isBiro && (
-                        <button
-                          type="button"
-                          onClick={() => bukaEdit(divisi, false)}
-                          className="px-2.5 py-1 bg-white group-hover:bg-[#1B5299] text-gray-700 group-hover:text-white border border-gray-200 group-hover:border-[#1B5299] rounded-xl text-[10px] font-semibold transition-colors cursor-pointer shrink-0"
-                          title="Edit divisi/koordinator"
-                        >
-                          Edit
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => bukaEdit(divisi, false)}
+                        className="px-2.5 py-1 bg-white group-hover:bg-[#1B5299] text-gray-700 group-hover:text-white border border-gray-200 group-hover:border-[#1B5299] rounded-xl text-[10px] font-semibold transition-colors cursor-pointer shrink-0"
+                        title="Edit divisi/koordinator"
+                      >
+                        Edit
+                      </button>
                     </div>
 
                     <div className="pt-2.5 border-t border-gray-100 flex items-end justify-between gap-2">
@@ -999,16 +840,14 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                           {divisi.koordinator || 'Nama Koordinator'}
                         </p>
                       </div>
-                      {isBiro && (
-                        <button
-                          type="button"
-                          onClick={() => handleHapusItemBiro(divisi.id)}
-                          className="px-2.5 py-1 bg-red-50/80 hover:bg-red-100 text-red-600 border border-red-200/80 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer shrink-0"
-                          title="Hapus unit/jajaran"
-                        >
-                          Hapus
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleHapusItemOrmawa(divisi.id)}
+                        className="px-2.5 py-1 bg-red-50/80 hover:bg-red-100 text-red-600 border border-red-200/80 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer shrink-0"
+                        title="Hapus divisi/jajaran"
+                      >
+                        Hapus
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -1039,7 +878,7 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
         </footer>
       </main>
 
-      {isBiro && editItem && (
+      {editItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4 border border-gray-200/80">
             <div className="flex justify-between items-center border-b border-gray-100 pb-3">
@@ -1103,7 +942,7 @@ export const StrukturKepengurusanAdmin: React.FC = () => {
                 <>
                   <div>
                     <label className="block font-bold text-gray-700 mb-1.5">
-                      Nama Pengurus / Pejabat
+                      Nama Pengurus
                     </label>
                     <input
                       type="text"

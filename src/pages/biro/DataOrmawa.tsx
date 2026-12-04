@@ -6,6 +6,10 @@ import {
   UserPen,
   X,
   ChevronDown,
+  AlertTriangle,
+  SquarePen,
+  Trash2,
+  Network,
 } from 'lucide-react';
 import { SidebarBiro } from './components/SidebarBiro';
 import {
@@ -152,7 +156,7 @@ const inputFieldClass =
   'w-full px-3.5 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 transition-colors';
 
 const selectFieldClass =
-  'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors';
+  'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed';
 
 export const DataAnggotaOrmawa: React.FC = () => {
   const [search, setSearch] = useState('');
@@ -344,7 +348,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
   );
   const availableProdiFilter = filterState.fakultas
     ? daftarProdiUntukFakultas(filterState.fakultas)
-    : semuaProdiTersedia;
+    : [];
 
   const ringkasanFilter = [
     filterState.ormawa,
@@ -585,18 +589,20 @@ export const DataAnggotaOrmawa: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(item)}
-                            className="p-1.5 bg-blue-600 text-white rounded-lg text-xs inline-flex items-center justify-center cursor-pointer shadow-sm"
+                            className="w-8 h-8 inline-flex items-center justify-center bg-[#0F294A]/10 hover:bg-[#0F294A] text-[#0F294A] hover:text-amber-300 border border-[#0F294A]/20 hover:border-[#0F294A] rounded-xl transition-all duration-200 cursor-pointer"
                             title="Edit"
+                            aria-label="Edit"
                           >
-                            ✏️
+                            <SquarePen className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleOpenHapus(item)}
-                            className="p-1.5 bg-red-600 text-white rounded-lg text-xs inline-flex items-center justify-center cursor-pointer shadow-sm"
+                            className="w-8 h-8 inline-flex items-center justify-center bg-rose-500/12 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-400/30 hover:border-rose-600 rounded-xl transition-all duration-200 cursor-pointer"
                             title="Hapus"
+                            aria-label="Hapus"
                           >
-                            🗑️
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </td>
@@ -643,8 +649,11 @@ export const DataAnggotaOrmawa: React.FC = () => {
             <h3 className="text-sm font-bold text-gray-900">Riwayat kepengurusan</h3>
             <p className="text-[11px] text-gray-500">Simpan daftar pengurus dan jabatan per tahun; anggota lama tetap tercatat.</p>
           </div>
-          <a href="/biro/struktur" className="px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-xl cursor-pointer shadow-sm inline-flex items-center gap-2">
-            <span>🌿</span>
+          <a
+            href="/biro/struktur"
+            className="px-4 py-2.5 bg-[#0F294A] hover:bg-[#12365F] text-white text-xs font-semibold rounded-xl border border-white/10 transition-all duration-200 cursor-pointer shadow-sm inline-flex items-center gap-2"
+          >
+            <Network className="w-3.5 h-3.5 text-amber-300" />
             <span>Lihat struktur</span>
           </a>
         </div>
@@ -723,13 +732,16 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 <div className="relative">
                   <select
                     value={filterState.prodi}
+                    disabled={!filterState.fakultas}
                     onChange={(e) => {
                       setFilterState({ ...filterState, prodi: e.target.value });
                       setCurrentPage(1);
                     }}
                     className={selectFieldClass}
                   >
-                    <option value="">Semua Program Studi</option>
+                    <option value="">
+                      {filterState.fakultas ? 'Semua Program Studi' : 'Pilih fakultas terlebih dahulu'}
+                    </option>
                     {availableProdiFilter.map((p) => (
                       <option key={p} value={p}>{p}</option>
                     ))}
@@ -1137,15 +1149,29 @@ export const DataAnggotaOrmawa: React.FC = () => {
       {/* MODAL HAPUS */}
       {activeModal === 'hapus' && selectedAnggota && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center">
-            <div className="my-4 flex justify-center">
-              <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center text-red-500 text-3xl font-extrabold border-4 border-red-200">!</div>
+          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center border border-gray-100">
+            <div className="my-3 flex justify-center">
+              <div className="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-400/25 flex items-center justify-center text-rose-600">
+                <AlertTriangle className="w-7 h-7" />
+              </div>
             </div>
             <h4 className="text-sm font-bold text-gray-900 mb-1">Hapus data anggota ini?</h4>
-            <p className="text-[11px] text-gray-400 mb-4">{selectedAnggota.nama} ({selectedAnggota.nim})</p>
+            <p className="text-[11px] text-gray-500 mb-5">{selectedAnggota.nama} ({selectedAnggota.nim})</p>
             <div className="grid grid-cols-2 gap-3">
-              <button type="button" onClick={() => setActiveModal(null)} className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
-              <button type="button" onClick={handleHapusAnggota} className="py-2.5 bg-red-600 text-white text-xs font-semibold rounded-xl cursor-pointer">Hapus</button>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleHapusAnggota}
+                className="py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors cursor-pointer"
+              >
+                Hapus
+              </button>
             </div>
           </div>
         </div>

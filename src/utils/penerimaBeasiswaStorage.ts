@@ -1,4 +1,4 @@
-export type StatusPenerimaBeasiswa = 'Penerima' | 'Mantan Penerima' | 'Dikeluarkan';
+export type StatusPenerimaBeasiswa = 'Penerima' | 'Selesai' | 'Diberhentikan';
 
 export interface PenerimaBeasiswaItem {
   id: number;
@@ -16,11 +16,18 @@ export interface PenerimaBeasiswaItem {
 const STORAGE_KEY = 'sibeo_penerima_beasiswa_v1';
 const EVENT_NAME = 'sibeo-penerima-beasiswa-updated';
 
+const normalisasiStatus = (status?: string): StatusPenerimaBeasiswa => {
+  const bersih = String(status || '').trim().toLowerCase();
+  if (bersih === 'selesai' || bersih === 'mantan penerima') return 'Selesai';
+  if (bersih === 'diberhentikan' || bersih === 'dikeluarkan') return 'Diberhentikan';
+  return 'Penerima';
+};
+
 const DATA_AWAL: PenerimaBeasiswaItem[] = [
   { id: 1, nim: '22041001', nama: 'Benedictus Siby', semester: 6, fakultas: 'TEKNIK', prodi: 'Informatika', beasiswa: 'KIP Kuliah', status: 'Penerima', periode: '2026' },
   { id: 2, nim: '23021005', nama: 'Maria Lestari', semester: 4, fakultas: 'EKONOMI DAN BISNIS', prodi: 'Manajemen', beasiswa: 'Kebanksentralan', status: 'Penerima', periode: '2026' },
-  { id: 3, nim: '23051007', nama: 'Daniel Rondonuwu', semester: 4, fakultas: 'PERTANIAN', prodi: 'Agribisnis', beasiswa: 'VDMI', status: 'Mantan Penerima', periode: '2026' },
-  { id: 4, nim: '21011012', nama: 'Sarah Wowor', semester: 8, fakultas: 'HUKUM', prodi: 'Ilmu Hukum', beasiswa: 'KIP Kuliah', status: 'Dikeluarkan', periode: '2026' },
+  { id: 3, nim: '23051007', nama: 'Daniel Rondonuwu', semester: 4, fakultas: 'PERTANIAN', prodi: 'Agribisnis', beasiswa: 'VDMI', status: 'Selesai', periode: '2026' },
+  { id: 4, nim: '21011012', nama: 'Sarah Wowor', semester: 8, fakultas: 'HUKUM', prodi: 'Ilmu Hukum', beasiswa: 'KIP Kuliah', status: 'Diberhentikan', periode: '2026' },
 ];
 
 export const EVENT_PENERIMA_UPDATED = EVENT_NAME;
@@ -41,6 +48,7 @@ export const ambilSemuaPenerimaBeasiswa = (): PenerimaBeasiswaItem[] => {
     return (parsed as PenerimaBeasiswaItem[]).map((item, index) => ({
       ...item,
       id: item.id ?? index + 1,
+      status: normalisasiStatus(item.status),
       periode: item.periode ?? '2026',
     }));
   } catch (error) {
@@ -50,26 +58,42 @@ export const ambilSemuaPenerimaBeasiswa = (): PenerimaBeasiswaItem[] => {
 };
 
 export const simpanSemuaPenerimaBeasiswa = (items: PenerimaBeasiswaItem[]): void => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  const ternormalisasi = items.map((item) => ({
+    ...item,
+    status: normalisasiStatus(item.status),
+  }));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(ternormalisasi));
   emitUpdate();
 };
 
 export const perbaruiPenerimaBeasiswa = (item: PenerimaBeasiswaItem): void => {
   const semua = ambilSemuaPenerimaBeasiswa();
   if (!semua.some((penerima) => penerima.id === item.id)) throw new Error('Data penerima tidak ditemukan.');
-  simpanSemuaPenerimaBeasiswa(semua.map((penerima) => penerima.id === item.id ? item : penerima));
+  const itemNorm: PenerimaBeasiswaItem = {
+    ...item,
+    status: normalisasiStatus(item.status),
+  };
+  simpanSemuaPenerimaBeasiswa(semua.map((penerima) => penerima.id === item.id ? itemNorm : penerima));
 };
-
 
 export const upsertPenerimaBeasiswa = (input: Omit<PenerimaBeasiswaItem, 'id'>): PenerimaBeasiswaItem => {
   const semua = ambilSemuaPenerimaBeasiswa();
   const lama = semua.find((item) => item.nim === input.nim && item.beasiswa === input.beasiswa && item.periode === input.periode);
   if (lama) {
-    const diperbarui = { ...lama, ...input, id: lama.id };
+    const diperbarui: PenerimaBeasiswaItem = {
+      ...lama,
+      ...input,
+      status: normalisasiStatus(input.status),
+      id: lama.id,
+    };
     simpanSemuaPenerimaBeasiswa(semua.map((item) => item.id === lama.id ? diperbarui : item));
     return diperbarui;
   }
-  const baru = { ...input, id: Date.now() };
+  const baru: PenerimaBeasiswaItem = {
+    ...input,
+    status: normalisasiStatus(input.status),
+    id: Date.now(),
+  };
   simpanSemuaPenerimaBeasiswa([baru, ...semua]);
   return baru;
 };

@@ -251,7 +251,7 @@ export const DashboardAdmin: React.FC = () => {
                 href="/biro/beasiswa/calon"
                 className="px-3.5 py-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 rounded-xl text-xs font-semibold shadow-sm transition"
               >
-                + Calon Penerima
+                Calon Penerima
               </a>
               <a
                 href="/biro/proposal"
@@ -379,7 +379,7 @@ export const DashboardAdmin: React.FC = () => {
                 href="/biro/beasiswa/penerima"
                 className="text-xs border border-gray-200 hover:border-[#1B5299] text-gray-700 hover:text-[#1B5299] font-bold px-3.5 py-1.5 rounded-xl transition self-start sm:self-auto"
               >
-                Total: {ringkasan.totalPenerima} mahasiswa →
+                Total: {ringkasan.totalPenerima} mahasiswa
               </a>
             </div>
 
@@ -447,7 +447,7 @@ export const DashboardAdmin: React.FC = () => {
                 href="/biro/proposal"
                 className="px-4 py-1.5 border border-gray-200 hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 rounded-xl text-xs font-semibold text-gray-700 transition"
               >
-                Lihat semua →
+                Lihat semua
               </a>
             </div>
 

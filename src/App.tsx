@@ -5,8 +5,10 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 // ================= AUTH =================
 import LoginAdmin from './pages/biro/LoginAdmin';
 import { BuatAkunBiro } from './pages/biro/BuatAkunBiro';
+import { LupaPasswordBiro } from './pages/biro/LupaPasswordBiro';
 import LoginOrmawa from './pages/adminOrmawa/LoginOrmawa';
 import { BuatAkun } from './pages/adminOrmawa/BuatAkun';
+import { LupaPasswordOrmawa } from './pages/adminOrmawa/LupaPasswordOrmawa';
 import LoginSuperAdmin from './pages/superAdmin/LoginSuperAdmin';
 
 // ================= HALAMAN VISITOR =================
@@ -16,7 +18,7 @@ import ProfilBeasiswa from './pages/visitor/ProfilBeasiswa';
 import Ormawa from './pages/visitor/Ormawa';
 import ProfilOrmawa from './pages/visitor/ProfilOrmawa';
 import KegiatanAgenda from './pages/visitor/Pengumuman';
-
+import DetailKegiatan from './pages/visitor/DetailKegiatan';
 
 // ================= HALAMAN SUPER ADMIN =================
 import DashboardSuperAdmin from './pages/superAdmin/DashboardSuperAdmin';
@@ -137,6 +139,7 @@ function App() {
 
         {/* Rute Kegiatan & Agenda Visitor */}
         <Route path="/kegiatan-agenda" element={<KegiatanAgenda />} />
+        <Route path="/kegiatan-agenda/detail" element={<DetailKegiatan />} />
 
         {/* Redirect kompatibilitas path lama */}
         <Route path="/berita-kegiatan" element={<Navigate to="/kegiatan-agenda" replace />} />
@@ -145,8 +148,10 @@ function App() {
         {/* ================= AUTH ROUTES ================= */}
         <Route path="/biro/login" element={<LoginAdmin />} />
         <Route path="/biro/buat-akun" element={<BuatAkunBiro />} />
+        <Route path="/biro/lupa-password" element={<LupaPasswordBiro />} />
         <Route path="/ormawa/login" element={<LoginOrmawa />} />
         <Route path="/ormawa/buat-akun" element={<BuatAkun />} />
+        <Route path="/ormawa/lupa-password" element={<LupaPasswordOrmawa />} />
         <Route path="/superadmin/login" element={<LoginSuperAdmin />} />
 
         {/* ================= HAK AKSES: SUPER ADMIN ================= */}

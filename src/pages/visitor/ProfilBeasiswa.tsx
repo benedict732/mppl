@@ -2,6 +2,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ambilSemuaProfilBeasiswa } from '../../utils/profilStorage';
 
+const tampilkanPenyelenggaraBeasiswa = (namaBeasiswa: string, penyelenggara: string): string => {
+  const namaLower = namaBeasiswa.trim().toLowerCase();
+  const bersih = penyelenggara.trim();
+  if (
+    namaLower === 'kip' ||
+    namaLower === 'kip kuliah' ||
+    namaLower === 'program indonesia pintar' ||
+    /kemendik/i.test(bersih)
+  ) {
+    return 'Pemerintah Republik Indonesia';
+  }
+  return penyelenggara;
+};
+
 const ProfilBeasiswa: React.FC = () => {
   const [searchParams] = useSearchParams();
   const daftar = ambilSemuaProfilBeasiswa();
@@ -263,7 +277,10 @@ const ProfilBeasiswa: React.FC = () => {
                 {current.nama}
               </h1>
               <p className="text-sm sm:text-base text-gray-200">
-                Penyelenggara: <strong className="text-white">{current.penyelenggara}</strong>
+                Penyelenggara:{' '}
+                <strong className="text-white">
+                  {tampilkanPenyelenggaraBeasiswa(current.nama, current.penyelenggara)}
+                </strong>
               </p>
               <div className="pt-1">
                 <span

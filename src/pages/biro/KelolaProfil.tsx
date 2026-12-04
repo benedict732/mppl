@@ -22,7 +22,7 @@ const normalisasiNamaBeasiswa = (nama: string): string => {
   const bersih = nama.trim();
   const lower = bersih.toLowerCase();
   if (lower === 'kip' || lower === 'kip kuliah' || lower === 'program indonesia pintar') {
-    return 'Program Indonesia Pintar';
+    return 'KIP Kuliah';
   }
   if (lower === 'vdmi' || lower === 'van deventer-maas indonesia') {
     return 'Van Deventer-Maas Indonesia';
@@ -35,6 +35,26 @@ const normalisasiNamaBeasiswa = (nama: string): string => {
     return 'Program Bantuan Kebanksentralan';
   }
   return bersih;
+};
+
+const normalisasiPenyelenggaraBeasiswa = (namaBeasiswa: string, penyelenggara: string): string => {
+  const namaNorm = normalisasiNamaBeasiswa(namaBeasiswa);
+  const bersih = penyelenggara.trim();
+  if (namaNorm === 'KIP Kuliah') {
+    if (!bersih || /kemendik/i.test(bersih)) {
+      return 'Pemerintah Republik Indonesia';
+    }
+  }
+  return bersih;
+};
+
+const normalisasiItemBeasiswa = (item: ProfilBeasiswaItem): ProfilBeasiswaItem => {
+  const namaNorm = normalisasiNamaBeasiswa(item.nama);
+  return {
+    ...item,
+    nama: namaNorm,
+    penyelenggara: normalisasiPenyelenggaraBeasiswa(namaNorm, item.penyelenggara),
+  };
 };
 
 const urutkanOrmawa = (items: ProfilOrmawaItem[]): ProfilOrmawaItem[] => {
@@ -65,10 +85,7 @@ const KelolaProfil: React.FC = () => {
   const daftarAktif = useMemo(() => tab === 'beasiswa' ? beasiswa : ormawa, [tab, beasiswa, ormawa]);
 
   const muatData = () => {
-    const daftarBeasiswa = ambilSemuaProfilBeasiswa().map((item) => ({
-      ...item,
-      nama: normalisasiNamaBeasiswa(item.nama),
-    }));
+    const daftarBeasiswa = ambilSemuaProfilBeasiswa().map(normalisasiItemBeasiswa);
     const daftarOrmawa = urutkanOrmawa(ambilSemuaProfilOrmawa());
     setBeasiswa(daftarBeasiswa);
     setOrmawa(daftarOrmawa);
@@ -84,9 +101,10 @@ const KelolaProfil: React.FC = () => {
   useEffect(() => {
     const item = daftarAktif.find((profil) => profil.id === selectedId);
     if (tab === 'beasiswa') {
+      const itemNorm = item?.jenis === 'beasiswa' ? normalisasiItemBeasiswa(item) : null;
       setFormBeasiswa(
-        item?.jenis === 'beasiswa'
-          ? { ...item, nama: normalisasiNamaBeasiswa(item.nama), persyaratan: [...item.persyaratan] }
+        itemNorm
+          ? { ...itemNorm, persyaratan: [...itemNorm.persyaratan] }
           : null
       );
     } else {
@@ -141,16 +159,20 @@ const KelolaProfil: React.FC = () => {
     if (!formBeasiswa) return;
     try {
       const namaNorm = normalisasiNamaBeasiswa(formBeasiswa.nama);
+      const penyelenggaraNorm = normalisasiPenyelenggaraBeasiswa(
+        namaNorm,
+        formBeasiswa.penyelenggara
+      );
       const updated = perbaruiProfilBeasiswa(formBeasiswa.id, {
         nama: namaNorm,
-        penyelenggara: formBeasiswa.penyelenggara,
+        penyelenggara: penyelenggaraNorm,
         tentang: formBeasiswa.tentang,
         persyaratan: formBeasiswa.persyaratan.map((item) => item.trim()).filter(Boolean),
         benefit: formBeasiswa.benefit,
         tautanResmi: formBeasiswa.tautanResmi,
         statusPendaftaran: formBeasiswa.statusPendaftaran,
       });
-      const updatedNorm = { ...updated, nama: normalisasiNamaBeasiswa(updated.nama) };
+      const updatedNorm = normalisasiItemBeasiswa(updated);
       setBeasiswa((current) => current.map((item) => item.id === updatedNorm.id ? updatedNorm : item));
       setFormBeasiswa(updatedNorm);
       setPesan('Profil beasiswa berhasil diperbarui.');
