@@ -614,7 +614,7 @@ export const DataPenerima: React.FC = () => {
 
       {/* AREA KONTEN UTAMA (HANYA BAGIAN INI YANG SCROLL VERTIKAL) */}
       <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
-        {/* Header Breadcrumb, Periode & Tombol Upload Excel */}
+        {/* Header Breadcrumb, Periode & Tombol Unggah Excel */}
         <div
           style={{ animationDelay: '0ms' }}
           className="animate-card-enter mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
@@ -656,7 +656,7 @@ export const DataPenerima: React.FC = () => {
               className="px-4 py-2.5 bg-[#0B2545] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>Upload Excel</span>
+              <span>Unggah Excel</span>
             </button>
           </div>
         </div>
@@ -870,13 +870,13 @@ export const DataPenerima: React.FC = () => {
         </footer>
       </main>
 
-      {/* MODAL UPLOAD EXCEL */}
+      {/* MODAL UNGGAH EXCEL */}
       {isUploadOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
           <div className="animate-card-enter bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-gray-200/80">
             <div className="flex justify-between items-center px-6 py-4 bg-slate-50/70 border-b border-gray-200/80">
               <div>
-                <h3 className="text-sm font-bold text-gray-900">Upload Data Penerima (Excel)</h3>
+                <h3 className="text-sm font-bold text-gray-900">Unggah Data Penerima (Excel)</h3>
                 <p className="text-[10px] text-gray-500">Semua baris akan dicatat otomatis dengan keterangan Penerima</p>
               </div>
               <button

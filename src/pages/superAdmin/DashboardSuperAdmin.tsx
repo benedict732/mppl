@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   LogOut,
@@ -164,7 +165,7 @@ export const DashboardSuperAdmin: React.FC = () => {
             className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-rose-500/15 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-400/25 hover:border-rose-500 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>Logout</span>
+            <span>Keluar</span>
           </button>
         </div>
       </aside>
@@ -500,6 +501,11 @@ export const DashboardSuperAdmin: React.FC = () => {
             </div>
 
             <div className="p-6 text-center">
+              <div className="my-3 flex justify-center">
+                <div className="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-400/25 flex items-center justify-center text-rose-600">
+                  <AlertTriangle className="w-7 h-7" />
+                </div>
+              </div>
               <p className="text-xs text-gray-500 mb-5 px-2 leading-relaxed">
                 Apakah Anda yakin ingin keluar dari sesi{' '}
                 <span className="font-bold text-gray-800">Super Admin SI-BEO</span>?

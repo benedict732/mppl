@@ -243,8 +243,8 @@ export const DashboardAdmin: React.FC = () => {
             style={{ animationDelay: '0ms' }}
           >
             <div>
-              <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">PORTAL / DASHBOARD</p>
-              <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Dashboard Staf Biro</h1>
+              <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">PORTAL / DASBOR</p>
+              <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Dasbor Staf Biro</h1>
             </div>
             <div className="flex items-center gap-2">
               <a
@@ -273,7 +273,7 @@ export const DashboardAdmin: React.FC = () => {
                   Sistem Informasi Beasiswa &amp; Ormawa
                 </span>
                 <h2 className="text-xl md:text-2xl font-extrabold tracking-tight">
-                  Selamat datang, Staff Biro Kemahasiswaan
+                  Selamat datang, Staf Biro Kemahasiswaan
                 </h2>
                 <p className="text-xs text-blue-100/85 mt-1">
                   Pantau rekapitulasi beasiswa, kegiatan Ormawa, serta status verifikasi proposal dan laporan secara terpusat.

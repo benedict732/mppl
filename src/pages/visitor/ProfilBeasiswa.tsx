@@ -123,14 +123,14 @@ const ProfilBeasiswa: React.FC = () => {
       <header
         className={`fixed top-0 left-0 right-0 z-50 border-b transition-all duration-300 ${
           isScrolled
-            ? 'bg-[#0B1E36]/75 backdrop-blur-xl border-white/15 shadow-[0_8px_32px_rgba(11,30,54,0.35)]'
+            ? 'bg-[#0B1E36]/90 backdrop-blur-xl border-white/15 shadow-[0_8px_32px_rgba(11,30,54,0.35)]'
             : 'bg-transparent border-white/10'
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2.5 lg:py-0 flex items-center justify-between gap-3">
           <Link
             to="/"
-            className="flex items-center gap-2.5 sm:gap-3 px-2 sm:px-3 py-1.5 rounded-xl border border-transparent hover:border-white/25 hover:bg-white/10 transition min-w-0"
+            className="flex items-center gap-2.5 sm:gap-3 px-2 sm:px-3 py-1.5 rounded-xl border border-transparent hover:border-white/20 hover:bg-white/10 transition min-w-0"
           >
             <img
               src="/logo.jpg"
@@ -149,7 +149,7 @@ const ProfilBeasiswa: React.FC = () => {
           <nav className="hidden lg:flex items-center gap-2 text-xs font-semibold shrink-0">
             <Link
               to="/"
-              className="px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
+              className="px-4 py-2 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
             >
               Beranda
             </Link>
@@ -161,13 +161,13 @@ const ProfilBeasiswa: React.FC = () => {
             </Link>
             <Link
               to="/ormawa"
-              className="px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
+              className="px-4 py-2 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
             >
               Ormawa
             </Link>
             <Link
               to="/kegiatan-agenda"
-              className="px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
+              className="px-4 py-2 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
             >
               Pengumuman
             </Link>
@@ -175,22 +175,22 @@ const ProfilBeasiswa: React.FC = () => {
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link
               to="/ormawa/login"
-              className="px-2.5 sm:px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 text-[11px] sm:text-xs font-bold rounded-xl transition whitespace-nowrap"
+              className="px-2.5 sm:px-4 py-2 bg-white/10 hover:bg-white/15 text-white border border-white/20 text-[11px] sm:text-xs font-bold rounded-xl transition whitespace-nowrap"
             >
-              Login Ormawa
+              Masuk Akun Ormawa
             </Link>
             <Link
               to="/biro/login"
-              className="px-2.5 sm:px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 text-[11px] sm:text-xs font-bold rounded-xl transition whitespace-nowrap"
+              className="px-2.5 sm:px-4 py-2 bg-amber-400 hover:bg-amber-300 text-[#0B1E36] text-[11px] sm:text-xs font-extrabold rounded-xl shadow-sm transition whitespace-nowrap"
             >
-              Login Biro
+              Masuk Akun Biro
             </Link>
           </div>
         </div>
         <nav className="flex lg:hidden items-center gap-1.5 px-4 sm:px-6 pb-2.5 overflow-x-auto text-xs font-semibold">
           <Link
             to="/"
-            className="px-3.5 py-1.5 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
+            className="px-3.5 py-1.5 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
           >
             Beranda
           </Link>
@@ -202,13 +202,13 @@ const ProfilBeasiswa: React.FC = () => {
           </Link>
           <Link
             to="/ormawa"
-            className="px-3.5 py-1.5 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
+            className="px-3.5 py-1.5 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
           >
             Ormawa
           </Link>
           <Link
             to="/kegiatan-agenda"
-            className="px-3.5 py-1.5 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
+            className="px-3.5 py-1.5 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
           >
             Pengumuman
           </Link>
@@ -218,7 +218,7 @@ const ProfilBeasiswa: React.FC = () => {
       <div
         onMouseMove={handleHeroMouseMove}
         onMouseLeave={handleHeroMouseLeave}
-        className="relative overflow-hidden bg-linear-to-r from-[#0B1E36] via-[#12365F] to-[#1B437C] text-white pt-24 lg:pt-16"
+        className="relative overflow-hidden bg-linear-to-b from-[#0B1E36] via-[#0F294A] to-[#12365F] text-white pt-24 lg:pt-16"
       >
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
@@ -266,17 +266,20 @@ const ProfilBeasiswa: React.FC = () => {
         {current && (
           <section className="relative z-10 py-10 sm:py-14 px-4 sm:px-6 lg:px-8">
             <div className="max-w-7xl mx-auto space-y-4">
-              <div className="text-xs text-amber-300 font-bold flex items-center gap-1.5">
-                <Link to="/beasiswa" className="hover:underline">
+              <span className="inline-block px-3.5 py-1 bg-amber-400/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-extrabold uppercase tracking-wider">
+                ✦ PROFIL BEASISWA
+              </span>
+              <div className="text-xs text-blue-200/80 font-semibold flex items-center gap-1.5">
+                <Link to="/beasiswa" className="hover:text-white hover:underline">
                   Beasiswa
                 </Link>
                 <span>/</span>
-                <span>Detail Profil</span>
+                <span className="text-white">Detail Profil</span>
               </div>
               <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
                 {current.nama}
               </h1>
-              <p className="text-sm sm:text-base text-gray-200">
+              <p className="text-sm sm:text-base text-blue-100/85">
                 Penyelenggara:{' '}
                 <strong className="text-white">
                   {tampilkanPenyelenggaraBeasiswa(current.nama, current.penyelenggara)}
@@ -304,21 +307,21 @@ const ProfilBeasiswa: React.FC = () => {
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 pb-16 w-full flex-1">
           <Link
             to="/beasiswa"
-            className="inline-flex items-center justify-center mb-7 px-5 py-2.5 bg-[#1B437C] hover:bg-blue-900 text-white rounded-xl text-xs font-bold shadow-sm transition"
+            className="inline-flex items-center justify-center mb-7 px-6 py-2.5 bg-[#0F294A] hover:bg-[#163B6B] active:scale-[0.98] text-white rounded-full text-xs font-bold tracking-wide shadow-sm hover:shadow transition-all duration-200"
           >
             Kembali ke Daftar Beasiswa
           </Link>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
             <div className="lg:col-span-2 space-y-6">
-              <section className="bg-white p-6 sm:p-7 rounded-2xl border border-gray-100 shadow-sm">
+              <section className="bg-white p-6 sm:p-7 rounded-2xl border border-slate-200/80 shadow-sm">
                 <h2 className="text-base font-bold text-gray-900 mb-3">Tentang Beasiswa</h2>
                 <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">
                   {current.tentang || 'Informasi belum tersedia.'}
                 </p>
               </section>
 
-              <section className="bg-white p-6 sm:p-7 rounded-2xl border border-gray-100 shadow-sm">
+              <section className="bg-white p-6 sm:p-7 rounded-2xl border border-slate-200/80 shadow-sm">
                 <h2 className="text-base font-bold text-gray-900 mb-3">Persyaratan Umum</h2>
                 {current.persyaratan.length ? (
                   <ul className="list-disc pl-5 space-y-2 text-sm text-gray-600 leading-relaxed">
@@ -331,7 +334,7 @@ const ProfilBeasiswa: React.FC = () => {
                 )}
               </section>
 
-              <section className="bg-white p-6 sm:p-7 rounded-2xl border border-gray-100 shadow-sm">
+              <section className="bg-white p-6 sm:p-7 rounded-2xl border border-slate-200/80 shadow-sm">
                 <h2 className="text-base font-bold text-gray-900 mb-3">Benefit</h2>
                 <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">
                   {current.benefit || 'Informasi benefit belum tersedia.'}
@@ -339,55 +342,65 @@ const ProfilBeasiswa: React.FC = () => {
               </section>
             </div>
 
-            <aside className="bg-white p-6 sm:p-7 rounded-2xl border border-gray-100 shadow-sm space-y-5">
+            <aside className="bg-white p-6 sm:p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-5 lg:sticky lg:top-24">
               <h2 className="text-base font-bold text-gray-900">Informasi Pendaftaran</h2>
-              <div className="pt-1 border-t border-gray-100">
-                <span className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider mb-1.5">
-                  Status Pendaftaran
-                </span>
-                <span
-                  className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
-                    current.statusPendaftaran === 'Dibuka'
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : current.statusPendaftaran === 'Belum Dibuka'
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-gray-100 text-gray-600'
-                  }`}
-                >
-                  {current.statusPendaftaran}
-                </span>
+              <div className="pt-3 border-t border-gray-100 space-y-3 text-xs">
+                <div>
+                  <span className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">
+                    Penyelenggara
+                  </span>
+                  <span className="font-semibold text-gray-800 mt-1 block">
+                    {tampilkanPenyelenggaraBeasiswa(current.nama, current.penyelenggara)}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider mb-1.5">
+                    Status Pendaftaran
+                  </span>
+                  <span
+                    className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
+                      current.statusPendaftaran === 'Dibuka'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : current.statusPendaftaran === 'Belum Dibuka'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {current.statusPendaftaran}
+                  </span>
+                </div>
               </div>
               <a
                 href={current.tautanResmi}
                 target="_blank"
                 rel="noreferrer"
-                className="block text-center bg-[#1B437C] hover:bg-blue-900 text-white rounded-xl py-3 text-xs font-bold shadow-sm transition"
+                className="block text-center bg-[#0F294A] hover:bg-[#163B6B] active:scale-[0.98] text-white rounded-full py-3 px-5 text-xs font-bold tracking-wide shadow-sm hover:shadow transition-all duration-200"
               >
-                Kunjungi Situs Resmi ↗
+                Kunjungi Situs Resmi
               </a>
             </aside>
           </div>
         </main>
       ) : (
         <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center flex-1 flex flex-col items-center justify-center w-full">
-          <div className="bg-white rounded-2xl border border-gray-100 p-8 sm:p-10 shadow-sm w-full">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-8 sm:p-10 shadow-sm w-full">
             <h1 className="font-bold text-xl text-gray-900">Profil beasiswa tidak ditemukan</h1>
             <p className="text-sm text-gray-500 mt-2">
               Silakan kembali ke daftar program beasiswa.
             </p>
             <Link
               to="/beasiswa"
-              className="inline-block mt-6 px-5 py-2.5 bg-[#1B437C] hover:bg-blue-900 text-white rounded-xl font-bold text-xs shadow-sm transition"
+              className="inline-block mt-6 px-6 py-2.5 bg-[#0F294A] hover:bg-[#163B6B] text-white rounded-full font-bold text-xs tracking-wide shadow-sm transition"
             >
-              Kembali ke Beasiswa
+              Kembali ke Daftar Beasiswa
             </Link>
           </div>
         </main>
       )}
 
-      <footer className="mt-auto bg-[#1B437C] text-white">
+      <footer className="mt-auto bg-linear-to-r from-[#0B1E36] via-[#0F294A] to-[#12365F] text-white border-t border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-center items-center text-center text-xs">
-          <p className="font-medium">© 2026 SI-BEO · Satu Akses.</p>
+          <p className="font-medium text-blue-100/90">© 2026 SI-BEO · Satu Akses.</p>
         </div>
       </footer>
     </div>

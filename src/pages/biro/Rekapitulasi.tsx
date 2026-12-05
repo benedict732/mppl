@@ -218,7 +218,11 @@ export const Rekapitulasi: React.FC = () => {
     const totalCalon = calonPeriode.length;
     const totalPendaftar = totalCalon + totalPenerima;
 
-    const kategoriUtama = ['Program Indonesia Pintar', ' Van Deventer-Maas Indonesia', 'Program Bantuan Kebanksentralan'];
+    const kategoriUtama = [
+      'Program Indonesia Pintar',
+      ' Van Deventer-Maas Indonesia',
+      'Program Bantuan Kebanksentralan',
+    ];
     const perKategori = kategoriUtama.map((namaBeasiswa) => {
       const jumlah = penerimaPeriode.filter(
         (p) => p.beasiswa === namaBeasiswa && p.status === 'Penerima'
@@ -682,17 +686,19 @@ export const Rekapitulasi: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 bg-white px-3.5 py-2 border border-gray-200/80 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] shrink-0">
-            <span className="text-xs font-bold text-gray-500">Jenis Rekap:</span>
-            <div className="relative">
+            <span className="text-xs font-bold text-gray-500 leading-none shrink-0">
+              Jenis Rekap:
+            </span>
+            <div className="relative inline-flex items-center">
               <select
                 value={jenisRekap}
                 onChange={(e) => setJenisRekap(e.target.value as JenisRekap)}
-                className="appearance-none bg-transparent text-xs font-bold text-[#1B5299] outline-none cursor-pointer pr-5"
+                className="appearance-none bg-transparent py-1 pr-6 text-xs font-bold leading-none text-[#1B5299] outline-none cursor-pointer"
               >
                 <option value="beasiswa">Rekapitulasi Beasiswa</option>
                 <option value="ormawa">Rekapitulasi Ormawa</option>
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-[#1B5299] absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#1B5299] absolute right-0.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
         </div>

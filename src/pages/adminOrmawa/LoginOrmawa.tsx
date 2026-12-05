@@ -121,7 +121,7 @@ export const LoginOrmawa: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col">
       <div className="flex-1 flex flex-col justify-center items-center p-4 py-10">
-        <div className="w-full max-w-4xl bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden flex flex-col md:flex-row min-h-[580px]">
+        <div className="w-full max-w-4xl bg-white rounded-3xl shadow-[0_20px_50px_-15px_rgba(11,30,54,0.12)] border border-slate-200/80 overflow-hidden flex flex-col md:flex-row min-h-[580px]">
 
           {/* SISI KIRI: FORM LOGIN ORMAWA */}
           <div className="w-full md:w-7/12 p-8 md:p-12 flex flex-col justify-between relative bg-white order-1">
@@ -131,12 +131,12 @@ export const LoginOrmawa: React.FC = () => {
               <Link
                 to="/"
                 title="Kembali ke Beranda Visitor"
-                className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 flex items-center justify-center shadow-sm transition duration-200 cursor-pointer"
+                className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 text-gray-700 border border-slate-200 flex items-center justify-center shadow-2xs transition duration-200 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4 text-[#1B437C]" />
               </Link>
 
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-[#1B437C] border border-blue-100">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50/80 text-[#1B437C] border border-blue-100">
                 <Shield className="w-3.5 h-3.5" />
                 Akses administrator organisasi mahasiswa
               </span>
@@ -147,16 +147,16 @@ export const LoginOrmawa: React.FC = () => {
               <img
                 src="/logo.jpg"
                 alt="Logo Kampus"
-                className="w-20 h-20 object-contain mb-6 rounded-xl bg-white p-1 shadow border border-gray-100"
+                className="w-20 h-20 object-contain mb-6 rounded-2xl bg-white p-1.5 shadow-sm border border-slate-200/80"
               />
 
-              <h3 className="text-2xl font-bold text-gray-800">Organisasi Mahasiswa</h3>
-              <p className="text-xs text-gray-500 mt-1">
+              <h3 className="text-2xl font-bold text-gray-900">Organisasi Mahasiswa</h3>
+              <p className="text-xs text-gray-500 mt-1 text-center">
                 Masuk untuk mengelola organisasi mahasiswa atau melakukan pengawasan laporan MPM.
               </p>
 
               {error && (
-                <div className="w-full mt-4 p-3 bg-red-50 text-red-600 text-xs rounded-lg border border-red-200">
+                <div className="w-full mt-4 p-3 bg-red-50 text-red-600 text-xs rounded-xl border border-red-200">
                   {error}
                 </div>
               )}
@@ -173,7 +173,7 @@ export const LoginOrmawa: React.FC = () => {
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       placeholder="Masukkan email"
-                      className="w-full pl-9 pr-4 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-[#1B437C] outline-none bg-white"
+                      className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#1B437C]/25 focus:border-[#1B437C] outline-none bg-white transition"
                       required
                     />
                   </div>
@@ -198,7 +198,7 @@ export const LoginOrmawa: React.FC = () => {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Masukkan kata sandi sesuai hak akses"
-                      className="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-[#1B437C] outline-none bg-white"
+                      className="w-full pl-9 pr-10 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#1B437C]/25 focus:border-[#1B437C] outline-none bg-white transition"
                       required
                     />
                     <button
@@ -214,9 +214,9 @@ export const LoginOrmawa: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-lg shadow transition duration-200 mt-2 cursor-pointer"
+                  className="w-full py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-xl shadow-sm hover:shadow transition duration-200 mt-2 cursor-pointer disabled:opacity-60"
                 >
-                  {loading ? 'Memproses...' : 'Login'}
+                  {loading ? 'Memproses...' : 'Masuk'}
                 </button>
 
                 <p className="text-center text-xs text-gray-500">
@@ -226,16 +226,16 @@ export const LoginOrmawa: React.FC = () => {
                   </Link>
                 </p>
 
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-gray-600 space-y-1">
+                <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-[11px] text-gray-600 space-y-1.5">
                   <p className="font-semibold text-gray-700">Akun Pengujian Demo:</p>
                   <div className="flex flex-wrap gap-2 text-[10px]">
-                    <span className="bg-blue-100/70 text-blue-800 px-2 py-0.5 rounded">
+                    <span className="bg-blue-100/80 text-blue-800 px-2 py-0.5 rounded-md">
                       BEM: sandi <code className="font-mono font-bold">bem123</code>
                     </span>
-                    <span className="bg-emerald-100/70 text-emerald-800 px-2 py-0.5 rounded">
+                    <span className="bg-emerald-100/80 text-emerald-800 px-2 py-0.5 rounded-md">
                       BPM: sandi <code className="font-mono font-bold">bpm123</code>
                     </span>
-                    <span className="bg-amber-100/70 text-amber-800 px-2 py-0.5 rounded">
+                    <span className="bg-amber-100/80 text-amber-800 px-2 py-0.5 rounded-md">
                       MPM: sandi <code className="font-mono font-bold">mpm123</code>
                     </span>
                   </div>
@@ -304,7 +304,7 @@ export const LoginOrmawa: React.FC = () => {
                 <img
                   src="/logo sibeo.jpeg"
                   alt="Logo SI-BEO"
-                  className="w-8 h-8 object-contain rounded-lg bg-white p-0.5 shadow"
+                  className="w-8 h-8 object-contain rounded-lg bg-white p-0.5 shadow-sm"
                 />
                 <span className="font-bold text-xl tracking-wide">SI-BEO</span>
               </div>
@@ -313,7 +313,7 @@ export const LoginOrmawa: React.FC = () => {
                 <p className="text-xs font-semibold text-amber-300 tracking-wider uppercase">
                   RUANG ADMINISTRASI
                 </p>
-                <h1 className="text-lg font-bold">Organisasi Mahasiswa</h1>
+                <h1 className="text-lg font-bold mt-0.5">Organisasi Mahasiswa</h1>
               </div>
 
               <div className="mt-10">
@@ -321,7 +321,7 @@ export const LoginOrmawa: React.FC = () => {
                 <h2 className="text-2xl font-bold leading-tight">
                   Kolaborasi aktif, transparansi laporan kegiatan.
                 </h2>
-                <p className="text-sm text-blue-100 mt-3 leading-relaxed">
+                <p className="text-sm text-blue-100/90 mt-3 leading-relaxed">
                   Kelola proposal, laporan kegiatan, serta data anggota organisasi dengan terarah dan terintegrasi langsung.
                 </p>
               </div>
@@ -332,7 +332,7 @@ export const LoginOrmawa: React.FC = () => {
                 <GraduationCap className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-xs font-semibold">Pengajuan &amp; Laporan</p>
-                  <p className="text-[11px] text-blue-200">Unggah proposal dan pertanggungjawaban</p>
+                  <p className="text-[11px] text-blue-200/85">Unggah proposal dan pertanggungjawaban</p>
                 </div>
               </div>
 
@@ -340,11 +340,11 @@ export const LoginOrmawa: React.FC = () => {
                 <Users className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-xs font-semibold">Manajemen Anggota</p>
-                  <p className="text-[11px] text-blue-200">Pendataan struktur dan kepengurusan</p>
+                  <p className="text-[11px] text-blue-200/85">Pendataan struktur dan kepengurusan</p>
                 </div>
               </div>
 
-              <p className="text-[10px] text-blue-200 italic pt-2">Satu Akses, Beragam Peluang.</p>
+              <p className="text-[10px] text-blue-200/80 italic pt-2">Satu Akses, Beragam Peluang.</p>
             </div>
           </div>
 

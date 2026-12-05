@@ -169,7 +169,7 @@ const AgendaKegiatan: React.FC = () => {
 
   const kartuStatistik = [
     {
-      label: 'Total Agenda',
+      label: 'Total Kegiatan',
       value: daftarAgenda.length,
       icon: <CalendarDays className="w-5 h-5" />,
     },
@@ -277,7 +277,7 @@ const AgendaKegiatan: React.FC = () => {
             </p>
             <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Kegiatan Ormawa</h1>
             <p className="text-xs text-gray-500 mt-0.5">
-              Daftar agenda yang terbentuk dari proposal Ormawa yang telah disetujui Biro.
+              Daftar kegiatan yang terbentuk dari proposal Ormawa yang telah disetujui Biro.
             </p>
           </div>
 
@@ -323,7 +323,7 @@ const AgendaKegiatan: React.FC = () => {
           ))}
         </div>
 
-        {/* Kartu Filter & Tabel Daftar Agenda */}
+        {/* Kartu Filter & Tabel Daftar Kegiatan */}
         <section
           style={{ animationDelay: '280ms' }}
           className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm mb-24"
@@ -407,14 +407,14 @@ const AgendaKegiatan: React.FC = () => {
           <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-4">
             <div>
               <h2 className="text-sm font-bold text-gray-900">
-                Daftar Agenda &amp; Status Laporan
+                Daftar Kegiatan &amp; Status Laporan
               </h2>
               <p className="text-[11px] text-gray-400 mt-0.5">
-                Menampilkan agenda kegiatan ormawa beserta kelengkapan laporannya
+                Menampilkan kegiatan ormawa beserta kelengkapan laporannya
               </p>
             </div>
             <span className="text-xs border border-gray-200 text-gray-800 font-bold px-3.5 py-1.5 rounded-xl self-start sm:self-auto">
-              Total Agenda: <span className="text-[#1B5299]">{agendaTerfilter.length} Kegiatan</span>
+              Total Kegiatan: <span className="text-[#1B5299]">{agendaTerfilter.length} Kegiatan</span>
             </span>
           </div>
 
@@ -483,12 +483,12 @@ const AgendaKegiatan: React.FC = () => {
                     <td colSpan={6} className="p-10 text-center">
                       <p className="text-xs font-semibold text-gray-500">
                         {daftarAgenda.length === 0
-                          ? 'Belum ada agenda kegiatan'
-                          : 'Tidak ada agenda yang sesuai dengan filter'}
+                          ? 'Belum ada kegiatan'
+                          : 'Tidak ada kegiatan yang sesuai dengan filter'}
                       </p>
                       <p className="text-[11px] text-gray-400 mt-0.5">
                         {daftarAgenda.length === 0
-                          ? 'Agenda akan muncul secara otomatis setelah proposal Ormawa disetujui Biro.'
+                          ? 'Kegiatan akan muncul secara otomatis setelah proposal Ormawa disetujui Biro.'
                           : 'Coba ubah kata kunci pencarian atau kriteria filter di atas.'}
                       </p>
                     </td>
@@ -521,7 +521,7 @@ const AgendaKegiatan: React.FC = () => {
         </footer>
       </main>
 
-      {/* MODAL DETAIL AGENDA */}
+      {/* MODAL DETAIL KEGIATAN */}
       {agendaTerpilih && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4"
@@ -538,7 +538,7 @@ const AgendaKegiatan: React.FC = () => {
                 </div>
                 <div className="min-w-0">
                   <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">
-                    Detail Agenda
+                    Detail Kegiatan
                   </p>
                   <h2 className="text-sm font-bold text-gray-900 truncate">
                     {agendaTerpilih.agenda.kegiatan}

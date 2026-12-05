@@ -654,7 +654,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
             className="px-4 py-2.5 bg-[#0F294A] hover:bg-[#12365F] text-white text-xs font-semibold rounded-xl border border-white/10 transition-all duration-200 cursor-pointer shadow-sm inline-flex items-center gap-2"
           >
             <Network className="w-3.5 h-3.5 text-amber-300" />
-            <span>Lihat struktur</span>
+            <span>Lihat Struktur</span>
           </a>
         </div>
 

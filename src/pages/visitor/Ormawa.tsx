@@ -93,14 +93,14 @@ const Ormawa: React.FC = () => {
       <header
         className={`fixed top-0 left-0 right-0 z-50 border-b transition-all duration-300 ${
           isScrolled
-            ? 'bg-[#0B1E36]/75 backdrop-blur-xl border-white/15 shadow-[0_8px_32px_rgba(11,30,54,0.35)]'
+            ? 'bg-[#0B1E36]/90 backdrop-blur-xl border-white/15 shadow-[0_8px_32px_rgba(11,30,54,0.35)]'
             : 'bg-transparent border-white/10'
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2.5 lg:py-0 flex items-center justify-between gap-3">
           <Link
             to="/"
-            className="flex items-center gap-2.5 sm:gap-3 px-2 sm:px-3 py-1.5 rounded-xl border border-transparent hover:border-white/25 hover:bg-white/10 transition min-w-0"
+            className="flex items-center gap-2.5 sm:gap-3 px-2 sm:px-3 py-1.5 rounded-xl border border-transparent hover:border-white/20 hover:bg-white/10 transition min-w-0"
           >
             <img
               src="/logo.jpg"
@@ -119,13 +119,13 @@ const Ormawa: React.FC = () => {
           <nav className="hidden lg:flex items-center gap-2 text-xs font-semibold shrink-0">
             <Link
               to="/"
-              className="px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
+              className="px-4 py-2 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
             >
               Beranda
             </Link>
             <Link
               to="/beasiswa"
-              className="px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
+              className="px-4 py-2 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
             >
               Beasiswa
             </Link>
@@ -137,7 +137,7 @@ const Ormawa: React.FC = () => {
             </Link>
             <Link
               to="/kegiatan-agenda"
-              className="px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
+              className="px-4 py-2 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition"
             >
               Pengumuman
             </Link>
@@ -145,28 +145,28 @@ const Ormawa: React.FC = () => {
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link
               to="/ormawa/login"
-              className="px-2.5 sm:px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 text-[11px] sm:text-xs font-bold rounded-xl transition whitespace-nowrap"
+              className="px-2.5 sm:px-4 py-2 bg-white/10 hover:bg-white/15 text-white border border-white/20 text-[11px] sm:text-xs font-bold rounded-xl transition whitespace-nowrap"
             >
-              Login Ormawa
+              Masuk Akun Ormawa
             </Link>
             <Link
               to="/biro/login"
-              className="px-2.5 sm:px-4 py-2 text-gray-200 hover:text-white hover:bg-white/10 text-[11px] sm:text-xs font-bold rounded-xl transition whitespace-nowrap"
+              className="px-2.5 sm:px-4 py-2 bg-amber-400 hover:bg-amber-300 text-[#0B1E36] text-[11px] sm:text-xs font-extrabold rounded-xl shadow-sm transition whitespace-nowrap"
             >
-              Login Biro
+              Masuk Akun Biro
             </Link>
           </div>
         </div>
         <nav className="flex lg:hidden items-center gap-1.5 px-4 sm:px-6 pb-2.5 overflow-x-auto text-xs font-semibold">
           <Link
             to="/"
-            className="px-3.5 py-1.5 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
+            className="px-3.5 py-1.5 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
           >
             Beranda
           </Link>
           <Link
             to="/beasiswa"
-            className="px-3.5 py-1.5 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
+            className="px-3.5 py-1.5 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
           >
             Beasiswa
           </Link>
@@ -178,7 +178,7 @@ const Ormawa: React.FC = () => {
           </Link>
           <Link
             to="/kegiatan-agenda"
-            className="px-3.5 py-1.5 text-gray-200 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
+            className="px-3.5 py-1.5 text-blue-100/85 hover:text-white hover:bg-white/10 rounded-xl font-bold transition whitespace-nowrap"
           >
             Pengumuman
           </Link>
@@ -188,7 +188,7 @@ const Ormawa: React.FC = () => {
       <div
         onMouseMove={handleHeroMouseMove}
         onMouseLeave={handleHeroMouseLeave}
-        className="relative overflow-hidden bg-linear-to-r from-[#0B1E36] via-[#12365F] to-[#1B437C] text-white pt-24 lg:pt-16"
+        className="relative overflow-hidden bg-linear-to-b from-[#0B1E36] via-[#0F294A] to-[#12365F] text-white pt-24 lg:pt-16"
       >
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
@@ -236,39 +236,41 @@ const Ormawa: React.FC = () => {
         <section className="relative z-10 py-10 sm:py-14 lg:py-16 px-4 sm:px-6 lg:px-8">
           <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 lg:gap-12">
             <div className="max-w-2xl space-y-4">
-              <span className="inline-block px-3 py-1 bg-amber-400/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-bold uppercase tracking-wider">
-                ✦ Organisasi Kemahasiswaan
+              <span className="inline-block px-3.5 py-1 bg-amber-400/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-extrabold uppercase tracking-wider">
+                ✦ ORGANISASI KEMAHASISWAAN
               </span>
               <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
                 Kenali Organisasi Mahasiswa
               </h1>
-              <p className="text-sm sm:text-base text-gray-200 leading-relaxed max-w-2xl">
+              <p className="text-sm sm:text-base text-blue-100/85 leading-relaxed max-w-2xl">
                 Profil organisasi, visi dan misi, struktur kepengurusan, serta informasi kontak Ormawa.
               </p>
             </div>
             <div
-              className={`w-full lg:w-96 shrink-0 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 sm:p-6 text-white shadow-[0_25px_60px_-15px_rgba(0,0,0,0.55)] space-y-4 transition-all duration-700 ease-out transform ${
+              className={`w-full lg:w-96 shrink-0 bg-white/8 backdrop-blur-md border border-white/15 rounded-2xl p-5 sm:p-6 text-white shadow-[0_25px_60px_-15px_rgba(11,30,54,0.6)] space-y-4 transition-all duration-700 ease-out transform ${
                 cardEntered ? 'translate-x-0 opacity-100' : 'translate-x-8 opacity-0'
               }`}
             >
               <div className="flex items-center gap-3">
                 <img src="/logo sibeo.jpeg" alt="Logo SI-BEO" className="w-10 h-10 object-contain rounded-xl bg-white p-1 shadow shrink-0" />
                 <div>
+                  <span className="text-[10px] font-extrabold text-amber-300 tracking-wider uppercase block">
+                    KEMAHASISWAAN
+                  </span>
                   <h3 className="text-sm font-bold">SI-BEO Ormawa</h3>
-                  <p className="text-xs text-gray-300">Organisasi Kemahasiswaan Kampus</p>
                 </div>
               </div>
-              <p className="text-xs text-gray-200 leading-relaxed">
+              <p className="text-xs text-blue-100/80 leading-relaxed">
                 Ringkasan lembaga dan organisasi kemahasiswaan resmi di lingkungan kampus.
               </p>
-              <div className="pt-2 border-t border-white/10 flex justify-center gap-12 text-xs text-center">
+              <div className="pt-3 border-t border-white/10 flex justify-center gap-12 text-xs text-center">
                 <div>
-                  <span className="block font-bold text-amber-400 text-xs">{daftarOrmawa.length}</span>
-                  <span className="text-xs text-gray-300">Organisasi aktif</span>
+                  <span className="block font-bold text-white text-base">{daftarOrmawa.length}</span>
+                  <span className="text-xs text-blue-200/75">Organisasi aktif</span>
                 </div>
                 <div>
-                  <span className="block font-bold text-amber-400 text-xs">Resmi</span>
-                  <span className="text-xs text-gray-300">Terdaftar Kampus</span>
+                  <span className="block font-bold text-white text-base">Resmi</span>
+                  <span className="text-xs text-blue-200/75">Terdaftar Kampus</span>
                 </div>
               </div>
             </div>
@@ -293,7 +295,7 @@ const Ormawa: React.FC = () => {
         </div>
 
         {daftarOrmawa.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center text-xs text-gray-500 shadow-sm">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-xs text-gray-500 shadow-sm">
             Belum ada profil organisasi yang tersedia.
           </div>
         ) : (
@@ -302,7 +304,7 @@ const Ormawa: React.FC = () => {
               <article
                 key={item.id}
                 style={{ transitionDelay: `${index * 110}ms` }}
-                className={`group bg-white rounded-2xl border border-gray-100 p-6 shadow-sm hover:shadow-xl hover:-translate-y-1.5 hover:border-blue-100 transition-all duration-500 ease-out transform flex flex-col justify-between gap-5 ${
+                className={`group bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm hover:shadow-xl hover:-translate-y-1.5 hover:border-[#0F294A]/30 transition-all duration-500 ease-out transform flex flex-col justify-between gap-5 ${
                   cardEntered ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
                 }`}
               >
@@ -312,20 +314,20 @@ const Ormawa: React.FC = () => {
                       <img
                         src={item.logoUrl}
                         alt={`Logo ${item.nama}`}
-                        className="w-16 h-16 rounded-xl object-contain border border-gray-100 bg-white p-1 shrink-0 transition-transform duration-300 group-hover:scale-105"
+                        className="w-16 h-16 rounded-xl object-contain border border-slate-200/80 bg-white p-1 shrink-0 transition-transform duration-300 group-hover:scale-105"
                       />
                     ) : (
-                      <div className="w-16 h-16 rounded-xl bg-blue-50 text-blue-800 flex items-center justify-center text-xl font-black shrink-0 transition-transform duration-300 group-hover:scale-105">
+                      <div className="w-16 h-16 rounded-xl bg-[#0F294A]/10 text-[#0F294A] flex items-center justify-center text-xl font-black shrink-0 transition-transform duration-300 group-hover:scale-105">
                         {item.pemilikRole.toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0">
-                      <h3 className="text-base font-bold text-gray-900 group-hover:text-[#1B437C] leading-snug transition-colors duration-300">
-                        {item.nama}
-                      </h3>
-                      <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider block mt-0.5">
+                      <span className="text-[10px] uppercase font-bold text-[#12365F] tracking-wider block">
                         {item.pemilikRole}
                       </span>
+                      <h3 className="text-base font-bold text-gray-900 group-hover:text-[#0F294A] leading-snug mt-0.5 transition-colors duration-300">
+                        {item.nama}
+                      </h3>
                     </div>
                   </div>
                   <p className="text-xs text-gray-600 leading-relaxed line-clamp-4">
@@ -334,7 +336,7 @@ const Ormawa: React.FC = () => {
                 </div>
                 <Link
                   to={`/ormawa/profil?id=${encodeURIComponent(item.id)}`}
-                  className="block text-center py-2.5 bg-[#1B437C] hover:bg-blue-900 active:scale-[0.98] text-white rounded-xl text-xs font-bold shadow-sm hover:shadow-md transition-all duration-300"
+                  className="block text-center py-2.5 bg-[#0F294A] hover:bg-[#163B6B] active:scale-[0.98] text-white rounded-xl text-xs font-bold shadow-sm hover:shadow-md transition-all duration-300"
                 >
                   Lihat Profil Organisasi
                 </Link>
@@ -344,9 +346,9 @@ const Ormawa: React.FC = () => {
         )}
       </main>
 
-      <footer className="mt-auto bg-[#1B437C] text-white">
+      <footer className="mt-auto bg-linear-to-r from-[#0B1E36] via-[#0F294A] to-[#12365F] text-white border-t border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-center items-center text-center text-xs">
-          <p className="font-medium">© 2026 SI-BEO · Satu Akses.</p>
+          <p className="font-medium text-blue-100/90">© 2026 SI-BEO · Satu Akses.</p>
         </div>
       </footer>
     </div>

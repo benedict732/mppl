@@ -136,7 +136,7 @@ export const BuatAkunBiro: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col">
       <div className="flex-1 flex flex-col justify-center items-center p-4 py-10">
-        <div className="w-full max-w-4xl bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-145">
+        <div className="w-full max-w-4xl bg-white rounded-3xl shadow-[0_20px_50px_-15px_rgba(11,30,54,0.12)] border border-slate-200/80 overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-145">
 
           {/* Sisi Kiri: Panel Biro (Biru) */}
           <div
@@ -192,7 +192,7 @@ export const BuatAkunBiro: React.FC = () => {
                 <img
                   src="/logo sibeo.jpeg"
                   alt="Logo SI-BEO"
-                  className="w-8 h-8 object-contain rounded-lg bg-white p-0.5 shadow"
+                  className="w-8 h-8 object-contain rounded-lg bg-white p-0.5 shadow-sm"
                 />
                 <span className="font-bold text-xl tracking-wide">SI-BEO</span>
               </div>
@@ -201,7 +201,7 @@ export const BuatAkunBiro: React.FC = () => {
                 <p className="text-xs font-semibold text-amber-300 tracking-wider uppercase">
                   REGISTRASI PENGELOLA
                 </p>
-                <h1 className="text-lg font-bold">Biro Kemahasiswaan</h1>
+                <h1 className="text-lg font-bold mt-0.5">Biro Kemahasiswaan</h1>
               </div>
 
               <div className="mt-10">
@@ -209,7 +209,7 @@ export const BuatAkunBiro: React.FC = () => {
                 <h2 className="text-2xl font-bold leading-tight">
                   Informasi yang jelas, peluang yang terbuka.
                 </h2>
-                <p className="text-sm text-blue-100 mt-3 leading-relaxed">
+                <p className="text-sm text-blue-100/90 mt-3 leading-relaxed">
                   Daftarkan email resmi pengelola untuk mengakses portal administrasi beasiswa dan organisasi mahasiswa.
                 </p>
               </div>
@@ -220,7 +220,7 @@ export const BuatAkunBiro: React.FC = () => {
                 <GraduationCap className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-xs font-semibold">Informasi beasiswa</p>
-                  <p className="text-[11px] text-blue-200">Publikasi, persyaratan, dan tenggat</p>
+                  <p className="text-[11px] text-blue-200/85">Publikasi, persyaratan, dan tenggat</p>
                 </div>
               </div>
 
@@ -228,11 +228,11 @@ export const BuatAkunBiro: React.FC = () => {
                 <Users className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-xs font-semibold">Organisasi mahasiswa</p>
-                  <p className="text-[11px] text-blue-200">Profil, kegiatan, dan rekrutmen</p>
+                  <p className="text-[11px] text-blue-200/85">Profil, kegiatan, dan rekrutmen</p>
                 </div>
               </div>
 
-              <p className="text-[10px] text-blue-200 italic pt-2">Satu Akses, Beragam Peluang.</p>
+              <p className="text-[10px] text-blue-200/80 italic pt-2">Satu Akses, Beragam Peluang.</p>
             </div>
           </div>
 
@@ -244,12 +244,12 @@ export const BuatAkunBiro: React.FC = () => {
               <Link
                 to="/biro/login"
                 title="Kembali ke Halaman Masuk"
-                className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 flex items-center justify-center shadow-sm transition duration-200 cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 text-gray-700 border border-slate-200 flex items-center justify-center shadow-2xs transition duration-200 cursor-pointer shrink-0"
               >
                 <ArrowLeft className="w-4 h-4 text-[#1B437C]" />
               </Link>
 
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-[#1B437C] border border-blue-100">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50/80 text-[#1B437C] border border-blue-100">
                 <Shield className="w-3.5 h-3.5 shrink-0" />
                 Pendaftaran pengelola biro kemahasiswaan
               </span>
@@ -259,22 +259,22 @@ export const BuatAkunBiro: React.FC = () => {
               <img
                 src="/logo.jpg"
                 alt="Logo Kampus"
-                className="w-20 h-20 object-contain mb-5 rounded-xl bg-white p-1 shadow border border-gray-100"
+                className="w-20 h-20 object-contain mb-5 rounded-2xl bg-white p-1.5 shadow-sm border border-slate-200/80"
               />
 
-              <h3 className="text-2xl font-bold text-gray-800">Buat Akun Biro Kemahasiswaan</h3>
+              <h3 className="text-2xl font-bold text-gray-900">Buat Akun Biro Kemahasiswaan</h3>
               <p className="text-xs text-gray-500 mt-1 text-center">
                 Daftarkan akun baru menggunakan email untuk mengakses ruang administrasi biro kemahasiswaan.
               </p>
 
               {error && (
-                <div className="w-full mt-4 p-3 bg-red-50 text-red-600 text-xs rounded-lg border border-red-200">
+                <div className="w-full mt-4 p-3 bg-red-50 text-red-600 text-xs rounded-xl border border-red-200">
                   {error}
                 </div>
               )}
 
               {sukses && (
-                <div className="w-full mt-4 p-3 bg-emerald-50 text-emerald-700 text-xs rounded-lg border border-emerald-200">
+                <div className="w-full mt-4 p-3 bg-emerald-50 text-emerald-700 text-xs rounded-xl border border-emerald-200">
                   {sukses}
                 </div>
               )}
@@ -291,7 +291,7 @@ export const BuatAkunBiro: React.FC = () => {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="Masukkan alamat email (contoh: nama@kampus.ac.id)"
-                      className="w-full pl-9 pr-4 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-[#1B437C] outline-none bg-white"
+                      className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#1B437C]/25 focus:border-[#1B437C] outline-none bg-white transition"
                       required
                     />
                   </div>
@@ -308,7 +308,7 @@ export const BuatAkunBiro: React.FC = () => {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Masukkan kata sandi baru"
-                      className="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-[#1B437C] outline-none bg-white"
+                      className="w-full pl-9 pr-10 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#1B437C]/25 focus:border-[#1B437C] outline-none bg-white transition"
                       required
                     />
                     <button
@@ -320,22 +320,22 @@ export const BuatAkunBiro: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="mt-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-1 text-[11px]">
+                  <div className="mt-2 bg-slate-50/90 border border-slate-200/80 rounded-xl p-2.5 space-y-1 text-[11px]">
                     <p className="font-semibold text-gray-700">Ketentuan kata sandi:</p>
-                    <p className={`flex items-center gap-1.5 ${syaratMinimal8 ? 'text-emerald-600' : 'text-gray-500'}`}>
-                      {syaratMinimal8 ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                    <p className={`flex items-center gap-1.5 transition-colors ${syaratMinimal8 ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                      {syaratMinimal8 ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <XCircle className="w-3.5 h-3.5 shrink-0" />}
                       Minimal 8 karakter
                     </p>
-                    <p className={`flex items-center gap-1.5 ${syaratKapital ? 'text-emerald-600' : 'text-gray-500'}`}>
-                      {syaratKapital ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                    <p className={`flex items-center gap-1.5 transition-colors ${syaratKapital ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                      {syaratKapital ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <XCircle className="w-3.5 h-3.5 shrink-0" />}
                       Mengandung huruf kapital (A–Z)
                     </p>
-                    <p className={`flex items-center gap-1.5 ${syaratAngka ? 'text-emerald-600' : 'text-gray-500'}`}>
-                      {syaratAngka ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                    <p className={`flex items-center gap-1.5 transition-colors ${syaratAngka ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                      {syaratAngka ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <XCircle className="w-3.5 h-3.5 shrink-0" />}
                       Mengandung angka (0–9)
                     </p>
-                    <p className={`flex items-center gap-1.5 ${syaratKarakterUnik ? 'text-emerald-600' : 'text-gray-500'}`}>
-                      {syaratKarakterUnik ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
+                    <p className={`flex items-center gap-1.5 transition-colors ${syaratKarakterUnik ? 'text-emerald-600 font-medium' : 'text-gray-500'}`}>
+                      {syaratKarakterUnik ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <XCircle className="w-3.5 h-3.5 shrink-0" />}
                       Mengandung karakter unik (contoh: ! @ # $ % &amp; *)
                     </p>
                   </div>
@@ -344,7 +344,7 @@ export const BuatAkunBiro: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-lg shadow transition duration-200 mt-2 cursor-pointer"
+                  className="w-full py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-xl shadow-sm hover:shadow transition duration-200 mt-2 cursor-pointer disabled:opacity-60"
                 >
                   {loading ? 'Memproses...' : 'Buat Akun'}
                 </button>

@@ -13,6 +13,7 @@ import {
   LogOut,
   ChevronDown,
   ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface SidebarBiroProps {
@@ -58,7 +59,7 @@ export const SidebarBiro: React.FC<SidebarBiroProps> = ({ currentMenu, onLogout 
   };
 
   const menuUtama = [
-    { key: 'dashboard', label: 'Dashboard', path: '/biro/dashboard', icon: LayoutDashboard },
+    { key: 'dashboard', label: 'Dasbor', path: '/biro/dashboard', icon: LayoutDashboard },
   ];
 
   const menuLainnya = [
@@ -217,7 +218,7 @@ export const SidebarBiro: React.FC<SidebarBiroProps> = ({ currentMenu, onLogout 
           </nav>
         </div>
 
-        {/* Kartu Akun & Logout */}
+        {/* Kartu Akun & Keluar */}
         <div className="pt-4 mt-4 border-t border-white/10 space-y-2.5">
           <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10">
             <div className="w-8 h-8 rounded-lg bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-amber-300 shrink-0">
@@ -235,7 +236,7 @@ export const SidebarBiro: React.FC<SidebarBiroProps> = ({ currentMenu, onLogout 
             className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-rose-500/15 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-400/25 hover:border-rose-500 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>Logout</span>
+            <span>Keluar</span>
           </button>
         </div>
       </aside>
@@ -244,8 +245,8 @@ export const SidebarBiro: React.FC<SidebarBiroProps> = ({ currentMenu, onLogout 
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center border border-gray-100">
             <div className="my-3 flex justify-center">
-              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
-                🚪
+              <div className="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-400/25 flex items-center justify-center text-rose-600">
+                <AlertTriangle className="w-7 h-7" />
               </div>
             </div>
             <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
@@ -257,14 +258,14 @@ export const SidebarBiro: React.FC<SidebarBiroProps> = ({ currentMenu, onLogout 
               <button
                 type="button"
                 onClick={() => setIsLogoutModalOpen(false)}
-                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50"
+                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow"
+                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer"
               >
                 Ya, Keluar
               </button>

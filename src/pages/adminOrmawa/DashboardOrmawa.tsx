@@ -160,7 +160,7 @@ const DashboardOrmawa: React.FC = () => {
       icon: <Users className="w-5 h-5" />,
     },
     {
-      label: 'Agenda & Kegiatan',
+      label: 'Kegiatan',
       value: ringkasan.totalAgenda,
       href: `${prefix}/agenda-kegiatan`,
       icon: <Calendar className="w-5 h-5" />,
@@ -262,10 +262,10 @@ const DashboardOrmawa: React.FC = () => {
           >
             <div>
               <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">
-                {role} / DASHBOARD
+                {role} / DASBOR
               </p>
               <h1 className="text-2xl font-bold text-gray-900 mt-0.5">
-                Dashboard {namaOrganisasiLengkap}
+                Dasbor {namaOrganisasiLengkap}
               </h1>
             </div>
             <div className="flex items-center gap-2">
@@ -298,7 +298,7 @@ const DashboardOrmawa: React.FC = () => {
                   Selamat datang, Pengurus {role}
                 </h2>
                 <p className="text-xs text-blue-100/85 mt-1">
-                  Pantau keanggotaan, agenda kegiatan, serta status proposal dan laporan {namaOrganisasiLengkap} secara terpusat.
+                  Pantau keanggotaan, kegiatan, serta status proposal dan laporan {namaOrganisasiLengkap} secara terpusat.
                 </p>
               </div>
 
@@ -391,7 +391,7 @@ const DashboardOrmawa: React.FC = () => {
             ))}
           </div>
 
-          {/* Section: Keanggotaan & Agenda Kegiatan */}
+          {/* Section: Keanggotaan & Kegiatan */}
           <div key={`statistik-atas-${periodeAktif}`} className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
             <section
               style={{ animationDelay: '580ms' }}
@@ -458,16 +458,16 @@ const DashboardOrmawa: React.FC = () => {
               <div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
                   <div>
-                    <h3 className="text-sm font-bold text-gray-900">Statistik Agenda &amp; Kegiatan</h3>
+                    <h3 className="text-sm font-bold text-gray-900">Statistik Kegiatan</h3>
                     <p className="text-[11px] text-gray-400 mt-0.5">
-                      Ringkasan agenda kegiatan dan status penyelesaiannya pada periode {periodeAktif}.
+                      Ringkasan kegiatan dan status penyelesaiannya pada periode {periodeAktif}.
                     </p>
                   </div>
                   <Link
                     to={`${prefix}/agenda-kegiatan`}
                     className="text-xs border border-gray-200 hover:border-[#1B5299] text-gray-700 hover:text-[#1B5299] font-bold px-3.5 py-1.5 rounded-xl transition self-start sm:self-auto"
                   >
-                    Lihat agenda →
+                    Lihat kegiatan
                   </Link>
                 </div>
 
@@ -477,12 +477,12 @@ const DashboardOrmawa: React.FC = () => {
                     className="group rounded-xl border border-gray-200/80 bg-white hover:border-[#1B5299] hover:ring-4 hover:ring-[#1B5299]/10 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-4 flex flex-col justify-between"
                   >
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700 group-hover:border-[#1B5299] group-hover:text-[#1B5299] self-start transition-colors">
-                      Total Agenda
+                      Total Kegiatan
                     </span>
                     <p className="text-3xl font-extrabold text-gray-900 group-hover:text-[#1B5299] mt-3 transition-colors">
                       {ringkasan.totalAgenda}
                     </p>
-                    <p className="text-[11px] text-gray-400 mt-1">Agenda terjadwal &amp; berjalan</p>
+                    <p className="text-[11px] text-gray-400 mt-1">Kegiatan terjadwal &amp; berjalan</p>
                   </Link>
 
                   <Link

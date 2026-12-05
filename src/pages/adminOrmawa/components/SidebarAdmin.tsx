@@ -11,6 +11,7 @@ import {
   UserCog,
   LogOut,
   ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import { endSession } from '../../../utils/authStorage';
 
@@ -60,7 +61,7 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogou
           : { key: 'data-ormawa', label: 'Data Ormawa', path: `${prefix}/data-ormawa`, icon: Users };
 
   const menuList = [
-    { key: 'dashboard', label: 'Dashboard', path: `${prefix}/dashboard`, icon: LayoutDashboard },
+    { key: 'dashboard', label: 'Dasbor', path: `${prefix}/dashboard`, icon: LayoutDashboard },
     menuAnggota,
     { key: 'pengumuman', label: 'Pengumuman', path: `${prefix}/pengumuman`, icon: Megaphone },
     { key: 'agenda-kegiatan', label: 'Kegiatan', path: `${prefix}/agenda-kegiatan`, icon: Calendar },
@@ -160,7 +161,7 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogou
             className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-rose-500/15 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-400/25 hover:border-rose-500 rounded-xl text-xs font-semibold transition-colors duration-150 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>Logout</span>
+            <span>Keluar</span>
           </button>
         </div>
       </aside>
@@ -169,8 +170,8 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogou
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center border border-gray-100">
             <div className="my-3 flex justify-center">
-              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
-                🚪
+              <div className="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-400/25 flex items-center justify-center text-rose-600">
+                <AlertTriangle className="w-7 h-7" />
               </div>
             </div>
             <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
