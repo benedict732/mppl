@@ -18,7 +18,20 @@ import {
 
 type StatusLaporan = 'Belum Dikirim' | 'Menunggu' | 'Revisi' | 'Disetujui' | 'Ditolak';
 
-const TAHUN_AKADEMIK_BAWAAN = ['2026/2027', '2025/2026', '2024/2025'];
+const buatDaftarPeriode = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
 
 const getRoleAktif = (): RolePengirim => {
   const prefix = window.location.pathname.split('/')[1];
@@ -104,10 +117,11 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
   }, [muatData]);
 
   const pilihanTahunAkademik = useMemo(() => {
+    const periodeOtomatis = buatDaftarPeriode();
     const tahunDariAgenda = daftarAgenda
       .map((item) => item.tahunAkademik?.trim())
       .filter((tahun): tahun is string => Boolean(tahun));
-    return Array.from(new Set([...TAHUN_AKADEMIK_BAWAAN, ...tahunDariAgenda])).sort((a, b) =>
+    return Array.from(new Set([...periodeOtomatis, ...tahunDariAgenda])).sort((a, b) =>
       b.localeCompare(a)
     );
   }, [daftarAgenda]);

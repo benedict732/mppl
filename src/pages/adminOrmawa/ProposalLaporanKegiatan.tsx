@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
@@ -11,11 +11,27 @@ import { SidebarAdmin } from './components/SidebarAdmin';
 import type { DokumenItem, RolePengirim } from '../../types/dokumen';
 import { ambilSemuaDokumen } from '../../utils/dokumenStorage';
 
+const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
+
 const selectFieldClass =
   'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors';
 
 export const ProposalLaporanKegiatan: React.FC = () => {
   const navigate = useNavigate();
+  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
   const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
 
   const prefix = window.location.pathname.split('/')[1] || 'bem';
@@ -149,9 +165,11 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                 onChange={(e) => setTahunAkademik(e.target.value)}
                 className={selectFieldClass}
               >
-                <option value="2026/2027">2026/2027</option>
-                <option value="2025/2026">2025/2026</option>
-                <option value="2024/2025">2024/2025</option>
+                {pilihanTahunAkademik.map((tahun) => (
+                  <option key={tahun} value={tahun}>
+                    {tahun}
+                  </option>
+                ))}
               </select>
               <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>

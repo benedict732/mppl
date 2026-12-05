@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
   Clock,
   FileText,
   Search,
@@ -15,6 +16,24 @@ import {
   perbaruiDokumen,
 } from '../../utils/dokumenStorage';
 
+const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunMulaiTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
+
+const selectFieldClass =
+  'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors';
+
 const getNamaFileDokumen = (dokumen: DokumenItem): string =>
   dokumen.riwayatVersi.find((versi) => versi.versi === dokumen.versiAktif)
     ?.namaFile ||
@@ -22,6 +41,8 @@ const getNamaFileDokumen = (dokumen: DokumenItem): string =>
   `${dokumen.dokumen}-${dokumen.kegiatan}.pdf`;
 
 export const MPMPengumpulanLaporan: React.FC = () => {
+  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
+  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
   const [daftarPengumpulan, setDaftarPengumpulan] = useState<DokumenItem[]>([]);
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -82,29 +103,37 @@ export const MPMPengumpulanLaporan: React.FC = () => {
     document.body.removeChild(link);
   };
 
-  const totalDokumen = daftarPengumpulan.length;
+  const dokumenPeriode = useMemo(
+    () =>
+      daftarPengumpulan.filter(
+        (item) => (item.tahunAkademik || '').replace(/\s/g, '') === tahunAkademik
+      ),
+    [daftarPengumpulan, tahunAkademik]
+  );
 
-  const menungguVerifikasi = daftarPengumpulan.filter(
+  const totalDokumen = dokumenPeriode.length;
+
+  const menungguVerifikasi = dokumenPeriode.filter(
     (item) => item.statusMPM === 'Menunggu'
   ).length;
 
-  const perluRevisi = daftarPengumpulan.filter(
+  const perluRevisi = dokumenPeriode.filter(
     (item) => item.statusMPM === 'Revisi'
   ).length;
 
-  const diteruskan = daftarPengumpulan.filter(
+  const diteruskan = dokumenPeriode.filter(
     (item) => item.statusMPM === 'Diteruskan'
   ).length;
 
   const filteredList = useMemo(() => {
     const q = search.toLowerCase();
 
-    return daftarPengumpulan.filter((item) =>
+    return dokumenPeriode.filter((item) =>
       [item.kegiatan, item.pengirim, item.tanggalPengajuan].some((nilai) =>
         (nilai || '').toLowerCase().includes(q)
       )
     );
-  }, [daftarPengumpulan, search]);
+  }, [dokumenPeriode, search]);
 
   const simpanPemeriksaanMPM = (
     dokumen: DokumenItem,
@@ -209,17 +238,40 @@ export const MPMPengumpulanLaporan: React.FC = () => {
         {/* Header Bar Atas */}
         <div
           style={{ animationDelay: '0ms' }}
-          className="animate-card-enter mb-6 shrink-0"
+          className="animate-card-enter flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 shrink-0"
         >
-          <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">
-            MPM / PEMERIKSAAN PROPOSAL BEM/BPM
-          </p>
-          <h1 className="text-2xl font-bold text-gray-900 mt-0.5">
-            Pemeriksaan Proposal BEM/BPM
-          </h1>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Periksa proposal kegiatan BEM dan BPM sebelum diteruskan kepada Biro Kemahasiswaan. Laporan kegiatan diperiksa langsung oleh Biro.
-          </p>
+          <div>
+            <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">
+              MPM / PEMERIKSAAN PROPOSAL BEM/BPM
+            </p>
+            <h1 className="text-2xl font-bold text-gray-900 mt-0.5">
+              Pemeriksaan Proposal BEM/BPM
+            </h1>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Periksa proposal kegiatan BEM dan BPM sebelum diteruskan kepada Biro Kemahasiswaan. Laporan kegiatan diperiksa langsung oleh Biro.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5 bg-white px-3.5 py-1.5 border border-gray-200/80 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] shrink-0">
+            <span className="text-xs font-bold text-gray-500 shrink-0">Periode:</span>
+            <div className="relative">
+              <select
+                value={tahunAkademik}
+                onChange={(e) => {
+                  setTahunAkademik(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className={`${selectFieldClass} py-1.5 text-xs font-bold`}
+              >
+                {pilihanTahunAkademik.map((tahun) => (
+                  <option key={tahun} value={tahun}>
+                    {tahun}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-gray-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
         </div>
 
         {/* 4 Summary Cards */}

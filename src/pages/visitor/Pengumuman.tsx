@@ -346,13 +346,7 @@ const KegiatanAgenda: React.FC = () => {
               {itemSorotan ? (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-md font-bold uppercase tracking-wider shrink-0 ${
-                        itemSorotan.kategori === 'Beasiswa'
-                          ? 'bg-amber-400 text-[#0B1E36]'
-                          : 'bg-white/15 text-white border border-white/15'
-                      }`}
-                    >
+                    <span className="px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider shrink-0 bg-amber-400/20 text-amber-300 border border-amber-400/30">
                       {itemSorotan.kategori}
                     </span>
                     <span className="text-blue-200/80 truncate">{itemSorotan.penerbitNama}</span>

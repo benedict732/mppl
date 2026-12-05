@@ -32,13 +32,20 @@ interface CalonBeasiswaStorageItem {
   periode?: string;
 }
 
-const OPSI_TAHUN_AKADEMIK = [
-  '2026/2027',
-  '2025/2026',
-  '2024/2025',
-  '2023/2024',
-  'Semua periode',
-];
+const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunMulaiTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
 
 const bacaCalonPenerimaStorage = (): CalonBeasiswaStorageItem[] => {
   const kandidatKeys = [
@@ -114,6 +121,7 @@ export const Rekapitulasi: React.FC = () => {
   }, []);
 
   const pilihanTahunAkademik = useMemo(() => {
+    const periodeDasar = buatPeriodeDasarTahunAkademik();
     const dariDokumen = semuaDokumen
       .map((d) => d.tahunAkademik?.trim())
       .filter((t): t is string => Boolean(t));
@@ -126,7 +134,7 @@ export const Rekapitulasi: React.FC = () => {
 
     const gabungan = Array.from(
       new Set([
-        ...OPSI_TAHUN_AKADEMIK.filter((t) => t !== 'Semua periode'),
+        ...periodeDasar,
         ...dariDokumen,
         ...dariPenerima,
         ...dariCalon,

@@ -292,9 +292,9 @@ export const Beranda: React.FC = () => {
           </div>
           <Link
             to="/kegiatan-agenda?kategori=Beasiswa"
-            className="px-4 py-2 bg-white hover:bg-slate-50 text-[#0F294A] border border-slate-200 rounded-xl text-xs font-bold shadow-xs transition"
+            className="px-4 py-2.5 bg-[#0F294A] hover:bg-[#163B6B] text-white rounded-xl text-xs font-bold shadow-sm transition"
           >
-            Lihat Semua →
+            Lihat Semua
           </Link>
         </div>
         {beasiswaTerbaru.length ? (
@@ -308,7 +308,7 @@ export const Beranda: React.FC = () => {
         )}
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16 w-full">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 pb-16 w-full border-t-2 border-slate-300/90">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-7">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Kegiatan Ormawa</h2>
@@ -316,9 +316,9 @@ export const Beranda: React.FC = () => {
           </div>
           <Link
             to="/kegiatan-agenda?kategori=Kegiatan%20Ormawa"
-            className="px-4 py-2 bg-white hover:bg-slate-50 text-[#0F294A] border border-slate-200 rounded-xl text-xs font-bold shadow-xs transition"
+            className="px-4 py-2.5 bg-[#0F294A] hover:bg-[#163B6B] text-white rounded-xl text-xs font-bold shadow-sm transition"
           >
-            Lihat Semua →
+            Lihat Semua
           </Link>
         </div>
         {kegiatanTerbaru.length ? (

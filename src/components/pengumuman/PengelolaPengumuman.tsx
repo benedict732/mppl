@@ -19,13 +19,27 @@ import {
   perbaruiPengumuman,
   DAFTAR_BEASISWA_PENGUMUMAN,
   NAMA_ORMAWA,
-  TAHUN_AKADEMIK_PENGUMUMAN,
 } from '../../utils/pengumumanStorage';
 import { getActiveSession } from '../../utils/authStorage';
 
 const MAX_FOTO_BYTES = 5 * 1024 * 1024;
 const TIPE_FOTO_VALID = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const EKSTENSI_FOTO_VALID = ['.jpg', '.jpeg', '.png', '.webp'];
+
+const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
 
 type FormState = {
   judul: string;
@@ -116,10 +130,17 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
   const refresh = () => setItems(ambilPengumumanUntukPengelola());
   useEffect(() => { refresh(); }, []);
 
+  const daftarTahunOtomatis = useMemo(() => buatDaftarTahunAkademik(), []);
+
   const pilihanTahun = useMemo(() => Array.from(new Set([
-    ...TAHUN_AKADEMIK_PENGUMUMAN,
+    ...daftarTahunOtomatis,
     ...items.map((item) => item.tahunAkademik).filter(Boolean),
-  ])).sort((a, b) => b.localeCompare(a)), [items]);
+  ])).sort((a, b) => b.localeCompare(a)), [daftarTahunOtomatis, items]);
+
+  const pilihanTahunForm = useMemo(() => Array.from(new Set([
+    ...daftarTahunOtomatis,
+    form.tahunAkademik,
+  ].filter(Boolean))), [daftarTahunOtomatis, form.tahunAkademik]);
 
   const filtered = useMemo(() => items.filter((item) =>
     (filterTahun === 'Semua' || item.tahunAkademik === filterTahun) &&
@@ -510,7 +531,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                       className={selectFieldClass}
                     >
                       <option value="">Pilih tahun akademik</option>
-                      {TAHUN_AKADEMIK_PENGUMUMAN.map((tahun) => (
+                      {pilihanTahunForm.map((tahun) => (
                         <option key={tahun} value={tahun}>{tahun}</option>
                       ))}
                     </select>

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, ChevronDown } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import { endSession } from '../../utils/authStorage';
 
@@ -15,6 +16,21 @@ const FORMAT_REVISI_DIIZINKAN = [
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ];
+
+const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunMulaiTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
 
 const isFileRevisiValid = (file: File): boolean => {
   const namaLower = file.name.toLowerCase();
@@ -51,6 +67,8 @@ export const RevisiDokumenOrmawa: React.FC = () => {
     );
   };
 
+  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
+  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
   const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
   const [selectedDokumen, setSelectedDokumen] = useState('');
   const [keterangan, setKeterangan] = useState('');
@@ -59,12 +77,14 @@ export const RevisiDokumenOrmawa: React.FC = () => {
   // State untuk Pop-up Konfirmasi Logout
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
-  const dokumenDipilih = daftarDokumen.find(
-    (item) => String(item.id) === selectedDokumen
+  const dokumenRevisi = daftarDokumen.filter(
+    (item) =>
+      isDokumenPerluRevisi(item) &&
+      (item.tahunAkademik || '').replace(/\s/g, '') === tahunAkademik
   );
 
-  const dokumenRevisi = daftarDokumen.filter((item) =>
-    isDokumenPerluRevisi(item)
+  const dokumenDipilih = dokumenRevisi.find(
+    (item) => String(item.id) === selectedDokumen
   );
 
   // Membaca dokumen dari penyimpanan bersama
@@ -83,10 +103,16 @@ export const RevisiDokumenOrmawa: React.FC = () => {
       );
 
       if (dokumenDariURL) {
+        const periodeDokumen = (dokumenDariURL.tahunAkademik || '').replace(/\s/g, '');
+        if (periodeDokumen && pilihanTahunAkademik.includes(periodeDokumen)) {
+          setTahunAkademik(periodeDokumen);
+        }
         setSelectedDokumen(String(dokumenDariURL.id));
       } else {
-        const dokumenPertama = dataMilikOrmawa.find((item) =>
-          isDokumenPerluRevisi(item)
+        const dokumenPertama = dataMilikOrmawa.find(
+          (item) =>
+            isDokumenPerluRevisi(item) &&
+            (item.tahunAkademik || '').replace(/\s/g, '') === tahunAkademik
         );
 
         setSelectedDokumen(dokumenPertama ? String(dokumenPertama.id) : '');
@@ -100,7 +126,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
     return () => {
       window.removeEventListener('storage', muatDokumen);
     };
-  }, [prefix, docId]);
+  }, [prefix, docId, tahunAkademik, pilihanTahunAkademik]);
 
   const handleLogout = () => {
     endSession();
@@ -263,11 +289,38 @@ export const RevisiDokumenOrmawa: React.FC = () => {
 
         {/* Header Box Utama (GLASSMORPHISM) */}
         <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/60 shadow-sm space-y-4 shrink-0">
-          <div>
-            <h2 className="text-lg font-bold text-gray-900">Kirim Revisi Dokumen</h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Unggah kembali proposal atau laporan kegiatan setelah melakukan perbaikan sesuai catatan biro.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">Kirim Revisi Dokumen</h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Unggah kembali proposal atau laporan kegiatan setelah melakukan perbaikan sesuai catatan biro.
+              </p>
+            </div>
+
+            <div className="w-full sm:w-52 shrink-0">
+              <label className="block text-[11px] font-bold text-gray-700 mb-1">
+                Tahun akademik
+              </label>
+              <div className="relative">
+                <select
+                  value={tahunAkademik}
+                  onChange={(e) => {
+                    setTahunAkademik(e.target.value);
+                    setSelectedDokumen('');
+                    setKeterangan('');
+                    setUploadedFileName('');
+                  }}
+                  className="w-full appearance-none pl-3.5 pr-9 py-2 bg-white/90 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-xs font-medium text-gray-800 cursor-pointer"
+                >
+                  {pilihanTahunAkademik.map((tahun) => (
+                    <option key={tahun} value={tahun}>
+                      {tahun}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
           </div>
 
           {/* Banner Peringatan Kuning */}
@@ -502,8 +555,8 @@ export const RevisiDokumenOrmawa: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
           <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center animate-in fade-in zoom-in duration-200 border border-gray-100">
             <div className="my-3 flex justify-center">
-              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
-                🚪
+              <div className="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-400/25 flex items-center justify-center text-rose-600">
+                <AlertTriangle className="w-7 h-7" />
               </div>
             </div>
             <h4 className="text-base font-bold text-gray-900 mb-1">

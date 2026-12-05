@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Users,
@@ -38,6 +38,21 @@ const NIM_DUMMY_DASHBOARD = new Set([
   '24011009',
   '21061003',
 ]);
+
+const buatDaftarPeriode = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
 
 const hitungStatistikAnggotaLangsung = (
   ormawa: 'BEM' | 'BPM' | 'MPM',
@@ -97,11 +112,7 @@ const DashboardOrmawa: React.FC = () => {
       ? `${prefix}/data-anggota-bpm`
       : `${prefix}/data-anggota-mpm`;
 
-  const tahunAwal = new Date().getFullYear();
-  const daftarPeriode = Array.from(
-    { length: 6 },
-    (_, index) => `${tahunAwal - index}/${tahunAwal - index + 1}`
-  );
+  const daftarPeriode = useMemo(() => buatDaftarPeriode(), []);
   const [periodeDraft, setPeriodeDraft] = useState('2026/2027');
   const [periodeAktif, setPeriodeAktif] = useState('2026/2027');
 

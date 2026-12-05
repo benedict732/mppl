@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Search,
@@ -34,6 +34,21 @@ const NIM_DUMMY_ORMAWA = new Set([
   '21061003',
 ]);
 const ITEMS_PER_PAGE = 10;
+
+const buatDaftarPeriode = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
 
 const bersihkanDummy = (items: AnggotaItem[]): AnggotaItem[] => {
   return items.filter(
@@ -93,8 +108,6 @@ const daftarFakultas: Record<string, string[]> = {
   'Ilmu Pendidikan': ['Pendidikan Guru SD'],
   Kedokteran: ['Kedokteran'],
 };
-
-const opsiPeriode = ['2026/2027', '2025/2026', '2024/2025'];
 
 const filterKosong = {
   fakultas: '',
@@ -278,12 +291,14 @@ export const DataAnggotaOrmawa: React.FC = () => {
     setSelectedAnggota(null);
   };
 
-  const opsiPeriodeTersedia = Array.from(
-    new Set([
-      ...opsiPeriode,
-      ...daftarAnggota.map((item) => item.periode).filter(Boolean),
-    ])
-  );
+  const opsiPeriodeTersedia = useMemo(() => {
+    const dasar = buatDaftarPeriode();
+    const dariData = daftarAnggota.map((item) => item.periode).filter(Boolean);
+    const dariForm = [newAnggota.periode, editAnggota?.periode].filter(Boolean) as string[];
+    return Array.from(new Set([...dasar, ...dariData, ...dariForm])).sort((a, b) =>
+      b.localeCompare(a)
+    );
+  }, [daftarAnggota, newAnggota.periode, editAnggota?.periode]);
 
   const availableProdiFilter = filterState.fakultas
     ? daftarFakultas[filterState.fakultas] || []
@@ -952,18 +967,25 @@ export const DataAnggotaOrmawa: React.FC = () => {
                   <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
                     Periode Kepengurusan
                   </label>
-                  <input
-                    type="text"
-                    value={newAnggota.periode}
-                    onChange={(e) =>
-                      setNewAnggota({
-                        ...newAnggota,
-                        periode: e.target.value,
-                      })
-                    }
-                    placeholder="Contoh: 2026/2027"
-                    className={inputFieldClass}
-                  />
+                  <div className="relative">
+                    <select
+                      value={newAnggota.periode}
+                      onChange={(e) =>
+                        setNewAnggota({
+                          ...newAnggota,
+                          periode: e.target.value,
+                        })
+                      }
+                      className={selectFieldClass}
+                    >
+                      {opsiPeriodeTersedia.map((prd) => (
+                        <option key={prd} value={prd}>
+                          {prd}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
               </div>
 
@@ -1173,18 +1195,25 @@ export const DataAnggotaOrmawa: React.FC = () => {
                   <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
                     Periode Kepengurusan
                   </label>
-                  <input
-                    type="text"
-                    value={editAnggota.periode || '2026/2027'}
-                    onChange={(e) =>
-                      setEditAnggota({
-                        ...editAnggota,
-                        periode: e.target.value,
-                      })
-                    }
-                    placeholder="Contoh: 2026/2027"
-                    className={inputFieldClass}
-                  />
+                  <div className="relative">
+                    <select
+                      value={editAnggota.periode || '2026/2027'}
+                      onChange={(e) =>
+                        setEditAnggota({
+                          ...editAnggota,
+                          periode: e.target.value,
+                        })
+                      }
+                      className={selectFieldClass}
+                    >
+                      {opsiPeriodeTersedia.map((prd) => (
+                        <option key={prd} value={prd}>
+                          {prd}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
                 </div>
               </div>
 

@@ -270,7 +270,7 @@ const DetailKegiatan: React.FC = () => {
           <section className="relative z-10 py-10 sm:py-14 px-4 sm:px-6 lg:px-8">
             <div className="max-w-7xl mx-auto space-y-4">
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-400 text-[#0B1E36]">
+                <span className="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30">
                   ✦ {pengumuman.kategori}
                 </span>
               </div>

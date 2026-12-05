@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
@@ -30,6 +30,21 @@ import {
 } from '../../utils/dokumenStorage';
 import { endSession } from '../../utils/authStorage';
 
+const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunMulaiTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun} / ${tahun + 1}`);
+  }
+  return hasil;
+};
+
 export const PengumpulanKegiatan: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -55,6 +70,7 @@ export const PengumpulanKegiatan: React.FC = () => {
   const jenisDokumenAwal: 'Proposal Kegiatan' | 'Laporan Kegiatan' =
     jenisDariURL === 'Laporan' ? 'Laporan Kegiatan' : 'Proposal Kegiatan';
 
+  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
   const [tahunAkademik, setTahunAkademik] = useState('2026 / 2027');
   const [jenisDokumen, setJenisDokumen] = useState<'Proposal Kegiatan' | 'Laporan Kegiatan'>(
     jenisDokumenAwal
@@ -249,8 +265,11 @@ export const PengumpulanKegiatan: React.FC = () => {
                 onChange={(e) => setTahunAkademik(e.target.value)}
                 className={`${inputClass} cursor-pointer appearance-none pr-9`}
               >
-                <option value="2026 / 2027">2026 / 2027</option>
-                <option value="2025 / 2026">2025 / 2026</option>
+                {pilihanTahunAkademik.map((tahun) => (
+                  <option key={tahun} value={tahun}>
+                    {tahun}
+                  </option>
+                ))}
               </select>
               <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>

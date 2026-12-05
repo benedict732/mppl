@@ -18,7 +18,6 @@ import {
 } from '../../utils/anggotaStorage';
 import {
   EVENT_PERIODE_UPDATED,
-  ambilDaftarTahunPeriode,
   ambilPeriodeAktif,
   normalisasiTahunPeriode,
 } from '../../utils/periodeStorage';
@@ -44,6 +43,21 @@ const NIM_DUMMY_ORMAWA = new Set([
   '23011044',
 ]);
 const ITEMS_PER_PAGE = 10;
+
+const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunMulaiTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
 
 const bersihkanAnggotaDummy = (items: AnggotaOrmawa[]): AnggotaOrmawa[] => {
   return items.filter(
@@ -161,9 +175,13 @@ const selectFieldClass =
 export const DataAnggotaOrmawa: React.FC = () => {
   const [search, setSearch] = useState('');
   const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(() =>
-    ambilDaftarTahunPeriode()
+    buatPeriodeDasarTahunAkademik()
   );
-  const [periode, setPeriode] = useState<string>(() => ambilPeriodeAktif());
+  const [periode, setPeriode] = useState<string>(() => {
+    const dasar = buatPeriodeDasarTahunAkademik();
+    const aktif = ambilPeriodeAktif();
+    return dasar.includes(aktif) ? aktif : dasar[0];
+  });
   const [selectedOrmawaTab, setSelectedOrmawaTab] = useState<string>('Semua');
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -179,7 +197,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
     ormawa: 'BEM',
     statusKeanggotaan: 'AKTIF',
     jabatan: 'Anggota',
-    periode: ambilPeriodeAktif(),
+    periode: buatPeriodeDasarTahunAkademik()[0],
   });
 
   const [filterState, setFilterState] = useState(filterKosong);
@@ -191,10 +209,11 @@ export const DataAnggotaOrmawa: React.FC = () => {
   useEffect(() => {
     const muatAnggota = () => setDataAnggota(muatDataAnggotaAsli());
     const muatPeriode = () => {
-      const opsiBaru = ambilDaftarTahunPeriode();
+      const opsiBaru = buatPeriodeDasarTahunAkademik();
       setDaftarPeriodeMaster(opsiBaru);
       if (!opsiBaru.includes(periode)) {
-        setPeriode(ambilPeriodeAktif());
+        const aktif = ambilPeriodeAktif();
+        setPeriode(opsiBaru.includes(aktif) ? aktif : opsiBaru[0]);
       }
     };
 
@@ -214,11 +233,12 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
   const opsiPeriodeTersedia = Array.from(
     new Set([
+      ...buatPeriodeDasarTahunAkademik(),
       ...daftarPeriodeMaster,
       periode,
       formData.periode,
       ...dataAnggota.map((item) => normalisasiTahunPeriode(item.periode)),
-    ].filter(Boolean))
+    ].filter((p) => p && p !== '2024/2025' && p !== '2025/2026'))
   );
 
   const handleOpenEdit = (item: AnggotaOrmawa) => {

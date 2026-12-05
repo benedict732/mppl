@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AlertTriangle, ChevronDown, Plus, X } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
@@ -24,7 +24,21 @@ type TargetHapusKonfirmasi =
 
 type StrukturOrmawaMap = Record<string, Record<OrmawaStruktur, BaganStrukturItem[]>>;
 
-const OPSI_PERIODE_STRUKTUR = ['2026/2027', '2025/2026', '2024/2025'];
+const buatOpsiPeriodeStruktur = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunMulaiTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
+
 const EVENT_STRUKTUR_UPDATED = 'sibeo:struktur-updated';
 const STORAGE_KEY_STRUKTUR = 'sibeo_struktur_kepengurusan_v1';
 
@@ -278,6 +292,7 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
       ? 'BPM'
       : 'BEM';
 
+  const opsiPeriodeStruktur = useMemo(() => buatOpsiPeriodeStruktur(), []);
   const [periode, setPeriode] = useState('2026/2027');
   const [daftarBagan, setDaftarBagan] = useState<BaganStrukturItem[]>(() =>
     ambilStrukturOrmawa(role, '2026/2027')
@@ -683,7 +698,7 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
                 onChange={(e) => setPeriode(e.target.value)}
                 className={`${selectFieldClass} py-1.5 text-xs font-bold`}
               >
-                {OPSI_PERIODE_STRUKTUR.map((p) => (
+                {opsiPeriodeStruktur.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>

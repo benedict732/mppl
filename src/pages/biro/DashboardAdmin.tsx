@@ -7,7 +7,6 @@ import {
 } from '../../utils/penerimaBeasiswaStorage';
 import {
   EVENT_PERIODE_UPDATED,
-  ambilDaftarTahunPeriode,
   ambilPeriodeAktif,
   normalisasiTahunPeriode,
 } from '../../utils/periodeStorage';
@@ -15,6 +14,28 @@ import {
 const STORAGE_KEY_CALON = 'sibeo_calon_penerima_beasiswa';
 const EVENT_CALON_UPDATED = 'sibeo_calon_penerima_updated';
 const NIM_DUMMY_PENERIMA = new Set(['22041001', '23021005', '23051007', '21011012']);
+
+const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunMulaiTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
+
+const ambilDaftarPeriodeTersaring = (): string[] => {
+  const dasar = buatPeriodeDasarTahunAkademik();
+  return Array.from(
+    new Set(dasar.filter((p) => p && p !== '2024/2025' && p !== '2025/2026'))
+  );
+};
 
 interface CalonBeasiswaMasuk {
   nim?: string;
@@ -76,26 +97,35 @@ const formatTanggal = (value: string): string => {
 };
 
 export const DashboardAdmin: React.FC = () => {
-  const [daftarTahun, setDaftarTahun] = useState<string[]>(() => ambilDaftarTahunPeriode());
-  const [tahunAkademik, setTahunAkademik] = useState<string>(() => ambilPeriodeAktif());
+  const periodeAwal = (() => {
+    const daftar = ambilDaftarPeriodeTersaring();
+    const aktif = ambilPeriodeAktif();
+    return daftar.includes(aktif) ? aktif : daftar[0];
+  })();
+
+  const [daftarTahun, setDaftarTahun] = useState<string[]>(() =>
+    ambilDaftarPeriodeTersaring()
+  );
+  const [tahunAkademik, setTahunAkademik] = useState<string>(periodeAwal);
   const [ringkasan, setRingkasan] = useState<RingkasanBiroDashboard>(() => {
     sinkronkanCalonPenerimaKeDashboard();
-    return ambilRingkasanBiroDashboard(ambilPeriodeAktif());
+    return ambilRingkasanBiroDashboard(periodeAwal);
   });
 
   const muatRingkasan = useCallback(() => {
     sinkronkanCalonPenerimaKeDashboard();
-    const opsiTerbaru = ambilDaftarTahunPeriode();
+    const opsiTerbaru = ambilDaftarPeriodeTersaring();
     setDaftarTahun(opsiTerbaru);
     setRingkasan(ambilRingkasanBiroDashboard(tahunAkademik));
   }, [tahunAkademik]);
 
   useEffect(() => {
     const sinkronPeriode = () => {
-      const opsiBaru = ambilDaftarTahunPeriode();
+      const opsiBaru = ambilDaftarPeriodeTersaring();
       setDaftarTahun(opsiBaru);
       if (!opsiBaru.includes(tahunAkademik)) {
-        setTahunAkademik(ambilPeriodeAktif());
+        const aktif = ambilPeriodeAktif();
+        setTahunAkademik(opsiBaru.includes(aktif) ? aktif : opsiBaru[0]);
       }
     };
 

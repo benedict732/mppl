@@ -1,21 +1,39 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 
 interface LaporanItem {
   id: number;
   namaKegiatan: string;
+  tahunAkademik: string;
   tanggalPelaksanaan: string;
   ketuaPanitia: string;
   status: 'DISETUJUI' | 'MENUNGGU' | 'REVISI';
   fileLaporan: string;
 }
 
+const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunMulaiTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
+
 export const LaporanKegiatanOrmawa: React.FC = () => {
+  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
+  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
 
   const [daftarLaporan, setDaftarLaporan] = useState<LaporanItem[]>([
-    { id: 1, namaKegiatan: 'Seminar Kepemimpinan Mahasiswa 2026', tanggalPelaksanaan: '12 Mei 2026', ketuaPanitia: 'Andi Pratama', status: 'DISETUJUI', fileLaporan: 'LPJ_Seminar_2026.pdf' },
-    { id: 2, namaKegiatan: 'Bakti Sosial Desa Binaan', tanggalPelaksanaan: '25 Juni 2026', ketuaPanitia: 'Maria Lestari', status: 'MENUNGGU', fileLaporan: 'LPJ_Baksos_2026.pdf' },
-    { id: 3, namaKegiatan: 'Pekan Seni & Olahraga Kampus', tanggalPelaksanaan: '10 Agustus 2026', ketuaPanitia: 'Rizky Saputra', status: 'REVISI', fileLaporan: 'LPJ_Pekanseni_2026.pdf' },
+    { id: 1, namaKegiatan: 'Seminar Kepemimpinan Mahasiswa 2026', tahunAkademik: '2026/2027', tanggalPelaksanaan: '12 Mei 2026', ketuaPanitia: 'Andi Pratama', status: 'DISETUJUI', fileLaporan: 'LPJ_Seminar_2026.pdf' },
+    { id: 2, namaKegiatan: 'Bakti Sosial Desa Binaan', tahunAkademik: '2026/2027', tanggalPelaksanaan: '25 Juni 2026', ketuaPanitia: 'Maria Lestari', status: 'MENUNGGU', fileLaporan: 'LPJ_Baksos_2026.pdf' },
+    { id: 3, namaKegiatan: 'Pekan Seni & Olahraga Kampus', tahunAkademik: '2026/2027', tanggalPelaksanaan: '10 Agustus 2026', ketuaPanitia: 'Rizky Saputra', status: 'REVISI', fileLaporan: 'LPJ_Pekanseni_2026.pdf' },
   ]);
 
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -31,6 +49,7 @@ export const LaporanKegiatanOrmawa: React.FC = () => {
     const newItem: LaporanItem = {
       id: Date.now(),
       namaKegiatan: formData.namaKegiatan,
+      tahunAkademik,
       tanggalPelaksanaan: formData.tanggal || 'Hari ini',
       ketuaPanitia: formData.ketua || 'Pengurus Ormawa',
       status: 'MENUNGGU',
@@ -40,6 +59,13 @@ export const LaporanKegiatanOrmawa: React.FC = () => {
     setShowUploadModal(false);
     setFormData({ namaKegiatan: '', tanggal: '', ketua: '' });
   };
+
+  const laporanPeriode = daftarLaporan.filter(
+    (item) => (item.tahunAkademik || '').replace(/\s/g, '') === tahunAkademik
+  );
+  const disetujuiCount = laporanPeriode.filter((item) => item.status === 'DISETUJUI').length;
+  const menungguCount = laporanPeriode.filter((item) => item.status === 'MENUNGGU').length;
+  const revisiCount = laporanPeriode.filter((item) => item.status === 'REVISI').length;
 
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800 relative">
@@ -51,17 +77,30 @@ export const LaporanKegiatanOrmawa: React.FC = () => {
         {/* ================= KONTEN UTAMA ================= */}
         <main className="flex-1 p-8 overflow-y-auto">
           
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
             <div>
               <p className="text-[10px] text-gray-400 uppercase font-bold tracking-widest">ORMAWA / LPJ</p>
               <h1 className="text-xl font-bold text-gray-900">Laporan Pertanggungjawaban (LPJ)</h1>
             </div>
-            <button 
-              onClick={() => setShowUploadModal(true)}
-              className="px-4 py-2 bg-[#1B437C] hover:bg-blue-900 text-white text-xs font-bold rounded-lg shadow transition flex items-center gap-2 cursor-pointer"
-            >
-              <span>+ Unggah LPJ Baru</span>
-            </button>
+            <div className="flex items-center gap-3">
+              <select
+                value={tahunAkademik}
+                onChange={(e) => setTahunAkademik(e.target.value)}
+                className="px-3.5 py-2 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-700 shadow-sm outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              >
+                {pilihanTahunAkademik.map((tahun) => (
+                  <option key={tahun} value={tahun}>
+                    {tahun}
+                  </option>
+                ))}
+              </select>
+              <button 
+                onClick={() => setShowUploadModal(true)}
+                className="px-4 py-2 bg-[#1B437C] hover:bg-blue-900 text-white text-xs font-bold rounded-lg shadow transition flex items-center gap-2 cursor-pointer"
+              >
+                <span>+ Unggah LPJ Baru</span>
+              </button>
+            </div>
           </div>
 
           {/* Statistik Ringkas */}
@@ -70,21 +109,21 @@ export const LaporanKegiatanOrmawa: React.FC = () => {
               <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl text-xl font-bold">✅</div>
               <div>
                 <p className="text-[10px] text-gray-400 font-bold uppercase">Disetujui Biro</p>
-                <p className="text-lg font-extrabold text-gray-900">1 Kegiatan</p>
+                <p className="text-lg font-extrabold text-gray-900">{disetujuiCount} Kegiatan</p>
               </div>
             </div>
             <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
               <div className="p-3 bg-amber-50 text-amber-600 rounded-xl text-xl font-bold">⏳</div>
               <div>
                 <p className="text-[10px] text-gray-400 font-bold uppercase">Menunggu Verifikasi</p>
-                <p className="text-lg font-extrabold text-gray-900">1 Kegiatan</p>
+                <p className="text-lg font-extrabold text-gray-900">{menungguCount} Kegiatan</p>
               </div>
             </div>
             <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
               <div className="p-3 bg-blue-50 text-blue-600 rounded-xl text-xl font-bold">🔄</div>
               <div>
                 <p className="text-[10px] text-gray-400 font-bold uppercase">Perlu Revisi</p>
-                <p className="text-lg font-extrabold text-gray-900">1 Kegiatan</p>
+                <p className="text-lg font-extrabold text-gray-900">{revisiCount} Kegiatan</p>
               </div>
             </div>
           </div>
@@ -107,7 +146,7 @@ export const LaporanKegiatanOrmawa: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="text-xs divide-y divide-gray-100">
-                  {daftarLaporan.map((item) => (
+                  {laporanPeriode.map((item) => (
                     <tr key={item.id} className="hover:bg-gray-50/50">
                       <td className="py-3.5 px-4 font-bold text-gray-900">{item.namaKegiatan}</td>
                       <td className="py-3.5 px-4 text-gray-600">{item.tanggalPelaksanaan}</td>

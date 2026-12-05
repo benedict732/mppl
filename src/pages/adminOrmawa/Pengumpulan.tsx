@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 interface PengumpulanData {
   id: number;
   namaDokumen: string;
   kategori: 'Proposal' | 'LPJ' | 'Administrasi' | 'Surat Pengantar';
+  tahunAkademik: string;
   tanggalKumpul: string;
   status: 'Menunggu' | 'Disetujui' | 'Revisi';
   fileNama: string;
@@ -12,8 +13,25 @@ interface PengumpulanData {
   verifikator?: string;
 }
 
+const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
+  const tahunMulaiPertama = 2026;
+  const tahunMulaiTerakhirMinimum = 2030;
+  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
+  const tahunAkademikBerjalan =
+    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
+
+  const hasil: string[] = [];
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
+    hasil.push(`${tahun}/${tahun + 1}`);
+  }
+  return hasil;
+};
+
 export const Pengumpulan: React.FC = () => {
   const navigate = useNavigate();
+  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
+  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
 
   const handleLogout = () => {
     localStorage.removeItem('ormawaToken');
@@ -25,6 +43,7 @@ export const Pengumpulan: React.FC = () => {
       id: 1,
       namaDokumen: 'LPJ Bakti Sosial Desa Sejahtera 2026',
       kategori: 'LPJ',
+      tahunAkademik: '2026/2027',
       tanggalKumpul: '12 Oktober 2026',
       status: 'Menunggu',
       fileNama: 'LPJ_Bakti_Sosial_Final.pdf',
@@ -35,6 +54,7 @@ export const Pengumpulan: React.FC = () => {
       id: 2,
       namaDokumen: 'Proposal Pekan Seni Budaya Kampus',
       kategori: 'Proposal',
+      tahunAkademik: '2026/2027',
       tanggalKumpul: '18 Oktober 2026',
       status: 'Revisi',
       fileNama: 'Proposal_Pekan_Seni_Rev1.pdf',
@@ -45,6 +65,7 @@ export const Pengumpulan: React.FC = () => {
       id: 3,
       namaDokumen: 'Surat Pengantar Delegasi Lomba Nasional',
       kategori: 'Surat Pengantar',
+      tahunAkademik: '2026/2027',
       tanggalKumpul: '22 Oktober 2026',
       status: 'Disetujui',
       fileNama: 'Surat_Delegasi_Lomba.pdf',
@@ -55,6 +76,7 @@ export const Pengumpulan: React.FC = () => {
       id: 4,
       namaDokumen: 'Berkas Registrasi Ulang Kepengurusan Ormawa',
       kategori: 'Administrasi',
+      tahunAkademik: '2026/2027',
       tanggalKumpul: '01 November 2026',
       status: 'Disetujui',
       fileNama: 'SK_Kepengurusan_2026_2027.pdf',
@@ -86,6 +108,7 @@ export const Pengumpulan: React.FC = () => {
       id: Date.now(),
       namaDokumen: newFormData.namaDokumen,
       kategori: newFormData.kategori,
+      tahunAkademik,
       tanggalKumpul: 'Hari ini',
       status: 'Menunggu',
       fileNama: newFormData.fileNama || 'Berkas_Pengumpulan.pdf',
@@ -98,7 +121,11 @@ export const Pengumpulan: React.FC = () => {
     setNewFormData({ namaDokumen: '', kategori: 'Proposal', fileNama: '', keterangan: '' });
   };
 
-  const filteredList = daftarPengumpulan.filter((item) => {
+  const pengumpulanPeriode = daftarPengumpulan.filter(
+    (item) => (item.tahunAkademik || '').replace(/\s/g, '') === tahunAkademik
+  );
+
+  const filteredList = pengumpulanPeriode.filter((item) => {
     const matchSearch = item.namaDokumen.toLowerCase().includes(search.toLowerCase()) ||
       item.fileNama.toLowerCase().includes(search.toLowerCase());
     const matchKategori = filterKategori === 'Semua Kategori' || item.kategori === filterKategori;
@@ -107,10 +134,10 @@ export const Pengumpulan: React.FC = () => {
   });
 
   // KPI Metrics
-  const totalCount = daftarPengumpulan.length;
-  const menungguCount = daftarPengumpulan.filter(x => x.status === 'Menunggu').length;
-  const disetujuiCount = daftarPengumpulan.filter(x => x.status === 'Disetujui').length;
-  const revisiCount = daftarPengumpulan.filter(x => x.status === 'Revisi').length;
+  const totalCount = pengumpulanPeriode.length;
+  const menungguCount = pengumpulanPeriode.filter(x => x.status === 'Menunggu').length;
+  const disetujuiCount = pengumpulanPeriode.filter(x => x.status === 'Disetujui').length;
+  const revisiCount = pengumpulanPeriode.filter(x => x.status === 'Revisi').length;
 
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800 relative">
@@ -241,13 +268,26 @@ export const Pengumpulan: React.FC = () => {
                   Kelola dan pantau seluruh pengumpulan berkas, proposal, serta laporan pertanggungjawaban kegiatan ormawa.
                 </p>
               </div>
-              <button 
-                onClick={() => setShowUploadModal(true)}
-                className="px-5 py-2.5 bg-[#1B437C] hover:bg-blue-900 text-white text-xs font-bold rounded-xl shadow transition cursor-pointer flex items-center gap-2"
-              >
-                <span>+</span>
-                <span>Unggah Berkas Baru</span>
-              </button>
+              <div className="flex items-center gap-3">
+                <select
+                  value={tahunAkademik}
+                  onChange={(e) => setTahunAkademik(e.target.value)}
+                  className="px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 shadow-sm outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  {pilihanTahunAkademik.map((tahun) => (
+                    <option key={tahun} value={tahun}>
+                      {tahun}
+                    </option>
+                  ))}
+                </select>
+                <button 
+                  onClick={() => setShowUploadModal(true)}
+                  className="px-5 py-2.5 bg-[#1B437C] hover:bg-blue-900 text-white text-xs font-bold rounded-xl shadow transition cursor-pointer flex items-center gap-2"
+                >
+                  <span>+</span>
+                  <span>Unggah Berkas Baru</span>
+                </button>
+              </div>
             </div>
 
             {/* KPI Cards Ringkasan */}
