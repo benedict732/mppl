@@ -1,7 +1,6 @@
 import { ambilSemuaDokumen, ambilSemuaAgenda } from './dokumenStorage';
 import { ambilSemuaAnggota, type RoleOrmawaAnggota } from './anggotaStorage';
-import { ambilSemuaPenerimaBeasiswa } from './penerimaBeasiswaStorage';
-import type { DokumenItem } from '../types/dokumen';
+import type { AgendaKegiatan, DokumenItem } from '../types/dokumen';
 
 const PERIODE_DEFAULT = '2026/2027';
 const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
@@ -30,6 +29,13 @@ const cocokProgram = (nama: string, program: 'KIP Kuliah' | 'VDMI' | 'Kebanksent
   return value.includes('kebanksentralan') || value.includes('bank indonesia') || value === 'bi';
 };
 
+export interface PenerimaDashboardItem {
+  nim: string;
+  beasiswa: string;
+  status: 'Penerima' | 'Selesai' | 'Diberhentikan';
+  periode: string;
+}
+
 export interface RingkasanBiroDashboard {
   totalPenerima: number;
   penerimaKip: number;
@@ -44,15 +50,20 @@ export interface RingkasanBiroDashboard {
   dokumenTerbaru: DokumenItem[];
 }
 
-export const ambilRingkasanBiroDashboard = (tahunAkademik: string): RingkasanBiroDashboard => {
+export const ambilRingkasanBiroDashboard = (
+  tahunAkademik: string,
+  semuaPenerima: PenerimaDashboardItem[] = [],
+  semuaDokumen: DokumenItem[] = [],
+  semuaAgenda: AgendaKegiatan[] = [],
+): RingkasanBiroDashboard => {
   const periodeTarget = normalisasiPeriode(tahunAkademik);
-  const penerima = ambilSemuaPenerimaBeasiswa().filter(
+  const penerima = semuaPenerima.filter(
     (item) => normalisasiPeriode(item.periode) === periodeTarget,
   );
-  const dokumen = ambilSemuaDokumen().filter(
+  const dokumen = semuaDokumen.filter(
     (item) => normalisasiPeriode(item.tahunAkademik) === periodeTarget,
   );
-  const agenda = ambilSemuaAgenda().filter(
+  const agenda = semuaAgenda.filter(
     (item) => normalisasiPeriode(item.tahunAkademik) === periodeTarget,
   );
   const hitungDokumen = (jenis: 'Proposal' | 'Laporan', status: 'Menunggu' | 'Disetujui') =>

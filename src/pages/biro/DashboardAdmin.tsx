@@ -1,20 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { SidebarBiro } from './components/SidebarBiro';
 import { ambilRingkasanBiroDashboard, type RingkasanBiroDashboard } from '../../utils/dashboardStorage';
-import {
-  EVENT_PENERIMA_UPDATED,
-  upsertPenerimaBeasiswa,
-} from '../../utils/penerimaBeasiswaStorage';
+import { listScholarshipRecipients, EVENT_SCHOLARSHIP_UPDATED } from '../../services/backend/scholarshipService';
+import { listActivityAgendas, listActivityDocuments } from '../../services/backend/documentService';
+import type { AgendaKegiatan, DokumenItem } from '../../types/dokumen';
 import {
   EVENT_PERIODE_UPDATED,
   ambilPeriodeAktif,
-  normalisasiTahunPeriode,
 } from '../../utils/periodeStorage';
 
 import { endSession } from '../../utils/authStorage';
-const STORAGE_KEY_CALON = 'sibeo_calon_penerima_beasiswa';
-const EVENT_CALON_UPDATED = 'sibeo_calon_penerima_updated';
-const NIM_DUMMY_PENERIMA = new Set(['22041001', '23021005', '23051007', '21011012']);
 
 const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
   const tahunMulaiPertama = 2026;
@@ -36,54 +31,6 @@ const ambilDaftarPeriodeTersaring = (): string[] => {
   return Array.from(
     new Set(dasar.filter((p) => p && p !== '2024/2025' && p !== '2025/2026'))
   );
-};
-
-interface CalonBeasiswaMasuk {
-  nim?: string;
-  nama?: string;
-  semester?: number | string;
-  fakultas?: string;
-  prodi?: string;
-  mendaftarBeasiswa?: string;
-  status?: string;
-  periode?: string;
-}
-
-const mapBeasiswaCalon = (beasiswa?: string): string => {
-  if (beasiswa === 'VDMI') return 'VDMI';
-  if (beasiswa === 'Kebanksentralan' || beasiswa === 'BI' || beasiswa === 'Prestasi') {
-    return 'Kebanksentralan';
-  }
-  return 'KIP Kuliah';
-};
-
-const sinkronkanCalonPenerimaKeDashboard = (): void => {
-  try {
-    const rawCalon = localStorage.getItem(STORAGE_KEY_CALON);
-    if (!rawCalon) return;
-    const daftarCalon: CalonBeasiswaMasuk[] = JSON.parse(rawCalon);
-    if (!Array.isArray(daftarCalon)) return;
-
-    daftarCalon
-      .filter((c) => c.status === 'Penerima' && c.nim && c.nama)
-      .forEach((c) => {
-        const nimBersih = String(c.nim).trim();
-        if (!nimBersih || NIM_DUMMY_PENERIMA.has(nimBersih)) return;
-
-        upsertPenerimaBeasiswa({
-          nim: nimBersih,
-          nama: String(c.nama).trim(),
-          semester: Number(c.semester) || 1,
-          fakultas: c.fakultas || 'TEKNIK',
-          prodi: c.prodi || 'Informatika',
-          beasiswa: mapBeasiswaCalon(c.mendaftarBeasiswa),
-          status: 'Penerima',
-          periode: normalisasiTahunPeriode(c.periode),
-        });
-      });
-  } catch (error) {
-    console.error('Gagal menyinkronkan calon penerima ke ringkasan dashboard:', error);
-  }
 };
 
 const formatTanggal = (value: string): string => {
@@ -108,16 +55,53 @@ export const DashboardAdmin: React.FC = () => {
     ambilDaftarPeriodeTersaring()
   );
   const [tahunAkademik, setTahunAkademik] = useState<string>(periodeAwal);
-  const [ringkasan, setRingkasan] = useState<RingkasanBiroDashboard>(() => {
-    sinkronkanCalonPenerimaKeDashboard();
-    return ambilRingkasanBiroDashboard(periodeAwal);
-  });
+  const [ringkasan, setRingkasan] = useState<RingkasanBiroDashboard>(() =>
+    ambilRingkasanBiroDashboard(periodeAwal, [])
+  );
+  const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
+  const [errorDashboard, setErrorDashboard] = useState('');
+  const [sumberGagal, setSumberGagal] = useState({ beasiswa: false, kegiatan: false, dokumen: false });
 
-  const muatRingkasan = useCallback(() => {
-    sinkronkanCalonPenerimaKeDashboard();
+  const muatRingkasan = useCallback(async () => {
     const opsiTerbaru = ambilDaftarPeriodeTersaring();
     setDaftarTahun(opsiTerbaru);
-    setRingkasan(ambilRingkasanBiroDashboard(tahunAkademik));
+    setIsLoadingDashboard(true);
+    setErrorDashboard('');
+
+    const [hasilBeasiswa, hasilDokumen, hasilAgenda] = await Promise.allSettled([
+      listScholarshipRecipients(),
+      listActivityDocuments(),
+      listActivityAgendas(),
+    ]);
+
+    const penerimaBackend = hasilBeasiswa.status === 'fulfilled' ? hasilBeasiswa.value : [];
+    const dokumenBackend: DokumenItem[] = hasilDokumen.status === 'fulfilled' ? hasilDokumen.value : [];
+    const agendaBackend: AgendaKegiatan[] = hasilAgenda.status === 'fulfilled' ? hasilAgenda.value : [];
+    const penerimaDashboard = penerimaBackend.map((item) => ({
+      nim: item.nim,
+      beasiswa: item.beasiswa,
+      status: item.status,
+      periode: item.periode,
+    }));
+
+    const gagal = {
+      beasiswa: hasilBeasiswa.status === 'rejected',
+      dokumen: hasilDokumen.status === 'rejected',
+      kegiatan: hasilAgenda.status === 'rejected',
+    };
+    setSumberGagal(gagal);
+    const pesanError = [
+      gagal.beasiswa ? `Beasiswa: ${hasilBeasiswa.status === 'rejected' ? String(hasilBeasiswa.reason?.message ?? hasilBeasiswa.reason) : ''}` : '',
+      gagal.dokumen ? `Proposal/laporan: ${hasilDokumen.status === 'rejected' ? String(hasilDokumen.reason?.message ?? hasilDokumen.reason) : ''}` : '',
+      gagal.kegiatan ? `Kegiatan: ${hasilAgenda.status === 'rejected' ? String(hasilAgenda.reason?.message ?? hasilAgenda.reason) : ''}` : '',
+    ].filter(Boolean);
+    if (pesanError.length) {
+      console.error('Sebagian data dashboard gagal dimuat:', pesanError);
+      setErrorDashboard(`Sebagian data dashboard tidak dapat dimuat dari server. ${pesanError.join(' | ')}`);
+    }
+
+    setRingkasan(ambilRingkasanBiroDashboard(tahunAkademik, penerimaDashboard, dokumenBackend, agendaBackend));
+    setIsLoadingDashboard(false);
   }, [tahunAkademik]);
 
   useEffect(() => {
@@ -133,14 +117,12 @@ export const DashboardAdmin: React.FC = () => {
     muatRingkasan();
     window.addEventListener('storage', muatRingkasan);
     window.addEventListener('focus', muatRingkasan);
-    window.addEventListener(EVENT_PENERIMA_UPDATED, muatRingkasan);
-    window.addEventListener(EVENT_CALON_UPDATED, muatRingkasan);
+    window.addEventListener(EVENT_SCHOLARSHIP_UPDATED, muatRingkasan);
     window.addEventListener(EVENT_PERIODE_UPDATED, sinkronPeriode);
     return () => {
       window.removeEventListener('storage', muatRingkasan);
       window.removeEventListener('focus', muatRingkasan);
-      window.removeEventListener(EVENT_PENERIMA_UPDATED, muatRingkasan);
-      window.removeEventListener(EVENT_CALON_UPDATED, muatRingkasan);
+      window.removeEventListener(EVENT_SCHOLARSHIP_UPDATED, muatRingkasan);
       window.removeEventListener(EVENT_PERIODE_UPDATED, sinkronPeriode);
     };
   }, [muatRingkasan, tahunAkademik]);
@@ -331,6 +313,12 @@ export const DashboardAdmin: React.FC = () => {
             </div>
           </div>
 
+          {errorDashboard && (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+              {errorDashboard}
+            </div>
+          )}
+
           {/* Baris 1: 3 KPI Utama */}
           <div key={`kpi-utama-${tahunAkademik}`} className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
             {kpiUtama.map((item, idx) => (
@@ -346,7 +334,7 @@ export const DashboardAdmin: React.FC = () => {
                       {item.label}
                     </p>
                     <p className="text-3xl font-extrabold mt-2 text-gray-900 group-hover:text-[#1B5299] transition-colors">
-                      {item.value}
+                      {isLoadingDashboard ? '…' : item.label === 'Total Penerima Beasiswa' && sumberGagal.beasiswa ? '—' : ['Total Kegiatan Ormawa', 'Kegiatan Selesai'].includes(item.label) && sumberGagal.kegiatan ? '—' : item.value}
                     </p>
                   </div>
                   <div className="w-10 h-10 rounded-xl border border-gray-200 text-gray-500 group-hover:border-[#1B5299] group-hover:text-[#1B5299] flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300">
@@ -377,7 +365,7 @@ export const DashboardAdmin: React.FC = () => {
                       {item.label}
                     </p>
                     <p className="text-2xl font-extrabold mt-1.5 text-gray-900 group-hover:text-[#1B5299] transition-colors">
-                      {item.value}
+                      {isLoadingDashboard ? '…' : sumberGagal.dokumen ? '—' : item.value}
                     </p>
                   </div>
                   <div className="w-9 h-9 rounded-xl border border-gray-200 text-gray-500 group-hover:border-[#1B5299] group-hover:text-[#1B5299] flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300">
@@ -410,7 +398,7 @@ export const DashboardAdmin: React.FC = () => {
                 href="/biro/beasiswa/penerima"
                 className="text-xs border border-gray-200 hover:border-[#1B5299] text-gray-700 hover:text-[#1B5299] font-bold px-3.5 py-1.5 rounded-xl transition self-start sm:self-auto"
               >
-                Total: {ringkasan.totalPenerima} mahasiswa
+                {sumberGagal.beasiswa ? 'Data beasiswa gagal dimuat' : isLoadingDashboard ? 'Memuat data dashboard…' : `Total: ${ringkasan.totalPenerima} mahasiswa`}
               </a>
             </div>
 
@@ -434,14 +422,14 @@ export const DashboardAdmin: React.FC = () => {
                           {program.nama}
                         </span>
                         <span className="text-[11px] font-bold text-gray-500 group-hover:text-[#1B5299] transition-colors">
-                          {persentase}%
+                          {isLoadingDashboard || sumberGagal.beasiswa ? '—' : `${persentase}%`}
                         </span>
                       </div>
                       <p className="text-[11px] text-gray-400 group-hover:text-gray-600 mt-1.5 transition-colors">
                         {program.deskripsi}
                       </p>
                       <p className="text-3xl font-extrabold text-gray-900 group-hover:text-[#1B5299] mt-3 transition-colors">
-                        {program.jumlah}
+                        {isLoadingDashboard || sumberGagal.beasiswa ? '—' : program.jumlah}
                       </p>
                     </div>
 

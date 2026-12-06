@@ -15,16 +15,18 @@ import {
 } from 'lucide-react';
 import { SidebarBiro } from '../components/SidebarBiro';
 import {
-  ambilSemuaPenerimaBeasiswa,
-  simpanSemuaPenerimaBeasiswa,
-  perbaruiPenerimaBeasiswa,
-  upsertPenerimaBeasiswa,
-  hapusPenerimaBeasiswa,
-  EVENT_PENERIMA_UPDATED,
-  type PenerimaBeasiswaItem,
-} from '../../../utils/penerimaBeasiswaStorage';
+  migrateLegacyScholarshipData,
+  listScholarshipRecipients,
+  listScholarshipApplicants,
+  listScholarshipHistory,
+  saveScholarshipRecipient,
+  updateScholarshipRecipient,
+  deleteScholarshipRecipient,
+  reapplyFromScholarshipRecipient,
+  type ScholarshipHistoryItem,
+  type ScholarshipRecipient,
+} from '../../../services/backend/scholarshipService';
 import {
-  EVENT_PERIODE_UPDATED,
   ambilPeriodeAktif,
   normalisasiTahunPeriode,
 } from '../../../utils/periodeStorage';
@@ -32,57 +34,20 @@ import {
 import { endSession } from '../../../utils/authStorage';
 type StatusPenerimaBaru = 'Penerima' | 'Selesai' | 'Diberhentikan';
 
-type MahasiswaPenerima = Omit<PenerimaBeasiswaItem, 'status'> & {
-  status: StatusPenerimaBaru;
-};
+type MahasiswaPenerima = Omit<ScholarshipRecipient, 'status'> & { status: StatusPenerimaBaru };
 
-interface ArsipRiwayatBeasiswa {
-  id: string;
-  nim: string;
-  nama: string;
-  semester: number | string;
-  fakultas: string;
-  prodi: string;
-  beasiswa: string;
-  status: string;
-  periode: string;
-  sumber: 'Penerima' | 'Calon Penerima';
-  diarsipkanPada: string;
-}
-
-const STORAGE_KEY_CALON = 'sibeo_calon_penerima_beasiswa';
-const STORAGE_KEY_RIWAYAT = 'sibeo_riwayat_beasiswa';
-const EVENT_CALON_UPDATED = 'sibeo_calon_penerima_updated';
-const EVENT_RIWAYAT_UPDATED = 'sibeo_riwayat_beasiswa_updated';
 const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
 const ITEMS_PER_PAGE = 10;
 
 const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
   const tahunMulaiPertama = 2026;
   const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
+  const tahunAkademikBerjalan = sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
   const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
   const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
+  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) hasil.push(`${tahun}/${tahun + 1}`);
   return hasil;
 };
-
-interface CalonBeasiswaMasuk {
-  id: string;
-  nim: string;
-  nama: string;
-  semester: number | string;
-  fakultas: string;
-  prodi: string;
-  mendaftarBeasiswa: string;
-  status: string;
-  periode: string;
-}
 
 const normalisasiStatusPenerima = (status?: string): StatusPenerimaBaru => {
   const s = String(status || '').trim().toLowerCase();
@@ -91,180 +56,19 @@ const normalisasiStatusPenerima = (status?: string): StatusPenerimaBaru => {
   return 'Penerima';
 };
 
-const mapBeasiswaCalon = (beasiswa?: string): string => {
-  if (beasiswa === 'VDMI') return 'VDMI';
-  if (beasiswa === 'Kebanksentralan' || beasiswa === 'BI' || beasiswa === 'Prestasi') {
-    return 'Kebanksentralan';
-  }
-  return 'KIP Kuliah';
-};
-
-const ambilArsipRiwayatByNim = (nim?: string): ArsipRiwayatBeasiswa[] => {
-  const nimTarget = String(nim || '').trim().toLowerCase();
-  if (!nimTarget) return [];
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_RIWAYAT);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item: ArsipRiwayatBeasiswa) =>
-        String(item?.nim || '').trim().toLowerCase() === nimTarget
-    );
-  } catch {
-    return [];
-  }
-};
-
-const simpanArsipRiwayat = (arsipBaru: ArsipRiwayatBeasiswa): void => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_RIWAYAT);
-    const existing: ArsipRiwayatBeasiswa[] = raw ? JSON.parse(raw) : [];
-    const daftar = Array.isArray(existing) ? existing : [];
-    const sudahAda = daftar.some((item) => item.id === arsipBaru.id);
-    const updated = sudahAda
-      ? daftar.map((item) => (item.id === arsipBaru.id ? arsipBaru : item))
-      : [...daftar, arsipBaru];
-    localStorage.setItem(STORAGE_KEY_RIWAYAT, JSON.stringify(updated));
-    window.dispatchEvent(new Event(EVENT_RIWAYAT_UPDATED));
-  } catch (error) {
-    console.error('Gagal menyimpan arsip riwayat beasiswa:', error);
-  }
-};
-
-const bersihkanDummyDanDuplikat = (
-  items: Array<PenerimaBeasiswaItem | MahasiswaPenerima>
-): MahasiswaPenerima[] => {
+const bersihkanDummyDanDuplikat = (items: ScholarshipRecipient[]): MahasiswaPenerima[] => {
   const seen = new Set<string>();
   const hasil: MahasiswaPenerima[] = [];
-
   for (const item of items) {
     const nimBersih = String(item.nim || '').trim();
-    const nimKey = nimBersih.toLowerCase();
     const periodeKey = normalisasiTahunPeriode(item.periode);
-
     if (!nimBersih || NIM_DUMMY.has(nimBersih)) continue;
-
-    const kunci = `${nimKey}|${periodeKey}`;
-    if (!seen.has(kunci)) {
-      seen.add(kunci);
-      hasil.push({
-        ...item,
-        nim: nimBersih,
-        periode: periodeKey,
-        status: normalisasiStatusPenerima(item.status),
-      });
-    }
+    const kunci = `${nimBersih.toLowerCase()}|${periodeKey}|${item.beasiswa.toLowerCase()}`;
+    if (seen.has(kunci)) continue;
+    seen.add(kunci);
+    hasil.push({ ...item, nim: nimBersih, periode: periodeKey, status: normalisasiStatusPenerima(item.status) });
   }
-
   return hasil;
-};
-
-const sinkronkanCalonPenerimaAktif = (): MahasiswaPenerima[] => {
-  try {
-    const rawCalon = localStorage.getItem(STORAGE_KEY_CALON);
-    if (rawCalon) {
-      const daftarCalon: Partial<CalonBeasiswaMasuk>[] = JSON.parse(rawCalon);
-      if (Array.isArray(daftarCalon)) {
-        const semuaSaatIni = ambilSemuaPenerimaBeasiswa();
-        daftarCalon
-          .filter((c) => c.status === 'Penerima' && c.nim && c.nama)
-          .forEach((c) => {
-            const nimBersih = String(c.nim).trim();
-            if (NIM_DUMMY.has(nimBersih)) return;
-
-            const periodeNorm = normalisasiTahunPeriode(c.periode);
-            const sudahAda = semuaSaatIni.find(
-              (p) =>
-                p.nim.trim().toLowerCase() === nimBersih.toLowerCase() &&
-                normalisasiTahunPeriode(p.periode) === periodeNorm
-            );
-
-            if (sudahAda) return;
-
-            upsertPenerimaBeasiswa({
-              nim: nimBersih,
-              nama: String(c.nama).trim(),
-              semester: Number(c.semester) || 1,
-              fakultas: c.fakultas || 'TEKNIK',
-              prodi: c.prodi || 'Informatika',
-              beasiswa: mapBeasiswaCalon(c.mendaftarBeasiswa),
-              status: 'Penerima',
-              periode: periodeNorm,
-            });
-          });
-      }
-    }
-  } catch (error) {
-    console.error('Gagal menyinkronkan calon penerima ke data penerima:', error);
-  }
-
-  const semua = ambilSemuaPenerimaBeasiswa();
-  const bersih = bersihkanDummyDanDuplikat(semua);
-  const berbeda =
-    bersih.length !== semua.length ||
-    bersih.some(
-      (item, i) =>
-        item.id !== semua[i]?.id ||
-        item.nim !== semua[i]?.nim ||
-        item.status !== semua[i]?.status
-    );
-
-  if (berbeda) {
-    simpanSemuaPenerimaBeasiswa(bersih as unknown as PenerimaBeasiswaItem[]);
-  }
-  return bersih;
-};
-
-const ambilRiwayatCalonByNim = (nim?: string): Partial<CalonBeasiswaMasuk>[] => {
-  const nimTarget = String(nim || '').trim().toLowerCase();
-  if (!nimTarget) return [];
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_CALON);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item: Partial<CalonBeasiswaMasuk>) =>
-        String(item?.nim || '').trim().toLowerCase() === nimTarget
-    );
-  } catch {
-    return [];
-  }
-};
-
-const daftarkanUlangKeCalonPenerima = (
-  lama: MahasiswaPenerima,
-  calonBaru: CalonBeasiswaMasuk
-): void => {
-  // 1. Arsipkan rekaman lama yang Selesai / Diberhentikan ke riwayat permanen
-  simpanArsipRiwayat({
-    id: `arsip-${lama.id}`,
-    nim: lama.nim,
-    nama: lama.nama,
-    semester: lama.semester,
-    fakultas: lama.fakultas,
-    prodi: lama.prodi,
-    beasiswa: lama.beasiswa,
-    status: lama.status,
-    periode: lama.periode,
-    sumber: 'Penerima',
-    diarsipkanPada: new Date().toISOString(),
-  });
-
-  // 2. Hapus rekaman lama dari daftar aktif Data Penerima
-  hapusPenerimaBeasiswa(lama.id);
-
-  // 3. Masukkan pengajuan baru ke Data Calon Penerima
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_CALON);
-    const existing: CalonBeasiswaMasuk[] = raw ? JSON.parse(raw) : [];
-    const daftarBaru = Array.isArray(existing) ? [...existing, calonBaru] : [calonBaru];
-    localStorage.setItem(STORAGE_KEY_CALON, JSON.stringify(daftarBaru));
-    window.dispatchEvent(new Event(EVENT_CALON_UPDATED));
-  } catch (error) {
-    console.error('Gagal menambahkan pendaftaran calon penerima baru:', error);
-  }
 };
 
 const prodiMapping: Record<string, string[]> = {
@@ -377,12 +181,23 @@ export const DataPenerima: React.FC = () => {
     window.location.href = '/biro/login';
   };
 
-  const [dataMahasiswa, setDataMahasiswa] = useState<MahasiswaPenerima[]>(() =>
-    sinkronkanCalonPenerimaAktif()
-  );
+  const [dataMahasiswa, setDataMahasiswa] = useState<MahasiswaPenerima[]>([]);
+  const [arsipRiwayat, setArsipRiwayat] = useState<ScholarshipHistoryItem[]>([]);
+  const [riwayatSeleksiCalon, setRiwayatSeleksiCalon] = useState<Array<{ id: string; nim: string; nama: string; semester: number; mendaftarBeasiswa: string; status: string; periode: string }>>([]);
+
+  const muatPenerima = async () => {
+    try {
+      await migrateLegacyScholarshipData();
+      const rows = await listScholarshipRecipients();
+      setDataMahasiswa(bersihkanDummyDanDuplikat(rows));
+    } catch (error) {
+      console.error('Gagal memuat penerima beasiswa dari Supabase:', error);
+      window.alert(error instanceof Error ? error.message : 'Gagal memuat data penerima beasiswa.');
+    }
+  };
 
   useEffect(() => {
-    const muatPenerima = () => setDataMahasiswa(sinkronkanCalonPenerimaAktif());
+    void muatPenerima();
     const muatPeriode = () => {
       const opsiBaru = buatPeriodeDasarTahunAkademik();
       setDaftarPeriodeMaster(opsiBaru);
@@ -391,24 +206,31 @@ export const DataPenerima: React.FC = () => {
         setPeriode(opsiBaru.includes(aktif) ? aktif : opsiBaru[0]);
       }
     };
-
-    muatPenerima();
     muatPeriode();
-    window.addEventListener(EVENT_PENERIMA_UPDATED, muatPenerima);
-    window.addEventListener(EVENT_CALON_UPDATED, muatPenerima);
-    window.addEventListener(EVENT_RIWAYAT_UPDATED, muatPenerima);
-    window.addEventListener(EVENT_PERIODE_UPDATED, muatPeriode);
-    window.addEventListener('storage', muatPenerima);
-    window.addEventListener('storage', muatPeriode);
-    return () => {
-      window.removeEventListener(EVENT_PENERIMA_UPDATED, muatPenerima);
-      window.removeEventListener(EVENT_CALON_UPDATED, muatPenerima);
-      window.removeEventListener(EVENT_RIWAYAT_UPDATED, muatPenerima);
-      window.removeEventListener(EVENT_PERIODE_UPDATED, muatPeriode);
-      window.removeEventListener('storage', muatPenerima);
-      window.removeEventListener('storage', muatPeriode);
-    };
+    const refresh = () => { void muatPenerima(); };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
   }, [periode]);
+
+  useEffect(() => {
+    if (!selectedMhs) {
+      setArsipRiwayat([]);
+      setRiwayatSeleksiCalon([]);
+      return;
+    }
+    let aktif = true;
+    Promise.all([listScholarshipHistory(selectedMhs.nim), listScholarshipApplicants()])
+      .then(([history, applicants]) => {
+        if (!aktif) return;
+        setArsipRiwayat(history);
+        setRiwayatSeleksiCalon(applicants.filter((item) => item.nim.toLowerCase() === selectedMhs.nim.toLowerCase()).map((item) => ({
+          id: item.id, nim: item.nim, nama: item.nama, semester: item.semester,
+          mendaftarBeasiswa: item.mendaftarBeasiswa, status: item.status, periode: item.periode,
+        })));
+      })
+      .catch((error) => console.error('Gagal memuat riwayat penerima beasiswa:', error));
+    return () => { aktif = false; };
+  }, [selectedMhs]);
 
   const opsiPeriodeTersedia = Array.from(
     new Set([
@@ -472,36 +294,28 @@ export const DataPenerima: React.FC = () => {
     }
   };
 
-  const handleSimpanUploadExcel = (e: React.FormEvent) => {
+  const handleSimpanUploadExcel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (uploadRows.length === 0) {
       setUploadError('Pilih file Excel terlebih dahulu.');
       return;
     }
-
     const periodeDipilih = normalisasiTahunPeriode(uploadPeriode || periode);
-
-    uploadRows.forEach((row) => {
-      if (NIM_DUMMY.has(row.nim)) return;
-      upsertPenerimaBeasiswa({
-        nim: row.nim,
-        nama: row.nama,
-        semester: row.semester,
-        fakultas: row.fakultas,
-        prodi: row.prodi,
-        beasiswa: uploadBeasiswa,
-        status: 'Penerima',
-        periode: periodeDipilih,
-      });
-    });
-
-    setDataMahasiswa(sinkronkanCalonPenerimaAktif());
-    setPeriode(periodeDipilih);
-    setCurrentPage(1);
-    setIsUploadOpen(false);
-    setUploadFileName('');
-    setUploadRows([]);
-    setUploadError('');
+    try {
+      await Promise.all(uploadRows.filter((row) => !NIM_DUMMY.has(row.nim)).map((row) => saveScholarshipRecipient({
+        nim: row.nim, nama: row.nama, semester: row.semester, fakultas: row.fakultas,
+        prodi: row.prodi, beasiswa: uploadBeasiswa, status: 'Penerima', periode: periodeDipilih,
+      })));
+      await muatPenerima();
+      setPeriode(periodeDipilih);
+      setCurrentPage(1);
+      setIsUploadOpen(false);
+      setUploadFileName('');
+      setUploadRows([]);
+      setUploadError('');
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Gagal menyimpan data Excel ke Supabase.');
+    }
   };
 
   const handleOpenDetail = (mhs: MahasiswaPenerima) => {
@@ -601,9 +415,7 @@ export const DataPenerima: React.FC = () => {
     safePage * ITEMS_PER_PAGE
   );
 
-  const arsipRiwayatTerkait = selectedMhs
-    ? ambilArsipRiwayatByNim(selectedMhs.nim)
-    : [];
+  const arsipRiwayatTerkait = selectedMhs ? arsipRiwayat : [];
 
   const riwayatPenerimaLain = selectedMhs
     ? bersihkanDummyDanDuplikat(dataMahasiswa).filter(
@@ -613,7 +425,7 @@ export const DataPenerima: React.FC = () => {
       )
     : [];
 
-  const riwayatSeleksiCalon = selectedMhs ? ambilRiwayatCalonByNim(selectedMhs.nim) : [];
+  const riwayatSeleksiCalonTerkait = selectedMhs ? riwayatSeleksiCalon : [];
 
   return (
     <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
@@ -1081,7 +893,7 @@ export const DataPenerima: React.FC = () => {
 
               {arsipRiwayatTerkait.length === 0 &&
               riwayatPenerimaLain.length === 0 &&
-              riwayatSeleksiCalon.length === 0 ? (
+              riwayatSeleksiCalonTerkait.length === 0 ? (
                 <div className="p-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/60 text-[11px] text-gray-400">
                   Belum ada catatan riwayat beasiswa lain atau seleksi tambahan untuk NIM ini.
                 </div>
@@ -1137,7 +949,7 @@ export const DataPenerima: React.FC = () => {
                     </div>
                   ))}
 
-                  {riwayatSeleksiCalon.map((c, idx) => (
+                  {riwayatSeleksiCalonTerkait.map((c, idx) => (
                     <div
                       key={c.id || `${c.nim}-${c.semester}-${idx}`}
                       className="p-3 rounded-xl border border-gray-100 bg-gray-50/60 flex justify-between items-center gap-3 text-xs"
@@ -1206,32 +1018,22 @@ export const DataPenerima: React.FC = () => {
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                const itemDiperbarui: MahasiswaPenerima = {
-                  ...selectedMhs,
+                if (!selectedMhs) return;
+                const itemDiperbarui = {
                   ...formData,
                   semester: Number(formData.semester) || selectedMhs.semester,
                   status: normalisasiStatusPenerima(formData.status),
                   periode: normalisasiTahunPeriode(formData.periode || periode),
                 };
-
-                perbaruiPenerimaBeasiswa(
-                  itemDiperbarui as unknown as PenerimaBeasiswaItem
-                );
-
-                const semuaSekarang = ambilSemuaPenerimaBeasiswa();
-                const daftarUpdated = semuaSekarang.map((item) =>
-                  item.id === selectedMhs.id
-                    ? { ...item, ...itemDiperbarui }
-                    : item
-                );
-                simpanSemuaPenerimaBeasiswa(
-                  daftarUpdated as unknown as PenerimaBeasiswaItem[]
-                );
-
-                setDataMahasiswa(bersihkanDummyDanDuplikat(daftarUpdated));
-                setActiveModal(null);
+                try {
+                  await updateScholarshipRecipient(selectedMhs.id, itemDiperbarui);
+                  await muatPenerima();
+                  setActiveModal(null);
+                } catch (error) {
+                  window.alert(error instanceof Error ? error.message : 'Gagal memperbarui data penerima.');
+                }
               }}
               className="space-y-4 pt-4"
             >
@@ -1462,22 +1264,20 @@ export const DataPenerima: React.FC = () => {
               onSubmit={(e) => {
                 e.preventDefault();
                 const periodeDipilih = normalisasiTahunPeriode(formData.periode || periode);
-                daftarkanUlangKeCalonPenerima(selectedMhs, {
-                  id: `calon-${Date.now()}`,
-                  nim: selectedMhs.nim,
-                  nama: selectedMhs.nama,
-                  semester: formData.semester,
-                  fakultas: formData.fakultas,
-                  prodi: formData.prodi,
-                  mendaftarBeasiswa: formData.beasiswa,
-                  status: 'Calon Penerima',
-                  periode: periodeDipilih,
-                });
-                setDataMahasiswa(sinkronkanCalonPenerimaAktif());
-                setPesanSukses(
-                  `${selectedMhs.nama} (${selectedMhs.nim}) telah dipindahkan ke Data Calon Penerima untuk pengajuan ${formData.beasiswa} (Semester ${formData.semester}). Riwayat lama tersimpan di arsip.`
-                );
-                setActiveModal(null);
+                void (async () => {
+                  try {
+                    await reapplyFromScholarshipRecipient(selectedMhs.id, {
+                      nim: selectedMhs.nim, nama: selectedMhs.nama, semester: formData.semester,
+                      fakultas: formData.fakultas, prodi: formData.prodi,
+                      mendaftarBeasiswa: formData.beasiswa, status: 'Calon Penerima', periode: periodeDipilih,
+                    });
+                    await muatPenerima();
+                    setPesanSukses(`${selectedMhs.nama} (${selectedMhs.nim}) telah dipindahkan ke Data Calon Penerima untuk pengajuan ${formData.beasiswa} (Semester ${formData.semester}). Riwayat lama tersimpan di arsip.`);
+                    setActiveModal(null);
+                  } catch (error) {
+                    window.alert(error instanceof Error ? error.message : 'Gagal mendaftarkan ulang penerima beasiswa.');
+                  }
+                })();
               }}
               className="p-6 space-y-4"
             >
@@ -1632,10 +1432,14 @@ export const DataPenerima: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  hapusPenerimaBeasiswa(selectedMhs.id);
-                  setDataMahasiswa(sinkronkanCalonPenerimaAktif());
-                  setActiveModal(null);
+                onClick={async () => {
+                  try {
+                    await deleteScholarshipRecipient(selectedMhs.id);
+                    await muatPenerima();
+                    setActiveModal(null);
+                  } catch (error) {
+                    window.alert(error instanceof Error ? error.message : 'Gagal menghapus data penerima.');
+                  }
                 }}
                 className="py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors cursor-pointer"
               >
