@@ -29,6 +29,7 @@ import {
   normalisasiTahunPeriode,
 } from '../../../utils/periodeStorage';
 
+import { endSession } from '../../../utils/authStorage';
 type StatusPenerimaBaru = 'Penerima' | 'Selesai' | 'Diberhentikan';
 
 type MahasiswaPenerima = Omit<PenerimaBeasiswaItem, 'status'> & {
@@ -372,7 +373,7 @@ export const DataPenerima: React.FC = () => {
   const [filterState, setFilterState] = useState(filterKosong);
 
   const handleLogout = () => {
-    localStorage.removeItem('adminToken');
+    endSession();
     window.location.href = '/biro/login';
   };
 

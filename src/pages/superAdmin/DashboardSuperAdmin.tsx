@@ -12,17 +12,14 @@ import {
   X,
 } from 'lucide-react';
 import { endSession } from '../../utils/authStorage';
-import {
-  ambilPengaturanRegistrasi,
-  ambilSemuaAkun,
-  hapusAkun,
-  simpanPengaturanRegistrasi,
-  ubahStatusAkun,
-  type AkunPengguna,
-  type PengaturanRegistrasi,
-  type RoleAkun,
-  type StatusAkun,
-} from '../../utils/akunStorage';
+import { listAccounts, setAccountStatus, deleteAccount } from '../../services/backend/accountService';
+import { getRegistrationSettings, updateRegistrationSettings, type RegistrationSettings } from '../../services/backend/settingsService';
+import type { AccountStatus, OperationalRole } from '../../services/backend/authService';
+
+type RoleAkun = OperationalRole;
+type StatusAkun = AccountStatus;
+type AkunPengguna = { id: string; email: string; role: RoleAkun; status: StatusAkun; tanggalDaftar: string };
+type PengaturanRegistrasi = RegistrationSettings;
 
 const labelRole = (role: RoleAkun): string => {
   if (role === 'biro') return 'Biro Kemahasiswaan';
@@ -51,9 +48,18 @@ export const DashboardSuperAdmin: React.FC = () => {
   const [akunToDelete, setAkunToDelete] = useState<AkunPengguna | null>(null);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
-  const muatData = useCallback(() => {
-    setDaftarAkun(ambilSemuaAkun());
-    setPengaturan(ambilPengaturanRegistrasi());
+  const muatData = useCallback(async () => {
+    try {
+      const [accounts, settings] = await Promise.all([listAccounts(), getRegistrationSettings()]);
+      const normalized = (accounts as Array<{ id: string; email: string; role: string; status: string; created_at: string }>)
+        .filter((account) => account.role !== 'superadmin')
+        .map((account) => ({ id: account.id, email: account.email, role: account.role as RoleAkun, status: account.status as StatusAkun, tanggalDaftar: account.created_at }));
+      setDaftarAkun(normalized);
+      setPengaturan(settings);
+    } catch (error) {
+      console.error('Gagal memuat akun dan pengaturan:', error);
+      alert(error instanceof Error ? error.message : 'Gagal memuat data akun.');
+    }
   }, []);
 
   useEffect(() => {
@@ -66,22 +72,34 @@ export const DashboardSuperAdmin: React.FC = () => {
     };
   }, [muatData]);
 
-  const handleToggleRegistrasi = (target: 'bukaOrmawa' | 'bukaBiro') => {
+  const handleToggleRegistrasi = async (target: 'bukaOrmawa' | 'bukaBiro') => {
     const baru = { ...pengaturan, [target]: !pengaturan[target] };
-    simpanPengaturanRegistrasi(baru);
-    setPengaturan(baru);
+    try {
+      await updateRegistrationSettings(baru);
+      setPengaturan(baru);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Pengaturan gagal disimpan.');
+    }
   };
 
-  const handleUbahStatus = (id: string, status: StatusAkun) => {
-    ubahStatusAkun(id, status);
-    muatData();
+  const handleUbahStatus = async (id: string, status: StatusAkun) => {
+    try {
+      await setAccountStatus(id, status);
+      await muatData();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Status akun gagal diperbarui.');
+    }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!akunToDelete) return;
-    hapusAkun(akunToDelete.id);
-    setAkunToDelete(null);
-    muatData();
+    try {
+      await deleteAccount(akunToDelete.id);
+      setAkunToDelete(null);
+      await muatData();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Akun gagal dihapus.');
+    }
   };
 
   const handleLogout = () => {

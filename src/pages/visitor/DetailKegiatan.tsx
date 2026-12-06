@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ambilDetailPengumumanPublik } from '../../utils/pengumumanStorage';
+import { getPublicAnnouncement } from '../../services/backend/announcementService';
 import type { PengumumanItem } from '../../types/pengumuman';
 
 const BATAS_KARAKTER_RINGKAS = 450;
@@ -35,8 +35,9 @@ const DetailKegiatan: React.FC = () => {
   const posTrail2 = useRef({ x: 0, y: 0 });
   const posTrail3 = useRef({ x: 0, y: 0 });
 
-  const muatDetail = useCallback(() => {
-    setPengumuman(id ? ambilDetailPengumumanPublik(id) : null);
+  const muatDetail = useCallback(async () => {
+    try { setPengumuman(id ? await getPublicAnnouncement(id) : null); }
+    catch (error) { console.error('Gagal memuat detail pengumuman:', error); setPengumuman(null); }
   }, [id]);
 
   useEffect(() => {
@@ -49,7 +50,7 @@ const DetailKegiatan: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    muatDetail();
+    void muatDetail();
     setBacaSelengkapnya(false);
     window.addEventListener('storage', muatDetail);
     window.addEventListener('focus', muatDetail);

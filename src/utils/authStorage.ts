@@ -1,3 +1,5 @@
+import { supabase } from '../lib/supabase';
+
 export type ActiveRole = 'bem' | 'bpm' | 'mpm' | 'biro' | 'superadmin';
 
 export interface ActiveSession {
@@ -51,6 +53,7 @@ export function startSession(role: ActiveRole): void {
 
 /** Mengakhiri sesi aktif tanpa menyentuh data aplikasi lainnya. */
 export function endSession(): void {
+  void supabase.auth.signOut();
   localStorage.removeItem(ACTIVE_SESSION_KEY);
   LEGACY_TOKEN_KEYS.forEach((key) => localStorage.removeItem(key));
 }

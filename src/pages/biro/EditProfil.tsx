@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
+import { endSession } from '../../utils/authStorage';
 interface BeasiswaDetail {
   nama: string;
   instansi: string;
@@ -99,7 +100,7 @@ export const EditProfil: React.FC = () => {
   }, [selectedBeasiswaKey]);
 
   const handleLogout = () => {
-    localStorage.removeItem('adminToken');
+    endSession();
     window.location.href = '/biro/login';
   };
 

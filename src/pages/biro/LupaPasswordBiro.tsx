@@ -1,38 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Shield,
-  Eye,
-  EyeOff,
   Mail,
   Lock,
   KeyRound,
   ArrowLeft,
-  CheckCircle2,
-  XCircle,
   GraduationCap,
   Users,
-  RefreshCw,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
-const STORAGE_KEY_AKUN = 'sibeo_akun_pengguna_v1';
+import { requestPasswordReset } from '../../services/backend/authService';
 
-type TahapReset = 'email' | 'verifikasi' | 'sandi';
-
-const buatKodeOtp = (): string =>
-  Math.floor(100000 + Math.random() * 900000).toString();
+type TahapReset = 'email' | 'verifikasi';
 
 export const LupaPasswordBiro: React.FC = () => {
-  const navigate = useNavigate();
-
   const [tahap, setTahap] = useState<TahapReset>('email');
   const [email, setEmail] = useState('');
-  const [kodeSimulasi, setKodeSimulasi] = useState('');
-  const [kodeInput, setKodeInput] = useState('');
-  const [sandiBaru, setSandiBaru] = useState('');
-  const [konfirmasiSandi, setKonfirmasiSandi] = useState('');
-  const [showSandiBaru, setShowSandiBaru] = useState(false);
-  const [showKonfirmasiSandi, setShowKonfirmasiSandi] = useState(false);
 
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -107,144 +91,45 @@ export const LupaPasswordBiro: React.FC = () => {
   };
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const syaratMinimal8 = sandiBaru.length >= 8;
-  const syaratKapital = /[A-Z]/.test(sandiBaru);
-  const syaratAngka = /[0-9]/.test(sandiBaru);
-  const syaratKarakterUnik = /[^A-Za-z0-9]/.test(sandiBaru);
-  const kataSandiValid =
-    syaratMinimal8 && syaratKapital && syaratAngka && syaratKarakterUnik;
 
-  const cekAkunBiroTerdaftar = (targetEmail: string): boolean => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY_AKUN);
-      const parsed = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(parsed)) return false;
-
-      return parsed.some(
-        (akun: { email?: string; role?: string }) =>
-          typeof akun?.email === 'string' &&
-          akun.email.toLowerCase() === targetEmail.toLowerCase() &&
-          akun.role === 'biro'
-      );
-    } catch {
-      return false;
-    }
-  };
-
-  const handleKirimKode = (e: React.FormEvent) => {
+  const handleKirimKode = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setInfo('');
-    setLoading(true);
-
-    const bersihEmail = email.trim().toLowerCase();
-
-    setTimeout(() => {
-      if (!bersihEmail || !emailValid) {
-        setError('Masukkan alamat email resmi pengelola yang valid.');
-        setLoading(false);
-        return;
-      }
-
-      if (!cekAkunBiroTerdaftar(bersihEmail)) {
-        setError('Email tidak terdaftar sebagai akun Biro Kemahasiswaan.');
-        setLoading(false);
-        return;
-      }
-
-      const otp = buatKodeOtp();
-      setKodeSimulasi(otp);
-      setKodeInput('');
-      setTahap('verifikasi');
-      setInfo(
-        'Simulasi lokal: karena belum terhubung ke server email asli, kode verifikasi ditampilkan di bawah ini.'
-      );
-      setLoading(false);
-    }, 350);
-  };
-
-  const handleKirimUlangKode = () => {
-    setError('');
-    const otp = buatKodeOtp();
-    setKodeSimulasi(otp);
-    setKodeInput('');
-    setInfo('Kode verifikasi simulasi baru telah dibuat.');
-  };
-
-  const handleVerifikasiKode = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-
-    if (kodeInput.trim() !== kodeSimulasi) {
-      setError('Kode verifikasi tidak sesuai. Silakan periksa kembali.');
-      return;
-    }
-
-    setTahap('sandi');
-  };
-
-  const handleSimpanSandiBaru = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
     setSukses('');
-
-    if (!kataSandiValid) {
-      setError('Kata sandi baru belum memenuhi seluruh ketentuan keamanan.');
-      return;
-    }
-
-    if (sandiBaru !== konfirmasiSandi) {
-      setError('Konfirmasi kata sandi baru tidak cocok.');
+    if (!email.trim() || !emailValid) {
+      setError('Masukkan alamat email yang valid.');
       return;
     }
 
     setLoading(true);
-
-    setTimeout(() => {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_AKUN);
-        const parsed = raw ? JSON.parse(raw) : [];
-        if (!Array.isArray(parsed)) {
-          setError('Data akun tidak ditemukan.');
-          setLoading(false);
-          return;
-        }
-
-        const idx = parsed.findIndex(
-          (akun: { email?: string; role?: string }) =>
-            typeof akun?.email === 'string' &&
-            akun.email.toLowerCase() === email.trim().toLowerCase() &&
-            akun.role === 'biro'
-        );
-
-        if (idx === -1) {
-          setError('Akun Biro tidak ditemukan.');
-          setLoading(false);
-          return;
-        }
-
-        parsed[idx] = {
-          ...parsed[idx],
-          password: sandiBaru,
-        };
-
-        localStorage.setItem(STORAGE_KEY_AKUN, JSON.stringify(parsed));
-        setLoading(false);
-        setSukses(
-          'Kata sandi berhasil diperbarui. Anda akan diarahkan ke halaman masuk.'
-        );
-
-        setTimeout(() => {
-          navigate('/biro/login');
-        }, 1500);
-      } catch {
-        setError('Gagal menyimpan kata sandi baru.');
-        setLoading(false);
-      }
-    }, 350);
+    try {
+      await requestPasswordReset(email.trim());
+      setTahap('verifikasi');
+      setSukses('Permintaan pemulihan kata sandi telah diproses.');
+      setInfo(`Jika email akun Biro terdaftar, tautan pemulihan akan dikirim ke email tersebut. Buka email dan ikuti tautan untuk membuat kata sandi baru.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengirim tautan pemulihan.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const langkahAktif = tahap === 'email' ? 1 : tahap === 'verifikasi' ? 2 : 3;
+  const handleKirimUlangKode = async () => {
+    setError('');
+    setInfo('');
+    setLoading(true);
+    try {
+      await requestPasswordReset(email.trim());
+      setInfo('Jika akun ditemukan, tautan pemulihan baru akan dikirim. Periksa kotak masuk dan folder spam.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengirim ulang tautan pemulihan.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const langkahAktif = tahap === 'email' ? 1 : 2;
 
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col">
@@ -382,15 +267,14 @@ export const LupaPasswordBiro: React.FC = () => {
 
               <h3 className="text-2xl font-bold text-gray-800">Lupa Kata Sandi</h3>
               <p className="text-xs text-gray-500 mt-1 text-center max-w-md">
-                Ikuti langkah verifikasi berikut untuk memperbarui kata sandi akun Biro Kemahasiswaan.
+                Masukkan email akun untuk menerima tautan pemulihan kata sandi yang aman.
               </p>
 
-              {/* Stepper 3 Langkah */}
-              <div className="w-full grid grid-cols-3 gap-2 mt-6 text-[11px]">
+              {/* Stepper pemulihan akun */}
+              <div className="w-full grid grid-cols-2 gap-2 mt-6 text-[11px]">
                 {[
                   { step: 1, label: '1. Email Akun' },
-                  { step: 2, label: '2. Verifikasi Kode' },
-                  { step: 3, label: '3. Sandi Baru' },
+                  { step: 2, label: '2. Cek Email' },
                 ].map((item) => {
                   const aktif = langkahAktif === item.step;
                   const selesai = langkahAktif > item.step;
@@ -448,199 +332,35 @@ export const LupaPasswordBiro: React.FC = () => {
                     disabled={loading}
                     className="w-full py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-lg shadow transition duration-200 cursor-pointer"
                   >
-                    {loading ? 'Memeriksa email...' : 'Kirim Kode Verifikasi'}
+                    {loading ? 'Mengirim tautan...' : 'Kirim Tautan Pemulihan'}
                   </button>
                 </form>
               )}
 
-              {/* TAHAP 2: VERIFIKASI KODE */}
+              {/* TAHAP 2: TAUTAN PEMULIHAN */}
               {tahap === 'verifikasi' && (
-                <form onSubmit={handleVerifikasiKode} className="w-full mt-6 space-y-4">
+                <div className="w-full mt-6 space-y-4">
                   {info && (
-                    <div className="p-3 bg-blue-50/80 border border-blue-200/80 rounded-lg text-[11px] text-slate-700 space-y-1.5">
+                    <div className="p-3 bg-blue-50/80 border border-blue-200/80 rounded-lg text-[11px] text-slate-700">
                       <p>{info}</p>
-                      <div className="flex items-center justify-between pt-1">
-                        <span className="text-gray-500">Kode simulasi:</span>
-                        <span className="font-mono text-sm font-extrabold tracking-widest text-[#1B437C] bg-white px-3 py-1 rounded border border-blue-200">
-                          {kodeSimulasi}
-                        </span>
-                      </div>
                     </div>
                   )}
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-gray-700">
-                        Kode Verifikasi (6 Digit)
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleKirimUlangKode}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1B437C] hover:underline cursor-pointer"
-                      >
-                        <RefreshCw className="w-3 h-3" />
-                        Kirim ulang
-                      </button>
-                    </div>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={kodeInput}
-                      onChange={(e) =>
-                        setKodeInput(e.target.value.replace(/\D/g, ''))
-                      }
-                      placeholder="Masukkan 6 digit kode verifikasi"
-                      className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-xs font-mono tracking-widest focus:ring-2 focus:ring-[#1B437C] outline-none bg-white"
-                      required
-                    />
-                  </div>
-
-                  <div className="flex gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTahap('email');
-                        setError('');
-                        setInfo('');
-                      }}
-                      className="w-1/3 py-2.5 border border-gray-300 text-gray-700 font-medium text-xs rounded-lg hover:bg-gray-50 transition cursor-pointer"
-                    >
-                      Ganti Email
-                    </button>
-                    <button
-                      type="submit"
-                      className="w-2/3 py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-lg shadow transition duration-200 cursor-pointer"
-                    >
-                      Verifikasi Kode
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {/* TAHAP 3: KATA SANDI BARU */}
-              {tahap === 'sandi' && (
-                <form onSubmit={handleSimpanSandiBaru} className="w-full mt-6 space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      Kata Sandi Baru
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type={showSandiBaru ? 'text' : 'password'}
-                        value={sandiBaru}
-                        onChange={(e) => setSandiBaru(e.target.value)}
-                        placeholder="Masukkan kata sandi baru"
-                        className="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-[#1B437C] outline-none bg-white"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSandiBaru(!showSandiBaru)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
-                      >
-                        {showSandiBaru ? (
-                          <EyeOff className="w-4 h-4" />
-                        ) : (
-                          <Eye className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="mt-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-1 text-[11px]">
-                      <p className="font-semibold text-gray-700">
-                        Ketentuan kata sandi:
-                      </p>
-                      <p
-                        className={`flex items-center gap-1.5 ${
-                          syaratMinimal8 ? 'text-emerald-600' : 'text-gray-500'
-                        }`}
-                      >
-                        {syaratMinimal8 ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <XCircle className="w-3.5 h-3.5" />
-                        )}
-                        Minimal 8 karakter
-                      </p>
-                      <p
-                        className={`flex items-center gap-1.5 ${
-                          syaratKapital ? 'text-emerald-600' : 'text-gray-500'
-                        }`}
-                      >
-                        {syaratKapital ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <XCircle className="w-3.5 h-3.5" />
-                        )}
-                        Mengandung huruf kapital (A–Z)
-                      </p>
-                      <p
-                        className={`flex items-center gap-1.5 ${
-                          syaratAngka ? 'text-emerald-600' : 'text-gray-500'
-                        }`}
-                      >
-                        {syaratAngka ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <XCircle className="w-3.5 h-3.5" />
-                        )}
-                        Mengandung angka (0–9)
-                      </p>
-                      <p
-                        className={`flex items-center gap-1.5 ${
-                          syaratKarakterUnik ? 'text-emerald-600' : 'text-gray-500'
-                        }`}
-                      >
-                        {syaratKarakterUnik ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <XCircle className="w-3.5 h-3.5" />
-                        )}
-                        Mengandung karakter unik (contoh: ! @ # $ % &amp; *)
-                      </p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      Konfirmasi Kata Sandi Baru
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type={showKonfirmasiSandi ? 'text' : 'password'}
-                        value={konfirmasiSandi}
-                        onChange={(e) => setKonfirmasiSandi(e.target.value)}
-                        placeholder="Ulangi kata sandi baru"
-                        className="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-[#1B437C] outline-none bg-white"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setShowKonfirmasiSandi(!showKonfirmasiSandi)
-                        }
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
-                      >
-                        {showKonfirmasiSandi ? (
-                          <EyeOff className="w-4 h-4" />
-                        ) : (
-                          <Eye className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
                   <button
-                    type="submit"
+                    type="button"
+                    onClick={handleKirimUlangKode}
                     disabled={loading}
-                    className="w-full py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-lg shadow transition duration-200 cursor-pointer"
+                    className="w-full py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-lg shadow transition duration-200 cursor-pointer disabled:opacity-60"
                   >
-                    {loading ? 'Menyimpan...' : 'Simpan Kata Sandi Baru'}
+                    {loading ? 'Mengirim ulang...' : 'Kirim Ulang Tautan Pemulihan'}
                   </button>
-                </form>
+                  <button
+                    type="button"
+                    onClick={() => { setTahap('email'); setError(''); setInfo(''); setSukses(''); }}
+                    className="w-full py-2.5 border border-gray-300 text-gray-700 font-medium text-xs rounded-lg hover:bg-gray-50 transition cursor-pointer"
+                  >
+                    Ganti Email
+                  </button>
+                </div>
               )}
 
               <p className="text-center text-xs text-gray-500 mt-5">

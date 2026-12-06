@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import type { DokumenItem, RolePengirim } from '../../types/dokumen';
-import { ambilSemuaDokumen } from '../../utils/dokumenStorage';
+import { listActivityDocuments } from '../../services/backend/documentService';
 
 const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
   const tahunMulaiPertama = 2026;
@@ -46,39 +46,24 @@ export const ProposalLaporanKegiatan: React.FC = () => {
   const [jenisDokumenBaru, setJenisDokumenBaru] = useState<'Proposal' | 'Laporan' | null>(null);
 
   useEffect(() => {
-    const muatDokumen = () => {
-      const dokumenBersama = ambilSemuaDokumen();
-      const currentPrefix = window.location.pathname.split('/')[1] || 'bem';
-      const storageKey = `sibeo_dokumen_${currentPrefix}`;
-
-      let dokumenLama: DokumenItem[] = [];
+    const muatDokumen = async () => {
       try {
-        dokumenLama = JSON.parse(
-          localStorage.getItem(storageKey) || '[]'
-        ) as DokumenItem[];
-      } catch (error) {
-        console.error('Gagal membaca data dokumen lama:', error);
-      }
-
-      const dokumenGabungan = new Map<number, DokumenItem>();
-      dokumenLama.forEach((item) => {
-        dokumenGabungan.set(item.id, item);
-      });
-      dokumenBersama.forEach((item) => {
-        dokumenGabungan.set(item.id, item);
-      });
-
-      const hasilAkhir = Array.from(dokumenGabungan.values()).filter(
-        (item) => item.pengirim === pengirimAktif
-      );
-
-      setDaftarDokumen(hasilAkhir);
+        const dokumenBersama = await listActivityDocuments();
+        const dokumenMilikOrmawa = dokumenBersama.filter((item) => item.pengirim === pengirimAktif);
+        setDaftarDokumen(dokumenMilikOrmawa);
+        setSelectedDokumen((current) => current
+          ? dokumenMilikOrmawa.find((item) => item.id === current.id) ?? current
+          : null);
+      } catch (error) { console.error('Gagal memuat dokumen Ormawa:', error); }
     };
 
-    muatDokumen();
-    window.addEventListener('storage', muatDokumen);
+    const muatSaatFokus = () => { void muatDokumen(); };
+    void muatDokumen();
+    window.addEventListener('storage', muatSaatFokus);
+    window.addEventListener('focus', muatSaatFokus);
     return () => {
-      window.removeEventListener('storage', muatDokumen);
+      window.removeEventListener('storage', muatSaatFokus);
+      window.removeEventListener('focus', muatSaatFokus);
     };
   }, [pengirimAktif]);
 

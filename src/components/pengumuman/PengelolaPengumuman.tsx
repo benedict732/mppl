@@ -12,15 +12,12 @@ import {
 } from 'lucide-react';
 import type { KategoriPengumuman, PengumumanItem, RoleOrmawa } from '../../types/pengumuman';
 import {
-  ambilPengumumanUntukPengelola,
-  buatPengumuman,
-  hapusPengumuman,
   KATEGORI_PENGUMUMAN,
-  perbaruiPengumuman,
   DAFTAR_BEASISWA_PENGUMUMAN,
   NAMA_ORMAWA,
 } from '../../utils/pengumumanStorage';
 import { getActiveSession } from '../../utils/authStorage';
+import { createAnnouncement, deleteAnnouncement, listManagedAnnouncements, updateAnnouncement, uploadAnnouncementImage } from '../../services/backend/announcementService';
 
 const MAX_FOTO_BYTES = 5 * 1024 * 1024;
 const TIPE_FOTO_VALID = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
@@ -121,14 +118,19 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
   const namaRole = role === 'biro' ? 'Biro Kemahasiswaan' : (roleOrmawa ? NAMA_ORMAWA[roleOrmawa] : 'Ormawa');
   const [form, setForm] = useState<FormState>(() => formKosong(isBiro, roleOrmawa));
   const [namaFileFoto, setNamaFileFoto] = useState('');
+  const [fileFoto, setFileFoto] = useState<File | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [isDraggingFoto, setIsDraggingFoto] = useState(false);
   const [error, setError] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [fileKey, setFileKey] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const refresh = () => setItems(ambilPengumumanUntukPengelola());
-  useEffect(() => { refresh(); }, []);
+  const refresh = async () => {
+    try { setItems(await listManagedAnnouncements()); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Gagal memuat pengumuman dari server.'); }
+  };
+  useEffect(() => { void refresh(); }, []);
 
   const daftarTahunOtomatis = useMemo(() => buatDaftarTahunAkademik(), []);
 
@@ -151,6 +153,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
     setSelected(null);
     setForm(formKosong(isBiro, roleOrmawa));
     setNamaFileFoto('');
+    setFileFoto(null);
     setIsEditing(false);
     setError('');
     setFileKey((k) => k + 1);
@@ -177,6 +180,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
       gambarUrl: item.gambarUrl ?? '',
     });
     setNamaFileFoto(item.gambarUrl ? 'Foto pengumuman tersimpan' : '');
+    setFileFoto(null);
     setIsEditing(true);
     setError('');
     setFileKey((k) => k + 1);
@@ -204,6 +208,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
       setError('');
       setNamaFileFoto(file.name);
       setForm((prev) => ({ ...prev, gambarUrl: dataUrl }));
+      setFileFoto(file);
     } catch {
       setError('Gagal membaca file foto.');
     }
@@ -224,13 +229,15 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
 
   const handleHapusFoto = () => {
     setForm((prev) => ({ ...prev, gambarUrl: '' }));
+    setFileFoto(null);
     setNamaFileFoto('');
     setFileKey((k) => k + 1);
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
+    setIsSaving(true);
     try {
       const input = {
         judul: form.judul.trim(),
@@ -249,21 +256,30 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
         tanggalSelesaiPendaftaran: form.kategori === 'Beasiswa' ? form.tanggalSelesaiPendaftaran : undefined,
         persyaratan: form.kategori === 'Beasiswa' ? form.persyaratan.split('\n').map((line) => line.trim()).filter(Boolean) : undefined,
       };
-      if (isEditing && selected) perbaruiPengumuman(selected.id, input);
-      else buatPengumuman(input);
-      refresh();
+      let gambarPath: string | undefined;
+      if (!fileFoto && !form.gambarUrl.trim()) throw new Error('Foto pengumuman wajib diunggah.');
+      if (fileFoto) {
+        const ownerRole = role === 'bem' || role === 'bpm' || role === 'mpm' ? role : 'biro';
+        gambarPath = (await uploadAnnouncementImage(fileFoto, ownerRole)).path;
+      } else if (!isEditing) {
+        throw new Error('Foto pengumuman wajib diunggah.');
+      }
+      if (isEditing && selected) await updateAnnouncement(selected.id, { ...input, ...(gambarPath ? { gambarPath } : {}) });
+      else if (gambarPath) await createAnnouncement(input, { gambarPath });
+      await refresh();
       setModal(null);
       setSelected(null);
+      setFileFoto(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Pengumuman gagal disimpan.');
-    }
+    } finally { setIsSaving(false); }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!selected) return;
     try {
-      hapusPengumuman(selected.id);
-      refresh();
+      await deleteAnnouncement(selected.id);
+      await refresh();
       setModal(null);
       setSelected(null);
       setError('');
@@ -804,9 +820,10 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-[#1B5299] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer"
+                  disabled={isSaving}
+                  className="px-6 py-2.5 bg-[#1B5299] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {isEditing ? 'Simpan Perubahan' : 'Publikasikan'}
+                  {isSaving ? 'Menyimpan...' : isEditing ? 'Simpan Perubahan' : 'Publikasikan'}
                 </button>
               </div>
             </form>

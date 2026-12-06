@@ -10,11 +10,7 @@ import {
 } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import type { AgendaKegiatan, DokumenItem, RolePengirim } from '../../types/dokumen';
-import {
-  ambilSemuaAgenda,
-  ambilSemuaDokumen,
-  perbaruiAgenda,
-} from '../../utils/dokumenStorage';
+import { listActivityAgendas, listActivityDocuments, updateDocumentAgendaStatus } from '../../services/backend/documentService';
 
 type StatusLaporan = 'Belum Dikirim' | 'Menunggu' | 'Revisi' | 'Disetujui' | 'Ditolak';
 
@@ -105,9 +101,12 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
   const [agendaTerpilih, setAgendaTerpilih] = useState<AgendaKegiatan | null>(null);
   const [agendaUntukDiselesaikan, setAgendaUntukDiselesaikan] = useState<AgendaKegiatan | null>(null);
 
-  const muatData = useCallback(() => {
-    setDaftarAgenda(ambilSemuaAgenda().filter((agenda) => agenda.pengirim === roleAktif));
-    setDaftarDokumen(ambilSemuaDokumen().filter((dokumen) => dokumen.pengirim === roleAktif));
+  const muatData = useCallback(async () => {
+    try {
+      const [agendas, documents] = await Promise.all([listActivityAgendas(), listActivityDocuments()]);
+      setDaftarAgenda(agendas.filter((agenda) => agenda.pengirim === roleAktif));
+      setDaftarDokumen(documents.filter((dokumen) => dokumen.pengirim === roleAktif));
+    } catch (error) { console.error('Gagal memuat agenda Ormawa:', error); }
   }, [roleAktif]);
 
   useEffect(() => {
@@ -187,15 +186,11 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
     },
   ];
 
-  const handleTandaiSelesai = () => {
+  const handleTandaiSelesai = async () => {
     if (!agendaUntukDiselesaikan) return;
     try {
-      const diperbarui: AgendaKegiatan = {
-        ...agendaUntukDiselesaikan,
-        statusKegiatan: 'Selesai',
-        tanggalDiperbarui: new Date().toISOString(),
-      };
-      perbaruiAgenda(diperbarui);
+      await updateDocumentAgendaStatus(agendaUntukDiselesaikan.id, 'Selesai');
+      const diperbarui: AgendaKegiatan = { ...agendaUntukDiselesaikan, statusKegiatan: 'Selesai', tanggalDiperbarui: new Date().toISOString() };
       setAgendaUntukDiselesaikan(null);
       muatData();
       if (agendaTerpilih?.id === agendaUntukDiselesaikan.id) {

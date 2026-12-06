@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { SidebarBiro } from './components/SidebarBiro';
 import type { DokumenItem } from '../../types/dokumen';
-import { ambilSemuaDokumen } from '../../utils/dokumenStorage';
+import { listActivityDocuments } from '../../services/backend/documentService';
 import {
   ambilSemuaPenerimaBeasiswa,
   EVENT_PENERIMA_UPDATED,
@@ -100,7 +100,7 @@ export const Rekapitulasi: React.FC = () => {
   );
 
   useEffect(() => {
-    const muatDokumen = () => setSemuDokumen(ambilSemuaDokumen());
+    const muatDokumen = async () => { try { setSemuDokumen(await listActivityDocuments()); } catch (error) { console.error('Gagal memuat rekap dokumen:', error); } };
     const muatBeasiswa = () => {
       setDaftarPenerima(ambilSemuaPenerimaBeasiswa());
       setDaftarCalon(bacaCalonPenerimaStorage());

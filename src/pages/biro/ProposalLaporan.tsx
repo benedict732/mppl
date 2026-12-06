@@ -8,12 +8,7 @@ import type {
   KeputusanProposalBiro,
 } from '../../types/dokumen';
 
-import {
-  ambilSemuaDokumen,
-  simpanKeputusanBiro,
-  buatAgendaDariProposal,
-  kunciAgendaSetelahLaporanDisetujui,
-} from '../../utils/dokumenStorage';
+import { listActivityDocuments, updateDocumentFromReview } from '../../services/backend/documentService';
 
 const buatOpsiTahunAkademik = (sekarang: Date = new Date()): string[] => {
   const tahunMulaiPertama = 2026;
@@ -56,15 +51,11 @@ export const ProposalLaporan: React.FC = () => {
   const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
 
   useEffect(() => {
-    const muatDokumen = () => {
-      const semuaDokumen = ambilSemuaDokumen();
-
-      // Hanya dokumen yang sudah masuk ke antrean Biro
-      const dokumenBiro = semuaDokumen.filter(
-        (item) => item.statusBiro !== 'Belum Dikirim'
-      );
-
-      setDaftarDokumen(dokumenBiro);
+    const muatDokumen = async () => {
+      try {
+        const semuaDokumen = await listActivityDocuments();
+        setDaftarDokumen(semuaDokumen.filter((item) => item.statusBiro !== 'Belum Dikirim'));
+      } catch (error) { console.error('Gagal memuat antrean Biro:', error); }
     };
 
     muatDokumen();
@@ -76,7 +67,7 @@ export const ProposalLaporan: React.FC = () => {
     };
   }, []);
 
-  const handleAksiStatus = (
+  const handleAksiStatus = async (
     tindakan: KeputusanProposalBiro | KeputusanLaporanBiro
   ) => {
     if (!selectedDokumen) return;
@@ -97,91 +88,20 @@ export const ProposalLaporan: React.FC = () => {
 
     const catatan = catatanPemeriksa.trim();
 
-    const dokumenDiperbarui: DokumenItem = {
-      ...selectedDokumen,
-      statusBiro: tindakan,
-      catatanBiro: catatan,
-      keteranganRevisi: tindakan === 'Revisi' ? catatan : undefined,
-      tanggalDisetujuiBiro:
-        tindakan === 'Disetujui'
-          ? new Date().toISOString()
-          : selectedDokumen.tanggalDisetujuiBiro,
-
-      riwayatVersi: selectedDokumen.riwayatVersi.map((versi) =>
-        versi.versi === selectedDokumen.versiAktif
-          ? {
-              ...versi,
-              statusBiro: tindakan,
-              catatanBiro: catatan,
-            }
-          : versi
-      ),
-
-      riwayatPemeriksaan: [
-        ...selectedDokumen.riwayatPemeriksaan,
-        {
-          id: Date.now(),
-          pemeriksa: 'Biro',
-          tindakan,
-          tanggal: new Date().toLocaleDateString('id-ID', {
-            day: '2-digit',
-            month: 'long',
-            year: 'numeric',
-          }),
-          catatan,
-          versiDokumen: selectedDokumen.versiAktif,
-        },
-      ],
-    };
-
     try {
-      // Simpan keputusan Biro terlebih dahulu.
-      simpanKeputusanBiro(dokumenDiperbarui);
-
-      // Hanya proposal yang disetujui yang membentuk agenda.
-      // Fungsi ini idempotent sehingga tidak membuat agenda ganda.
-      if (
-        dokumenDiperbarui.dokumen === 'Proposal' &&
-        dokumenDiperbarui.statusBiro === 'Disetujui'
-      ) {
-        buatAgendaDariProposal(dokumenDiperbarui);
-      }
-
-      // Laporan yang disetujui mengunci dokumen dan agenda terkait.
-      if (
-        dokumenDiperbarui.dokumen === 'Laporan' &&
-        dokumenDiperbarui.statusBiro === 'Disetujui' &&
-        dokumenDiperbarui.agendaId
-      ) {
-        kunciAgendaSetelahLaporanDisetujui(dokumenDiperbarui.agendaId);
-      }
-
-      // Ambil ulang dari storage karena pembuatan agenda juga menyimpan agendaId
-      // ke dalam dokumen proposal.
-      const semuaDokumen = ambilSemuaDokumen();
-      const dokumenTerkini =
-        semuaDokumen.find((item) => item.id === dokumenDiperbarui.id) ??
-        dokumenDiperbarui;
-
-      setDaftarDokumen(
-        semuaDokumen.filter((item) => item.statusBiro !== 'Belum Dikirim')
-      );
+      await updateDocumentFromReview(selectedDokumen, tindakan, catatan);
+      const semuaDokumen = await listActivityDocuments();
+      setDaftarDokumen(semuaDokumen.filter((item) => item.statusBiro !== 'Belum Dikirim'));
+      const dokumenTerkini = semuaDokumen.find((item) => item.id === selectedDokumen.id) ?? selectedDokumen;
       setSelectedDokumen(dokumenTerkini);
       setIsDetailModalOpen(false);
       setCatatanPemeriksa('');
-
-      alert(
-        dokumenTerkini.dokumen === 'Proposal' && tindakan === 'Disetujui'
-          ? 'Proposal berhasil disetujui dan Agenda & Kegiatan berhasil dibuat.'
-          : `Dokumen berhasil diberi status: ${tindakan}.`
-      );
+      alert(dokumenTerkini.dokumen === 'Proposal' && tindakan === 'Disetujui'
+        ? 'Proposal berhasil disetujui dan Agenda & Kegiatan berhasil dibuat.'
+        : `Dokumen berhasil diberi status: ${tindakan}.`);
     } catch (error) {
       console.error('Gagal memproses keputusan Biro:', error);
-      alert(
-        error instanceof Error
-          ? error.message
-          : 'Terjadi kesalahan saat menyimpan keputusan Biro.'
-      );
+      alert(error instanceof Error ? error.message : 'Terjadi kesalahan saat menyimpan keputusan Biro.');
     }
   };
 

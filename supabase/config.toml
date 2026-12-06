@@ -1,0 +1,16 @@
+project_id = "sibeo-mppl"
+
+[api]
+enabled = true
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173", "http://localhost:5173/biro/login", "http://localhost:5173/ormawa/login"]
+enable_signup = true
+
+[functions.admin-delete-user]
+verify_jwt = true

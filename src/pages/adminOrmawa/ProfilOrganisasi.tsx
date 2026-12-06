@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import { getActiveSession } from '../../utils/authStorage';
-import { ambilProfilOrmawa, perbaruiProfilOrmawa } from '../../utils/profilStorage';
-import type { ProfilOrmawaItem, RoleOrmawaProfil } from '../../types/profil';
+import { listOrganizationProfiles, updateOrganizationProfile } from '../../services/backend/profileService';
+import type { ProfilOrmawaItem } from '../../types/profil';
 
 const inputClass =
   'w-full rounded-xl border border-slate-300 bg-slate-50/90 px-3.5 py-2.5 text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none transition-colors focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15';
@@ -21,11 +21,21 @@ const ProfilOrganisasi: React.FC = () => {
   const [profil, setProfil] = useState<ProfilOrmawaItem | null>(null);
   const [pesan, setPesan] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (role === 'bem' || role === 'bpm' || role === 'mpm') {
-      setProfil(ambilProfilOrmawa(role as RoleOrmawaProfil) ?? null);
-    }
+    let aktif = true;
+    const muat = async () => {
+      if (role !== 'bem' && role !== 'bpm' && role !== 'mpm') { setLoading(false); return; }
+      try {
+        const profiles = await listOrganizationProfiles();
+        if (aktif) setProfil(profiles.find((item) => item.pemilikRole === role) ?? null);
+      } catch (err) {
+        if (aktif) setError(err instanceof Error ? err.message : 'Gagal memuat profil organisasi.');
+      } finally { if (aktif) setLoading(false); }
+    };
+    void muat();
+    return () => { aktif = false; };
   }, [role]);
 
   const update = <K extends keyof ProfilOrmawaItem>(key: K, value: ProfilOrmawaItem[K]) => {
@@ -34,11 +44,11 @@ const ProfilOrganisasi: React.FC = () => {
     setError('');
   };
 
-  const simpan = (event: React.FormEvent) => {
+  const simpan = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!profil) return;
     try {
-      const updated = perbaruiProfilOrmawa(profil.id, {
+      const updated = await updateOrganizationProfile(profil.pemilikRole, {
         nama: profil.nama.trim(),
         logoUrl: profil.logoUrl.trim(),
         deskripsi: profil.deskripsi.trim(),
@@ -94,6 +104,7 @@ const ProfilOrganisasi: React.FC = () => {
       <SidebarAdmin currentMenu="profil-organisasi" />
 
       <main className="min-w-0 flex-1 h-full overflow-y-auto p-6 md:p-8 flex flex-col">
+        {loading && <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-700">Memuat profil organisasi...</div>}
         <div
           style={{ animationDelay: '0ms' }}
           className="animate-card-enter mb-6 shrink-0"

@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, User, Lock, GraduationCap, Users, Shield, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { startSession } from '../../utils/authStorage';
-import { ambilSemuaAkun } from '../../utils/akunStorage';
+import { signInUser } from '../../services/backend/authService';
 
 export const LoginAdmin: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -78,46 +77,17 @@ export const LoginAdmin: React.FC = () => {
     setIsCursorInside(false);
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
-    setTimeout(() => {
-      try {
-        const daftarAkun = ambilSemuaAkun().filter((a) => a.role === 'biro');
-        const akunTerdaftar = daftarAkun.find(
-          (akun) => akun.email.toLowerCase() === identifier.trim().toLowerCase() && akun.password === password
-        );
-
-        if (akunTerdaftar) {
-          if (akunTerdaftar.status === 'pending') {
-            setError('Akun Anda masih menunggu persetujuan Super Admin.');
-            setLoading(false);
-            return;
-          }
-          if (akunTerdaftar.status === 'nonaktif') {
-            setError('Akun Anda telah dinonaktifkan oleh Super Admin.');
-            setLoading(false);
-            return;
-          }
-          startSession('biro');
-          window.location.href = '/biro/dashboard';
-          return;
-        }
-
-        if (password === 'admin123') {
-          startSession('biro');
-          window.location.href = '/biro/dashboard';
-        } else {
-          setError('Email atau kata sandi tidak valid. Gunakan sandi: admin123');
-          setLoading(false);
-        }
-      } catch (err) {
-        setError('Terjadi kesalahan pada sistem. Silakan coba lagi.');
-        setLoading(false);
-      }
-    }, 400);
+    try {
+      await signInUser(identifier, password, ['biro']);
+      window.location.href = '/biro/dashboard';
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Terjadi kesalahan pada sistem. Silakan coba lagi.');
+      setLoading(false);
+    }
   };
 
   return (
@@ -298,7 +268,7 @@ export const LoginAdmin: React.FC = () => {
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Masukkan kata sandi (admin123)"
+                      placeholder="Masukkan kata sandi"
                       className="w-full pl-9 pr-10 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#1B437C]/25 focus:border-[#1B437C] outline-none bg-white transition"
                       required
                     />
@@ -336,7 +306,7 @@ export const LoginAdmin: React.FC = () => {
                 </div>
 
                 <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-[11px] text-gray-600">
-                  <span className="font-semibold text-gray-700">Akun Demo Biro:</span> sandi <code className="font-mono font-bold text-[#1B437C]">admin123</code>
+                  Gunakan email dan kata sandi akun Biro yang telah terdaftar serta disetujui Super Admin.
                 </div>
               </form>
             </div>

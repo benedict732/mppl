@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 
+import { endSession } from '../../utils/authStorage';
 interface PengumpulanItem {
   id: string;
   ormawa: string;
@@ -22,7 +23,7 @@ export const Pengumpulan: React.FC = () => {
   const [catatanReview, setCatatanReview] = useState('');
 
   const handleLogout = () => {
-    localStorage.removeItem('adminToken');
+    endSession();
     window.location.href = '/biro/login';
   };
 

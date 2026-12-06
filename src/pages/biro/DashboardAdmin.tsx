@@ -11,6 +11,7 @@ import {
   normalisasiTahunPeriode,
 } from '../../utils/periodeStorage';
 
+import { endSession } from '../../utils/authStorage';
 const STORAGE_KEY_CALON = 'sibeo_calon_penerima_beasiswa';
 const EVENT_CALON_UPDATED = 'sibeo_calon_penerima_updated';
 const NIM_DUMMY_PENERIMA = new Set(['22041001', '23021005', '23051007', '21011012']);
@@ -145,7 +146,7 @@ export const DashboardAdmin: React.FC = () => {
   }, [muatRingkasan, tahunAkademik]);
 
   const handleLogout = () => {
-    localStorage.removeItem('adminToken');
+    endSession();
     window.location.href = '/biro/login';
   };
 

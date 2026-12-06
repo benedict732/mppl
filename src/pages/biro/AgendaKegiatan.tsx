@@ -14,7 +14,7 @@ import type {
   DokumenItem,
   RolePengirim,
 } from '../../types/dokumen';
-import { ambilSemuaAgenda, ambilSemuaDokumen } from '../../utils/dokumenStorage';
+import { listActivityAgendas, listActivityDocuments } from '../../services/backend/documentService';
 
 type StatusLaporan = 'Belum Dikirim' | 'Menunggu' | 'Revisi' | 'Disetujui' | 'Ditolak';
 
@@ -106,9 +106,12 @@ const AgendaKegiatan: React.FC = () => {
   const [pencarian, setPencarian] = useState('');
   const [agendaTerpilih, setAgendaTerpilih] = useState<AgendaDenganDokumen | null>(null);
 
-  const muatData = useCallback(() => {
-    setDaftarAgenda(ambilSemuaAgenda());
-    setDaftarDokumen(ambilSemuaDokumen());
+  const muatData = useCallback(async () => {
+    try {
+      const [agendas, documents] = await Promise.all([listActivityAgendas(), listActivityDocuments()]);
+      setDaftarAgenda(agendas);
+      setDaftarDokumen(documents);
+    } catch (error) { console.error('Gagal memuat agenda dari Supabase:', error); }
   }, []);
 
   useEffect(() => {

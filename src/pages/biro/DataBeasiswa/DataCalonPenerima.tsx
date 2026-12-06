@@ -25,6 +25,7 @@ import {
   normalisasiTahunPeriode,
 } from '../../../utils/periodeStorage';
 
+import { endSession } from '../../../utils/authStorage';
 interface MahasiswaCalon {
   id: string;
   nim: string;
@@ -286,7 +287,7 @@ export const DataCalonPenerima: React.FC = () => {
   );
 
   const handleLogout = () => {
-    localStorage.removeItem('adminToken');
+    endSession();
     window.location.href = '/biro/login';
   };
 

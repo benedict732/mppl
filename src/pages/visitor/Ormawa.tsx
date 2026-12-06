@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ambilSemuaProfilOrmawa } from '../../utils/profilStorage';
+import { listOrganizationProfiles } from '../../services/backend/profileService';
+import type { ProfilOrmawaItem } from '../../types/profil';
 
 const Ormawa: React.FC = () => {
-  const daftarOrmawa = ambilSemuaProfilOrmawa();
+  const [daftarOrmawa, setDaftarOrmawa] = useState<ProfilOrmawaItem[]>([]);
+  useEffect(() => { let aktif = true; void listOrganizationProfiles().then((data) => { if (aktif) setDaftarOrmawa(data); }).catch((err) => console.error('Gagal memuat daftar Ormawa:', err)); return () => { aktif = false; }; }, []);
   const [isCursorInside, setIsCursorInside] = useState(false);
   const [cardEntered, setCardEntered] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);

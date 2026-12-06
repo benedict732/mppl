@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ambilSemuaProfilBeasiswa } from '../../utils/profilStorage';
+import { listScholarshipProfiles } from '../../services/backend/profileService';
+import type { ProfilBeasiswaItem } from '../../types/profil';
 
 const tampilkanPenyelenggaraBeasiswa = (namaBeasiswa: string, penyelenggara: string): string => {
   const namaLower = namaBeasiswa.trim().toLowerCase();
@@ -18,27 +19,22 @@ const tampilkanPenyelenggaraBeasiswa = (namaBeasiswa: string, penyelenggara: str
 
 const ProfilBeasiswa: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const daftar = ambilSemuaProfilBeasiswa();
+  const [daftar, setDaftar] = useState<ProfilBeasiswaItem[]>([]);
+  useEffect(() => { let aktif = true; void listScholarshipProfiles().then((data) => { if (aktif) setDaftar(data); }).catch((err) => console.error('Gagal memuat profil beasiswa:', err)); return () => { aktif = false; }; }, []);
   const id = searchParams.get('id');
   const legacyTab = searchParams.get('tab');
-  const legacyId =
-    legacyTab === 'KIP Kuliah'
-      ? 'beasiswa-kip-kuliah'
-      : legacyTab === 'VDMI'
-      ? 'beasiswa-vdmi'
-      : legacyTab === 'Bank Indonesia'
-      ? 'beasiswa-kebanksentralan'
-      : undefined;
+  const cariLegacy = (key: string) => {
+    const value = key.toLowerCase();
+    if (value.includes('kip')) return daftar.find((item) => item.nama.toLowerCase().includes('kip'));
+    if (value.includes('vdmi') || value.includes('deventer')) return daftar.find((item) => item.nama.toLowerCase().includes('vdmi'));
+    if (value.includes('bank indonesia') || value.includes('kebanksentralan')) return daftar.find((item) => item.nama.toLowerCase().includes('kebanksentralan'));
+    return daftar.find((item) => item.nama.toLowerCase().includes(value));
+  };
 
-  // Jika URL membawa ID, hanya tampilkan profil dengan ID tersebut. Jangan diam-diam
-  // mengalihkan pengunjung ke profil pertama ketika ID tidak dikenal.
+  // Mendukung UUID Supabase dan tautan lama yang masih memakai ID localStorage.
   const current = id
-    ? daftar.find((item) => item.id === id)
-    : (legacyId ? daftar.find((item) => item.id === legacyId) : undefined) ??
-      (legacyTab
-        ? daftar.find((item) => item.nama.toLowerCase().includes(legacyTab.toLowerCase()))
-        : undefined) ??
-      daftar[0];
+    ? daftar.find((item) => item.id === id) ?? cariLegacy(id.replace('beasiswa-', ''))
+    : (legacyTab ? cariLegacy(legacyTab) : undefined) ?? daftar[0];
 
   const [isCursorInside, setIsCursorInside] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);

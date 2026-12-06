@@ -6,10 +6,7 @@ import { endSession } from '../../utils/authStorage';
 
 import type { DokumenItem } from '../../types/dokumen';
 
-import {
-  ambilSemuaDokumen,
-  perbaruiDokumen,
-} from '../../utils/dokumenStorage';
+import { listActivityDocuments, reviseActivityDocument } from '../../services/backend/documentService';
 
 const FORMAT_REVISI_DIIZINKAN = [
   'application/pdf',
@@ -73,6 +70,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
   const [selectedDokumen, setSelectedDokumen] = useState('');
   const [keterangan, setKeterangan] = useState('');
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   // State untuk Pop-up Konfirmasi Logout
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
@@ -89,8 +87,8 @@ export const RevisiDokumenOrmawa: React.FC = () => {
 
   // Membaca dokumen dari penyimpanan bersama
   useEffect(() => {
-    const muatDokumen = () => {
-      const dataTersimpan = ambilSemuaDokumen();
+    const muatDokumen = async () => {
+      const dataTersimpan = await listActivityDocuments();
 
       const dataMilikOrmawa = dataTersimpan.filter(
         (item) => item.pengirim.toLowerCase() === prefix
@@ -119,12 +117,13 @@ export const RevisiDokumenOrmawa: React.FC = () => {
       }
     };
 
-    muatDokumen();
+    void muatDokumen().catch((error) => console.error('Gagal memuat dokumen revisi:', error));
 
-    window.addEventListener('storage', muatDokumen);
+    const muatSaatFokus = () => { void muatDokumen().catch((error) => console.error('Gagal memuat dokumen revisi:', error)); };
+    window.addEventListener('focus', muatSaatFokus);
 
     return () => {
-      window.removeEventListener('storage', muatDokumen);
+      window.removeEventListener('focus', muatSaatFokus);
     };
   }, [prefix, docId, tahunAkademik, pilihanTahunAkademik]);
 
@@ -143,6 +142,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
       alert('File harus menggunakan format PDF, DOC, atau DOCX.');
       e.target.value = '';
       setUploadedFileName('');
+      setSelectedFile(null);
       return;
     }
 
@@ -150,14 +150,16 @@ export const RevisiDokumenOrmawa: React.FC = () => {
       alert('Ukuran file maksimal 10 MB.');
       e.target.value = '';
       setUploadedFileName('');
+      setSelectedFile(null);
       return;
     }
 
     setUploadedFileName(file.name);
+    setSelectedFile(file);
   };
 
   // Mengirim dokumen revisi
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!dokumenDipilih) {
@@ -172,96 +174,46 @@ export const RevisiDokumenOrmawa: React.FC = () => {
       return;
     }
 
-    if (!uploadedFileName) {
+    if (!uploadedFileName || !selectedFile) {
       alert('Silakan unggah file revisi terlebih dahulu.');
       return;
     }
 
-    const tanggalSekarang = new Date().toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    });
-
-    // Menentukan asal permintaan revisi
     const revisiDariBiro = dokumenDipilih.statusBiro === 'Revisi';
     const isLaporan = dokumenDipilih.dokumen === 'Laporan';
-
     const versiBaru = dokumenDipilih.versiAktif + 1;
-
-    // Menentukan status sesuai jalur revisi
-    const statusMPMBaru = isLaporan
-      ? 'Tidak Diperlukan'
-      : revisiDariBiro
-        ? dokumenDipilih.statusMPM
-        : 'Menunggu';
-
+    const statusMPMBaru = isLaporan ? 'Tidak Diperlukan' : revisiDariBiro ? dokumenDipilih.statusMPM : 'Menunggu';
     const statusBiroBaru = revisiDariBiro ? 'Menunggu' : 'Belum Dikirim';
-
     const dokumenDiperbarui: DokumenItem = {
       ...dokumenDipilih,
-
-      // Revisi Biro langsung kembali ke Biro.
-      // Revisi MPM kembali melalui pemeriksaan MPM.
-      jalurPengajuan:
-        isLaporan || revisiDariBiro ? 'LANGSUNG_BIRO' : 'MELALUI_MPM',
-
+      jalurPengajuan: isLaporan || revisiDariBiro ? 'LANGSUNG_BIRO' : 'MELALUI_MPM',
       statusMPM: statusMPMBaru,
       statusBiro: statusBiroBaru,
-
-      tanggalPengajuan: tanggalSekarang,
+      tanggalPengajuan: new Date().toISOString(),
       fileUrl: uploadedFileName,
       versiAktif: versiBaru,
-
-      // Catatan pemeriksa sebelumnya tetap tersimpan
-      // di riwayat versi dan riwayat pemeriksaan.
-      catatanMPM:
-        isLaporan || revisiDariBiro ? dokumenDipilih.catatanMPM : undefined,
-
+      // Catatan pemeriksaan versi lama tetap berada pada riwayat pemeriksaan;
+      // versi baru dimulai tanpa catatan MPM/Biro.
+      catatanMPM: undefined,
       catatanBiro: undefined,
       keteranganRevisi: keterangan.trim() || undefined,
-
-      // Tambahkan versi baru tanpa menghapus versi lama
-      riwayatVersi: [
-        ...dokumenDipilih.riwayatVersi,
-        {
-          versi: versiBaru,
-          tanggalKirim: tanggalSekarang,
-          namaFile: uploadedFileName,
-          statusMPM: statusMPMBaru,
-          statusBiro: statusBiroBaru,
-          catatanMPM:
-            isLaporan || revisiDariBiro
-              ? dokumenDipilih.catatanMPM
-              : undefined,
-          catatanBiro: undefined,
-        },
-      ],
+      riwayatVersi: [...dokumenDipilih.riwayatVersi, {
+        versi: versiBaru, tanggalKirim: new Date().toISOString(), namaFile: uploadedFileName,
+        statusMPM: statusMPMBaru, statusBiro: statusBiroBaru,
+        catatanMPM: isLaporan || revisiDariBiro ? dokumenDipilih.catatanMPM : undefined,
+      }],
     };
-
     try {
-      // Simpan ke penyimpanan bersama
-      perbaruiDokumen(dokumenDiperbarui);
-
-      // Perbarui tampilan halaman
-      const semuaDokumen = ambilSemuaDokumen();
-
-      const dataMilikOrmawa = semuaDokumen.filter(
-        (item) => item.pengirim.toLowerCase() === prefix
-      );
-
-      setDaftarDokumen(dataMilikOrmawa);
-
-      alert(
-        isLaporan || revisiDariBiro
-          ? `Dokumen berhasil dikirim langsung ke Biro sebagai versi ${versiBaru}.`
-          : `Dokumen berhasil dikirim kembali ke MPM sebagai versi ${versiBaru}.`
-      );
-
+      await reviseActivityDocument(dokumenDiperbarui, selectedFile!);
+      const semuaDokumen = await listActivityDocuments();
+      setDaftarDokumen(semuaDokumen.filter((item) => item.pengirim.toLowerCase() === prefix));
+      alert(isLaporan || revisiDariBiro
+        ? `Dokumen berhasil dikirim langsung ke Biro sebagai versi ${versiBaru}.`
+        : `Dokumen berhasil dikirim kembali ke MPM sebagai versi ${versiBaru}.`);
       navigate(`/${prefix}/proposal`);
     } catch (error) {
       console.error('Gagal menyimpan revisi:', error);
-      alert('Revisi gagal disimpan. Silakan coba kembali.');
+      alert(error instanceof Error ? error.message : 'Revisi gagal disimpan. Silakan coba kembali.');
     }
   };
 
@@ -309,6 +261,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
                     setSelectedDokumen('');
                     setKeterangan('');
                     setUploadedFileName('');
+                    setSelectedFile(null);
                   }}
                   className="w-full appearance-none pl-3.5 pr-9 py-2 bg-white/90 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-xs font-medium text-gray-800 cursor-pointer"
                 >
@@ -361,6 +314,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
                     setSelectedDokumen(e.target.value);
                     setKeterangan('');
                     setUploadedFileName('');
+                    setSelectedFile(null);
                   }}
                   className="w-full p-3 bg-white/90 border border-gray-200/80 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 cursor-pointer font-medium"
                 >

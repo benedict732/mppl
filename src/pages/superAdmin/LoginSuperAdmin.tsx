@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, User, Lock, Shield, ArrowLeft, Settings, CheckCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { startSession } from '../../utils/authStorage';
+import { signInUser } from '../../services/backend/authService';
 
 export const LoginSuperAdmin: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -77,20 +77,17 @@ export const LoginSuperAdmin: React.FC = () => {
     setIsCursorInside(false);
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
-    setTimeout(() => {
-      if (identifier.trim().length > 0 && password === 'superadmin123') {
-        startSession('superadmin');
-        window.location.href = '/superadmin/dashboard';
-      } else {
-        setError('Email/username atau kata sandi tidak valid. Gunakan sandi: superadmin123');
-        setLoading(false);
-      }
-    }, 400);
+    try {
+      await signInUser(identifier, password, ['superadmin']);
+      window.location.href = '/superadmin/dashboard';
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Email/username atau kata sandi tidak valid.');
+      setLoading(false);
+    }
   };
 
   return (
@@ -259,7 +256,7 @@ export const LoginSuperAdmin: React.FC = () => {
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Masukkan kata sandi (superadmin123)"
+                      placeholder="Masukkan kata sandi"
                       className="w-full pl-9 pr-10 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#1B437C]/25 focus:border-[#1B437C] outline-none bg-white transition"
                       required
                     />
@@ -282,7 +279,7 @@ export const LoginSuperAdmin: React.FC = () => {
                 </button>
 
                 <div className="bg-slate-50/90 border border-slate-200/80 rounded-xl p-2.5 text-[11px] text-gray-600">
-                  <span className="font-semibold text-gray-700">Akun Demo Super Admin:</span> sandi <code className="font-mono font-bold text-[#1B437C]">superadmin123</code>
+                  Akses Super Admin hanya diberikan kepada akun yang telah dibuat dan diotorisasi oleh administrator sistem.
                 </div>
               </form>
             </div>

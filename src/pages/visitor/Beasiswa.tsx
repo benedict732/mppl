@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ambilSemuaProfilBeasiswa } from '../../utils/profilStorage';
+import { listScholarshipProfiles } from '../../services/backend/profileService';
+import type { ProfilBeasiswaItem } from '../../types/profil';
 
 const tampilkanPenyelenggaraBeasiswa = (namaBeasiswa: string, penyelenggara: string): string => {
   const namaLower = namaBeasiswa.trim().toLowerCase();
@@ -17,7 +18,8 @@ const tampilkanPenyelenggaraBeasiswa = (namaBeasiswa: string, penyelenggara: str
 };
 
 const Beasiswa: React.FC = () => {
-  const daftarBeasiswa = ambilSemuaProfilBeasiswa();
+  const [daftarBeasiswa, setDaftarBeasiswa] = useState<ProfilBeasiswaItem[]>([]);
+  useEffect(() => { let aktif = true; void listScholarshipProfiles().then((data) => { if (aktif) setDaftarBeasiswa(data); }).catch((err) => console.error('Gagal memuat daftar beasiswa:', err)); return () => { aktif = false; }; }, []);
   const [isCursorInside, setIsCursorInside] = useState(false);
   const [cardEntered, setCardEntered] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);

@@ -11,10 +11,7 @@ import {
 } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import type { DokumenItem } from '../../types/dokumen';
-import {
-  ambilSemuaDokumen,
-  perbaruiDokumen,
-} from '../../utils/dokumenStorage';
+import { listActivityDocuments, updateDocumentFromReview } from '../../services/backend/documentService';
 
 const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
   const tahunMulaiPertama = 2026;
@@ -50,8 +47,8 @@ export const MPMPengumpulanLaporan: React.FC = () => {
   const [catatanMPM, setCatatanMPM] = useState('');
   const [showRevisiModal, setShowRevisiModal] = useState(false);
 
-  const muatDokumen = () => {
-    const semuaDokumen = ambilSemuaDokumen();
+  const muatDokumen = async () => {
+    const semuaDokumen = await listActivityDocuments();
 
     const dokumenBEMBPM = semuaDokumen.filter(
       (item) =>
@@ -64,14 +61,13 @@ export const MPMPengumpulanLaporan: React.FC = () => {
   };
 
   useEffect(() => {
-    muatDokumen();
+    void muatDokumen().catch((error) => console.error('Gagal memuat antrean MPM:', error));
 
-    window.addEventListener('storage', muatDokumen);
-    window.addEventListener('focus', muatDokumen);
+    const muatSaatFokus = () => { void muatDokumen().catch((error) => console.error('Gagal memuat antrean MPM:', error)); };
+    window.addEventListener('focus', muatSaatFokus);
 
     return () => {
-      window.removeEventListener('storage', muatDokumen);
-      window.removeEventListener('focus', muatDokumen);
+      window.removeEventListener('focus', muatSaatFokus);
     };
   }, []);
 
@@ -135,70 +131,32 @@ export const MPMPengumpulanLaporan: React.FC = () => {
     );
   }, [dokumenPeriode, search]);
 
-  const simpanPemeriksaanMPM = (
+  const simpanPemeriksaanMPM = async (
     dokumen: DokumenItem,
     tindakan: 'Diteruskan' | 'Revisi',
     catatan: string
   ) => {
-    const tanggalSekarang = new Date().toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    });
-
-    const dokumenDiperbarui: DokumenItem = {
-      ...dokumen,
-      statusMPM: tindakan === 'Diteruskan' ? 'Diteruskan' : 'Revisi',
-      statusBiro: tindakan === 'Diteruskan' ? 'Menunggu' : 'Belum Dikirim',
-      catatanMPM: catatan,
-      riwayatVersi: dokumen.riwayatVersi.map((versi) =>
-        versi.versi === dokumen.versiAktif
-          ? {
-              ...versi,
-              statusMPM: tindakan === 'Diteruskan' ? 'Diteruskan' : 'Revisi',
-              statusBiro: tindakan === 'Diteruskan' ? 'Menunggu' : 'Belum Dikirim',
-              catatanMPM: catatan,
-            }
-          : versi
-      ),
-      riwayatPemeriksaan: [
-        ...dokumen.riwayatPemeriksaan,
-        {
-          id: Date.now(),
-          pemeriksa: 'MPM',
-          tindakan,
-          tanggal: tanggalSekarang,
-          catatan,
-          versiDokumen: dokumen.versiAktif,
-        },
-      ],
-    };
-
-    perbaruiDokumen(dokumenDiperbarui);
-
-    muatDokumen();
-    setSelectedDoc(null);
-    setCatatanMPM('');
-    setShowRevisiModal(false);
-
-    alert(
-      tindakan === 'Diteruskan'
-        ? 'Dokumen berhasil diteruskan ke Biro.'
-        : 'Permintaan revisi berhasil dikirim kepada Ormawa.'
-    );
+    try {
+      await updateDocumentFromReview(dokumen, tindakan, catatan);
+      await muatDokumen();
+      setSelectedDoc(null);
+      setCatatanMPM('');
+      setShowRevisiModal(false);
+      alert(tindakan === 'Diteruskan' ? 'Dokumen berhasil diteruskan ke Biro.' : 'Permintaan revisi berhasil dikirim kepada Ormawa.');
+    } catch (error) { alert(error instanceof Error ? error.message : 'Gagal menyimpan pemeriksaan MPM.'); }
   };
 
-  const handleTeruskan = () => {
+  const handleTeruskan = async () => {
     if (!selectedDoc) return;
 
     if (!window.confirm('Apakah kamu yakin ingin meneruskan dokumen ini ke Biro?')) {
       return;
     }
 
-    simpanPemeriksaanMPM(selectedDoc, 'Diteruskan', catatanMPM.trim());
+    await simpanPemeriksaanMPM(selectedDoc, 'Diteruskan', catatanMPM.trim());
   };
 
-  const handleMintaRevisi = (e: React.FormEvent) => {
+  const handleMintaRevisi = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!selectedDoc) return;
@@ -208,7 +166,7 @@ export const MPMPengumpulanLaporan: React.FC = () => {
       return;
     }
 
-    simpanPemeriksaanMPM(selectedDoc, 'Revisi', catatanMPM.trim());
+    await simpanPemeriksaanMPM(selectedDoc, 'Revisi', catatanMPM.trim());
   };
 
   return (

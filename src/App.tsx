@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { getActiveSession, type ActiveRole } from './utils/authStorage';
+import { getActiveSession, startSession, type ActiveRole } from './utils/authStorage';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 
 // ================= AUTH =================
@@ -10,6 +11,7 @@ import LoginOrmawa from './pages/adminOrmawa/LoginOrmawa';
 import { BuatAkun } from './pages/adminOrmawa/BuatAkun';
 import { LupaPasswordOrmawa } from './pages/adminOrmawa/LupaPasswordOrmawa';
 import LoginSuperAdmin from './pages/superAdmin/LoginSuperAdmin';
+import ResetPassword from './pages/auth/ResetPassword';
 
 // ================= HALAMAN VISITOR =================
 import Beranda from './pages/visitor/Beranda';
@@ -63,14 +65,47 @@ const useActiveRole = (): ActiveRole | null => {
   );
 
   useEffect(() => {
-    const syncSession = () => setActiveRole(getActiveSession()?.role ?? null);
-    window.addEventListener('storage', syncSession);
-    window.addEventListener('focus', syncSession);
-    document.addEventListener('visibilitychange', syncSession);
+    let mounted = true;
+    const syncAuthenticatedRole = async () => {
+      if (!isSupabaseConfigured) {
+        if (mounted) setActiveRole(null);
+        return;
+      }
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData.user) {
+        if (mounted) setActiveRole(null);
+        return;
+      }
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role,status')
+        .eq('id', authData.user.id)
+        .maybeSingle();
+      if (!mounted) return;
+      if (!profile || profile.status !== 'aktif') {
+        setActiveRole(null);
+        await supabase.auth.signOut();
+        return;
+      }
+      startSession(profile.role as ActiveRole);
+      setActiveRole(profile.role as ActiveRole);
+    };
+
+    void syncAuthenticatedRole();
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        if (mounted) setActiveRole(null);
+        return;
+      }
+      // Defer profile lookup out of the auth callback to avoid blocking the auth lock.
+      Promise.resolve().then(() => syncAuthenticatedRole());
+    });
+    const syncOnFocus = () => { void syncAuthenticatedRole(); };
+    window.addEventListener('focus', syncOnFocus);
     return () => {
-      window.removeEventListener('storage', syncSession);
-      window.removeEventListener('focus', syncSession);
-      document.removeEventListener('visibilitychange', syncSession);
+      mounted = false;
+      authListener.subscription.unsubscribe();
+      window.removeEventListener('focus', syncOnFocus);
     };
   }, []);
 
@@ -153,6 +188,7 @@ function App() {
         <Route path="/ormawa/buat-akun" element={<BuatAkun />} />
         <Route path="/ormawa/lupa-password" element={<LupaPasswordOrmawa />} />
         <Route path="/superadmin/login" element={<LoginSuperAdmin />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* ================= HAK AKSES: SUPER ADMIN ================= */}
         <Route path="/superadmin" element={<Navigate to="/superadmin/dashboard" replace />} />

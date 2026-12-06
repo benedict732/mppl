@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ambilPengumumanPublik } from '../../utils/pengumumanStorage';
+import { listPublicAnnouncements } from '../../services/backend/announcementService';
 import type { KategoriPengumuman, PengumumanItem } from '../../types/pengumuman';
 
 type FilterKategori = 'Semua' | KategoriPengumuman;
@@ -41,8 +41,9 @@ const KegiatanAgenda: React.FC = () => {
   const posTrail2 = useRef({ x: 0, y: 0 });
   const posTrail3 = useRef({ x: 0, y: 0 });
 
-  const muatPengumuman = useCallback(() => {
-    setDaftarPengumuman(ambilPengumumanPublik());
+  const muatPengumuman = useCallback(async () => {
+    try { setDaftarPengumuman(await listPublicAnnouncements()); }
+    catch (error) { console.error('Gagal memuat pengumuman publik:', error); }
   }, []);
 
   useEffect(() => {
@@ -60,7 +61,7 @@ const KegiatanAgenda: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    muatPengumuman();
+    void muatPengumuman();
     window.addEventListener('storage', muatPengumuman);
     window.addEventListener('focus', muatPengumuman);
     return () => {

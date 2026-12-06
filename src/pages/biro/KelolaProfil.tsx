@@ -2,12 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, GraduationCap, Users } from 'lucide-react';
 import { SidebarBiro } from './components/SidebarBiro';
 import { endSession } from '../../utils/authStorage';
-import {
-  ambilSemuaProfilBeasiswa,
-  ambilSemuaProfilOrmawa,
-  perbaruiProfilBeasiswa,
-  perbaruiProfilOrmawa,
-} from '../../utils/profilStorage';
+import { listScholarshipProfiles, listOrganizationProfiles, updateScholarshipProfile, updateOrganizationProfile, uploadOrganizationLogo } from '../../services/backend/profileService';
 import type { ProfilBeasiswaItem, ProfilOrmawaItem, StatusPendaftaranBeasiswa } from '../../types/profil';
 
 type JenisTab = 'beasiswa' | 'ormawa';
@@ -84,18 +79,28 @@ const KelolaProfil: React.FC = () => {
 
   const daftarAktif = useMemo(() => tab === 'beasiswa' ? beasiswa : ormawa, [tab, beasiswa, ormawa]);
 
-  const muatData = () => {
-    const daftarBeasiswa = ambilSemuaProfilBeasiswa().map(normalisasiItemBeasiswa);
-    const daftarOrmawa = urutkanOrmawa(ambilSemuaProfilOrmawa());
-    setBeasiswa(daftarBeasiswa);
-    setOrmawa(daftarOrmawa);
-    return { daftarBeasiswa, daftarOrmawa };
-  };
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const data = muatData();
-    setSelectedId(data.daftarBeasiswa[0]?.id ?? '');
-    setFormBeasiswa(data.daftarBeasiswa[0] ?? null);
+    let aktif = true;
+    const muatData = async () => {
+      try {
+        const [beasiswaData, ormawaData] = await Promise.all([listScholarshipProfiles(), listOrganizationProfiles()]);
+        if (!aktif) return;
+        const daftarBeasiswa = beasiswaData.map(normalisasiItemBeasiswa);
+        const daftarOrmawa = urutkanOrmawa(ormawaData);
+        setBeasiswa(daftarBeasiswa);
+        setOrmawa(daftarOrmawa);
+        setSelectedId(daftarBeasiswa[0]?.id ?? '');
+        setFormBeasiswa(daftarBeasiswa[0] ?? null);
+      } catch (err) {
+        if (aktif) setError(err instanceof Error ? err.message : 'Gagal memuat profil dari server.');
+      } finally {
+        if (aktif) setLoading(false);
+      }
+    };
+    void muatData();
+    return () => { aktif = false; };
   }, []);
 
   useEffect(() => {
@@ -128,33 +133,28 @@ const KelolaProfil: React.FC = () => {
     window.location.href = '/biro/login';
   };
 
-  const handleUploadLogoOrmawa = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadLogoOrmawa = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
-
+    if (!file || !formOrmawa) return;
     const namaLower = file.name.toLowerCase();
     const tipeValid = file.type === 'image/jpeg' || file.type === 'image/jpg';
     const ekstensiValid = namaLower.endsWith('.jpg') || namaLower.endsWith('.jpeg');
-
     if (!tipeValid && !ekstensiValid) {
       setError('Logo organisasi harus berupa gambar berformat JPG atau JPEG.');
-      setPesan('');
-      event.target.value = '';
-      return;
+      setPesan(''); event.target.value = ''; return;
     }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        updateOrmawa('logoUrl', reader.result);
-        setError('');
-      }
-    };
-    reader.readAsDataURL(file);
-    event.target.value = '';
+    try {
+      const uploaded = await uploadOrganizationLogo(file, formOrmawa.pemilikRole);
+      updateOrmawa('logoUrl', uploaded.url);
+      setError('');
+      setPesan('Logo berhasil diunggah. Simpan profil untuk menerapkan perubahan.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Logo gagal diunggah.');
+      setPesan('');
+    } finally { event.target.value = ''; }
   };
 
-  const simpanBeasiswa = (event: React.FormEvent) => {
+  const simpanBeasiswa = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!formBeasiswa) return;
     try {
@@ -163,7 +163,7 @@ const KelolaProfil: React.FC = () => {
         namaNorm,
         formBeasiswa.penyelenggara
       );
-      const updated = perbaruiProfilBeasiswa(formBeasiswa.id, {
+      const updated = await updateScholarshipProfile(formBeasiswa.id, {
         nama: namaNorm,
         penyelenggara: penyelenggaraNorm,
         tentang: formBeasiswa.tentang,
@@ -183,11 +183,11 @@ const KelolaProfil: React.FC = () => {
     }
   };
 
-  const simpanOrmawa = (event: React.FormEvent) => {
+  const simpanOrmawa = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!formOrmawa) return;
     try {
-      const updated = perbaruiProfilOrmawa(formOrmawa.id, {
+      const updated = await updateOrganizationProfile(formOrmawa.pemilikRole, {
         nama: formOrmawa.nama,
         logoUrl: formOrmawa.logoUrl,
         deskripsi: formOrmawa.deskripsi,
@@ -259,6 +259,8 @@ const KelolaProfil: React.FC = () => {
             Perbarui profil Beasiswa dan Ormawa yang ditampilkan kepada Visitor. Profil tidak dapat dihapus.
           </p>
         </div>
+
+        {loading && <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-700">Memuat profil dari Supabase...</div>}
 
         <div
           style={{ animationDelay: '80ms' }}

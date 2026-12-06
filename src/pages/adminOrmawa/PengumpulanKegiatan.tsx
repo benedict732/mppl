@@ -23,11 +23,7 @@ import type {
   RolePengirim,
   AgendaKegiatan,
 } from '../../types/dokumen';
-import {
-  tambahDokumen,
-  ambilSemuaAgenda,
-  tambahLaporanUntukAgenda,
-} from '../../utils/dokumenStorage';
+import { listActivityAgendas, submitProposalOrReport } from '../../services/backend/documentService';
 import { endSession } from '../../utils/authStorage';
 
 const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
@@ -81,6 +77,7 @@ export const PengumpulanKegiatan: React.FC = () => {
   const [waktuMulai, setWaktuMulai] = useState('08:00');
   const [waktuSelesai, setWaktuSelesai] = useState('16:00');
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [daftarAgenda, setDaftarAgenda] = useState<AgendaKegiatan[]>([]);
   const [agendaDipilih, setAgendaDipilih] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -88,20 +85,15 @@ export const PengumpulanKegiatan: React.FC = () => {
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   useEffect(() => {
-    const muatAgenda = () => {
-      setDaftarAgenda(
-        ambilSemuaAgenda().filter(
-          (agenda) =>
-            agenda.pengirim === rolePengirim &&
-            agenda.statusKegiatan === 'Selesai' &&
-            !agenda.terkunci &&
-            agenda.laporanDokumenId === undefined
-        )
-      );
+    const muatAgenda = async () => {
+      try {
+        const agendas = await listActivityAgendas();
+        setDaftarAgenda(agendas.filter((agenda) => agenda.pengirim === rolePengirim && agenda.statusKegiatan === 'Selesai' && !agenda.terkunci && agenda.laporanDokumenId === undefined));
+      } catch (error) { console.error('Gagal memuat agenda untuk laporan:', error); }
     };
-    muatAgenda();
-    window.addEventListener('storage', muatAgenda);
-    return () => window.removeEventListener('storage', muatAgenda);
+    void muatAgenda();
+    window.addEventListener('focus', muatAgenda);
+    return () => window.removeEventListener('focus', muatAgenda);
   }, [rolePengirim]);
 
   const handleLogout = () => {
@@ -113,7 +105,7 @@ export const PengumpulanKegiatan: React.FC = () => {
     navigate(`/${prefix}/proposal`);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
     const isLaporan = jenisDokumen === 'Laporan Kegiatan';
@@ -123,7 +115,7 @@ export const PengumpulanKegiatan: React.FC = () => {
       return;
     }
 
-    if (!uploadedFileName) {
+    if (!selectedFile || !uploadedFileName) {
       setErrorMessage('Silakan pilih dokumen terlebih dahulu.');
       return;
     }
@@ -137,14 +129,7 @@ export const PengumpulanKegiatan: React.FC = () => {
       return;
     }
 
-    const tanggalSekarang = new Date().toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    });
-
     const isMPM = rolePengirim === 'MPM';
-
     const dokumenBaru: DokumenItem = {
       id: Date.now(),
       pengirim: rolePengirim,
@@ -155,35 +140,26 @@ export const PengumpulanKegiatan: React.FC = () => {
       tanggalPelaksanaan: agendaTerpilih?.tanggalPelaksanaan ?? tanggal,
       waktuMulai: agendaTerpilih?.waktuMulai ?? waktuMulai,
       waktuSelesai: agendaTerpilih?.waktuSelesai ?? waktuSelesai,
-      tanggalPengajuan: tanggalSekarang,
+      tanggalPengajuan: new Date().toISOString(),
       jalurPengajuan: isLaporan || isMPM ? 'LANGSUNG_BIRO' : 'MELALUI_MPM',
       statusMPM: isLaporan || isMPM ? 'Tidak Diperlukan' : 'Menunggu',
       statusBiro: isLaporan || isMPM ? 'Menunggu' : 'Belum Dikirim',
       fileUrl: uploadedFileName,
       versiAktif: 1,
-      riwayatVersi: [
-        {
-          versi: 1,
-          tanggalKirim: tanggalSekarang,
-          namaFile: uploadedFileName,
-          statusMPM: isLaporan || isMPM ? 'Tidak Diperlukan' : 'Menunggu',
-          statusBiro: isLaporan || isMPM ? 'Menunggu' : 'Belum Dikirim',
-        },
-      ],
+      riwayatVersi: [],
       riwayatPemeriksaan: [],
       ...(isLaporan && agendaTerpilih ? { agendaId: agendaTerpilih.id } : {}),
     };
-
     try {
-      if (isLaporan && agendaTerpilih) {
-        tambahLaporanUntukAgenda(agendaTerpilih.id, dokumenBaru);
-      } else {
-        tambahDokumen(dokumenBaru);
-      }
+      await submitProposalOrReport(dokumenBaru, selectedFile, agendaTerpilih?.id);
       setShowSuccessModal(true);
+      if (isLaporan) {
+        const agendas = await listActivityAgendas();
+        setDaftarAgenda(agendas.filter((agenda) => agenda.pengirim === rolePengirim && agenda.statusKegiatan === 'Selesai' && !agenda.terkunci && agenda.laporanDokumenId === undefined));
+      }
     } catch (error) {
-      console.error('Gagal menyimpan dokumen:', error);
-      setErrorMessage('Dokumen gagal disimpan. Silakan coba kembali.');
+      console.error('Gagal menyimpan dokumen ke Supabase:', error);
+      setErrorMessage(error instanceof Error ? error.message : 'Dokumen gagal disimpan. Silakan coba kembali.');
     }
   };
 
@@ -194,6 +170,7 @@ export const PengumpulanKegiatan: React.FC = () => {
     setWaktuMulai('');
     setWaktuSelesai('');
     setUploadedFileName('');
+    setSelectedFile(null);
     setAgendaDipilih('');
     setErrorMessage('');
   };
@@ -201,6 +178,7 @@ export const PengumpulanKegiatan: React.FC = () => {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       setUploadedFileName(e.target.files[0].name);
+      setSelectedFile(e.target.files[0]);
       setErrorMessage('');
     }
   };

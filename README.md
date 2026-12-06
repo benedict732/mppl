@@ -33,3 +33,9 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## SI-BEO Backend
+
+Panduan konfigurasi Supabase, database migration, Auth, RLS, Storage, dan Edge Function tersedia di [`README_BACKEND.md`](./README_BACKEND.md).
+
+Sebelum menjalankan aplikasi dengan autentikasi backend, buat `.env.local` berdasarkan [`.env.example`](./.env.example), jalankan migrasi pada folder `supabase/migrations`, lalu install dependency dengan `npm install`.

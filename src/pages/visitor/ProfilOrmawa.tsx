@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ambilSemuaProfilOrmawa } from '../../utils/profilStorage';
+import { listOrganizationProfiles } from '../../services/backend/profileService';
+import type { ProfilOrmawaItem } from '../../types/profil';
 
 const ProfilOrmawa: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const daftar = ambilSemuaProfilOrmawa();
+  const [daftar, setDaftar] = useState<ProfilOrmawaItem[]>([]);
+  useEffect(() => { let aktif = true; void listOrganizationProfiles().then((data) => { if (aktif) setDaftar(data); }).catch((err) => console.error('Gagal memuat profil Ormawa:', err)); return () => { aktif = false; }; }, []);
   const id = searchParams.get('id');
   const legacyTab = searchParams.get('tab');
   const legacyRole = legacyTab?.toLowerCase().includes('bem')
@@ -16,8 +18,9 @@ const ProfilOrmawa: React.FC = () => {
     : undefined;
 
   // ID yang tidak valid harus menghasilkan keadaan tidak ditemukan, bukan profil Ormawa lain.
+  const legacyIdRole = id?.toLowerCase().includes('bem') ? 'bem' : id?.toLowerCase().includes('bpm') ? 'bpm' : id?.toLowerCase().includes('mpm') ? 'mpm' : undefined;
   const current = id
-    ? daftar.find((item) => item.id === id)
+    ? daftar.find((item) => item.id === id) ?? daftar.find((item) => item.pemilikRole === legacyIdRole)
     : daftar.find((item) => item.pemilikRole === legacyRole) ?? daftar[0];
   const struktur = current?.struktur;
   const jabatan = [

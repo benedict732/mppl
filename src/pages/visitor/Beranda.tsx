@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ambilPengumumanPublik } from '../../utils/pengumumanStorage';
+import { listPublicAnnouncements } from '../../services/backend/announcementService';
 import type { PengumumanItem } from '../../types/pengumuman';
 
 const formatTanggal = (value?: string): string => {
@@ -75,7 +75,10 @@ export const Beranda: React.FC = () => {
   const posTrail2 = useRef({ x: 0, y: 0 });
   const posTrail3 = useRef({ x: 0, y: 0 });
 
-  const muatPengumuman = useCallback(() => setPengumuman(ambilPengumumanPublik()), []);
+  const muatPengumuman = useCallback(async () => {
+    try { setPengumuman(await listPublicAnnouncements()); }
+    catch (error) { console.error('Gagal memuat pengumuman beranda:', error); }
+  }, []);
 
   useEffect(() => {
     const timer = requestAnimationFrame(() => setCardEntered(true));
@@ -92,7 +95,7 @@ export const Beranda: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    muatPengumuman();
+    void muatPengumuman();
     window.addEventListener('storage', muatPengumuman);
     window.addEventListener('focus', muatPengumuman);
     return () => {

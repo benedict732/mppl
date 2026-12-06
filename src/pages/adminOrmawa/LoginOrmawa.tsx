@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Shield, Eye, EyeOff, User, Lock, GraduationCap, Users, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { startSession } from '../../utils/authStorage';
-import { ambilSemuaAkun } from '../../utils/akunStorage';
+import { signInUser } from '../../services/backend/authService';
 
 export const LoginOrmawa: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -82,40 +81,13 @@ export const LoginOrmawa: React.FC = () => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
-    setTimeout(() => {
-      const daftarAkun = ambilSemuaAkun().filter((a) => a.role !== 'biro');
-      const akunTerdaftar = daftarAkun.find(
-        (akun) => akun.email.toLowerCase() === identifier.trim().toLowerCase() && akun.password === password
-      );
-
-      if (akunTerdaftar) {
-        if (akunTerdaftar.status === 'pending') {
-          setError('Akun Anda masih menunggu persetujuan Super Admin.');
-          setLoading(false);
-          return;
-        }
-        if (akunTerdaftar.status === 'nonaktif') {
-          setError('Akun Anda telah dinonaktifkan oleh Super Admin.');
-          setLoading(false);
-          return;
-        }
-        startSession(akunTerdaftar.role as 'bem' | 'bpm' | 'mpm');
-        window.location.href = `/${akunTerdaftar.role}/dashboard`;
-        return;
-      }
-
-      const roleDemo =
-        password === 'mpm123' ? 'mpm' : password === 'bem123' ? 'bem' : password === 'bpm123' ? 'bpm' : '';
-
-      if (roleDemo && identifier.trim().length > 0) {
-        startSession(roleDemo as 'bem' | 'bpm' | 'mpm');
-        window.location.href = `/${roleDemo}/dashboard`;
-      } else {
-        setError('Email atau kata sandi tidak valid. Gunakan sandi BEM: bem123, BPM: bpm123, atau MPM: mpm123.');
-        setLoading(false);
-      }
-    }, 400);
+    try {
+      const profile = await signInUser(identifier, password, ['bem', 'bpm', 'mpm']);
+      window.location.href = `/${profile.role}/dashboard`;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Terjadi kesalahan pada sistem. Silakan coba lagi.');
+      setLoading(false);
+    }
   };
 
   return (
@@ -226,19 +198,8 @@ export const LoginOrmawa: React.FC = () => {
                   </Link>
                 </p>
 
-                <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-[11px] text-gray-600 space-y-1.5">
-                  <p className="font-semibold text-gray-700">Akun Pengujian Demo:</p>
-                  <div className="flex flex-wrap gap-2 text-[10px]">
-                    <span className="bg-blue-100/80 text-blue-800 px-2 py-0.5 rounded-md">
-                      BEM: sandi <code className="font-mono font-bold">bem123</code>
-                    </span>
-                    <span className="bg-emerald-100/80 text-emerald-800 px-2 py-0.5 rounded-md">
-                      BPM: sandi <code className="font-mono font-bold">bpm123</code>
-                    </span>
-                    <span className="bg-amber-100/80 text-amber-800 px-2 py-0.5 rounded-md">
-                      MPM: sandi <code className="font-mono font-bold">mpm123</code>
-                    </span>
-                  </div>
+                <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-[11px] text-gray-600">
+                  Gunakan email dan kata sandi akun organisasi yang telah terdaftar serta disetujui Super Admin.
                 </div>
               </form>
             </div>

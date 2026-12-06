@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { daftarkanAkunBaru } from '../../utils/akunStorage';
+import { registerUser } from '../../services/backend/authService';
 
 export const BuatAkunBiro: React.FC = () => {
   const navigate = useNavigate();
@@ -97,40 +97,33 @@ export const BuatAkunBiro: React.FC = () => {
   const syaratKarakterUnik = /[^A-Za-z0-9]/.test(password);
   const kataSandiValid = syaratMinimal8 && syaratKapital && syaratAngka && syaratKarakterUnik;
 
-  const handleBuatAkun = (e: React.FormEvent) => {
+  const handleBuatAkun = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSukses('');
     setLoading(true);
 
-    setTimeout(() => {
-      const bersihEmail = email.trim();
-
-      if (!bersihEmail || !emailValid) {
-        setError('Wajib menggunakan alamat email yang valid (tidak diperbolehkan memakai username).');
-        setLoading(false);
-        return;
-      }
-
-      if (!kataSandiValid) {
-        setError('Kata sandi belum memenuhi seluruh syarat keamanan yang ditentukan.');
-        setLoading(false);
-        return;
-      }
-
-      const hasil = daftarkanAkunBaru(bersihEmail, password, 'biro');
+    const bersihEmail = email.trim();
+    if (!bersihEmail || !emailValid) {
+      setError('Wajib menggunakan alamat email yang valid (tidak diperbolehkan memakai username).');
       setLoading(false);
+      return;
+    }
+    if (!kataSandiValid) {
+      setError('Kata sandi belum memenuhi seluruh syarat keamanan yang ditentukan.');
+      setLoading(false);
+      return;
+    }
 
-      if (!hasil.ok) {
-        setError(hasil.pesan);
-        return;
-      }
-
-      setSukses(hasil.pesan);
-      setTimeout(() => {
-        navigate('/biro/login');
-      }, 1500);
-    }, 400);
+    try {
+      const hasil = await registerUser(bersihEmail, password, 'biro');
+      setSukses(hasil.message);
+      setTimeout(() => navigate('/biro/login'), 2200);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Pendaftaran gagal. Silakan coba kembali.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

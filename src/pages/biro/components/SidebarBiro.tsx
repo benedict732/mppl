@@ -16,6 +16,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 
+import { endSession } from '../../../utils/authStorage';
 interface SidebarBiroProps {
   currentMenu?: string;
   onLogout?: () => void;
@@ -44,7 +45,7 @@ export const SidebarBiro: React.FC<SidebarBiroProps> = ({ currentMenu, onLogout 
       onLogout();
       return;
     }
-    localStorage.removeItem('adminToken');
+    endSession();
     window.location.href = '/biro/login';
   };
 
