@@ -24,7 +24,7 @@ const nimUnik = (items: { nim: string }[]): number =>
 
 const cocokProgram = (nama: string, program: 'KIP Kuliah' | 'VDMI' | 'Kebanksentralan'): boolean => {
   const value = String(nama || '').toLowerCase();
-  if (program === 'KIP Kuliah') return value.includes('kip');
+  if (program === 'KIP Kuliah') return value.includes('kip') || value.includes('indonesia pintar');
   if (program === 'VDMI') return value.includes('vdmi') || value.includes('van deventer');
   return value.includes('kebanksentralan') || value.includes('bank indonesia') || value === 'bi';
 };

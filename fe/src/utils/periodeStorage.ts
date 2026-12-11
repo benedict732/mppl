@@ -1,3 +1,10 @@
+import { getAccessToken } from '../services/backend/apiClient';
+import {
+  createAcademicPeriod,
+  listAcademicPeriods,
+  setActiveAcademicPeriod,
+} from '../services/backend/periodService';
+
 export interface PeriodeAkademikItem {
   id: string;
   tahun: string; // contoh: '2026/2027'
@@ -14,6 +21,8 @@ const PERIODE_BAWAAN: PeriodeAkademikItem[] = [
   { id: 'periode-2024-2025', tahun: '2024/2025', aktif: false },
 ];
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const normalisasiTahunPeriode = (nilai?: string): string => {
   const bersih = String(nilai || '').trim();
   if (!bersih) return PERIODE_DEFAULT_AKTIF;
@@ -24,34 +33,171 @@ export const normalisasiTahunPeriode = (nilai?: string): string => {
   return bersih;
 };
 
-export const ambilSemuaPeriode = (): PeriodeAkademikItem[] => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_PERIODE);
-    if (!raw) return PERIODE_BAWAAN;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return PERIODE_BAWAAN;
+let periodeCache: PeriodeAkademikItem[] = PERIODE_BAWAAN.map((item) => ({ ...item }));
+let sinkronInFlight: Promise<PeriodeAkademikItem[]> | null = null;
+let terakhirSinkronToken: string | null = null;
+let terakhirSinkronMs = 0;
+const INTERVAL_RESINKRON_MS = 15_000;
 
-    const valid: PeriodeAkademikItem[] = parsed
-      .filter((item) => item && typeof item.tahun === 'string' && item.tahun.trim())
-      .map((item) => ({
-        id: String(item.id || `periode-${item.tahun.replace(/\//g, '-')}`),
-        tahun: normalisasiTahunPeriode(item.tahun),
+const emitPeriodeUpdated = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(EVENT_PERIODE_UPDATED));
+  }
+};
+
+const normalisasiDaftarPeriode = (daftar: Partial<PeriodeAkademikItem>[]): PeriodeAkademikItem[] => {
+  const valid = daftar
+    .filter((item) => item && typeof item.tahun === 'string' && item.tahun.trim())
+    .map((item) => {
+      const tahun = normalisasiTahunPeriode(item.tahun);
+      return {
+        id: String(item.id || `periode-${tahun.replace(/\//g, '-')}`),
+        tahun,
         aktif: Boolean(item.aktif),
-      }));
+      };
+    });
+  return valid.length > 0 ? valid : PERIODE_BAWAAN.map((item) => ({ ...item }));
+};
 
-    return valid.length > 0 ? valid : PERIODE_BAWAAN;
-  } catch {
-    return PERIODE_BAWAAN;
+export const resetCachePeriode = (): void => {
+  periodeCache = PERIODE_BAWAAN.map((item) => ({ ...item }));
+  terakhirSinkronToken = null;
+  terakhirSinkronMs = 0;
+  emitPeriodeUpdated();
+};
+
+export const sinkronPeriodeDariBackend = async (force = false): Promise<PeriodeAkademikItem[]> => {
+  const token = typeof window !== 'undefined' ? getAccessToken() : null;
+  if (!token) {
+    return periodeCache.map((item) => ({ ...item }));
+  }
+
+  const now = Date.now();
+  if (
+    !force &&
+    sinkronInFlight
+  ) {
+    return sinkronInFlight;
+  }
+  if (
+    !force &&
+    terakhirSinkronToken === token &&
+    now - terakhirSinkronMs < INTERVAL_RESINKRON_MS
+  ) {
+    return periodeCache.map((item) => ({ ...item }));
+  }
+
+  sinkronInFlight = (async () => {
+    try {
+      const records = await listAcademicPeriods();
+      const terNormalisasi = normalisasiDaftarPeriode(records);
+      const berubah = JSON.stringify(terNormalisasi) !== JSON.stringify(periodeCache);
+      periodeCache = terNormalisasi;
+      terakhirSinkronToken = token;
+      terakhirSinkronMs = Date.now();
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.removeItem(STORAGE_KEY_PERIODE);
+        } catch {
+          // Abaikan bila storage tidak tersedia
+        }
+      }
+      if (berubah) {
+        emitPeriodeUpdated();
+      }
+    } catch (error) {
+      console.error('Gagal menyinkronkan periode akademik dari backend:', error);
+    } finally {
+      sinkronInFlight = null;
+    }
+    return periodeCache.map((item) => ({ ...item }));
+  })();
+
+  return sinkronInFlight;
+};
+
+const picuSinkronOtomatis = () => {
+  if (typeof window === 'undefined') return;
+  const token = getAccessToken();
+  if (!token) return;
+  if (terakhirSinkronToken === token && Date.now() - terakhirSinkronMs < INTERVAL_RESINKRON_MS) {
+    return;
+  }
+  void sinkronPeriodeDariBackend();
+};
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', () => {
+    if (getAccessToken()) {
+      void sinkronPeriodeDariBackend(true);
+    }
+  });
+  picuSinkronOtomatis();
+}
+
+export const ambilSemuaPeriode = (): PeriodeAkademikItem[] => {
+  picuSinkronOtomatis();
+  return periodeCache.map((item) => ({ ...item }));
+};
+
+const sinkronSimpanKeBackend = async (daftar: PeriodeAkademikItem[]): Promise<void> => {
+  const token = typeof window !== 'undefined' ? getAccessToken() : null;
+  if (!token) return;
+
+  try {
+    const existing = await listAcademicPeriods();
+    const mapByTahun = new Map(existing.map((item) => [normalisasiTahunPeriode(item.tahun), item]));
+
+    for (const item of daftar) {
+      const tahun = normalisasiTahunPeriode(item.tahun);
+      if (!mapByTahun.has(tahun)) {
+        const created = await createAcademicPeriod(tahun);
+        mapByTahun.set(tahun, created);
+      }
+    }
+
+    const aktifBaru = daftar.find((item) => item.aktif);
+    if (aktifBaru) {
+      const targetId = UUID_REGEX.test(aktifBaru.id)
+        ? aktifBaru.id
+        : mapByTahun.get(normalisasiTahunPeriode(aktifBaru.tahun))?.id;
+      if (targetId && UUID_REGEX.test(targetId)) {
+        await setActiveAcademicPeriod(targetId);
+      }
+    }
+
+    await sinkronPeriodeDariBackend(true);
+  } catch (error) {
+    console.error('Gagal menyimpan periode akademik ke backend:', error);
   }
 };
 
 export const simpanSemuaPeriode = (daftar: PeriodeAkademikItem[]): void => {
-  try {
-    localStorage.setItem(STORAGE_KEY_PERIODE, JSON.stringify(daftar));
-    window.dispatchEvent(new Event(EVENT_PERIODE_UPDATED));
-  } catch (error) {
-    console.error('Gagal menyimpan daftar periode akademik:', error);
+  periodeCache = normalisasiDaftarPeriode(daftar);
+  emitPeriodeUpdated();
+  void sinkronSimpanKeBackend(periodeCache);
+};
+
+export const tambahPeriodeKeBackend = async (tahun: string): Promise<PeriodeAkademikItem> => {
+  const created = await createAcademicPeriod(normalisasiTahunPeriode(tahun));
+  await sinkronPeriodeDariBackend(true);
+  return {
+    id: String(created.id),
+    tahun: normalisasiTahunPeriode(created.tahun),
+    aktif: Boolean(created.aktif),
+  };
+};
+
+export const aktifkanPeriodeDiBackend = async (idAtauTahun: string): Promise<PeriodeAkademikItem[]> => {
+  const target = periodeCache.find(
+    (item) => item.id === idAtauTahun || normalisasiTahunPeriode(item.tahun) === normalisasiTahunPeriode(idAtauTahun),
+  );
+  const periodId = target && UUID_REGEX.test(target.id) ? target.id : idAtauTahun;
+  if (!UUID_REGEX.test(periodId)) {
+    throw new Error('ID periode akademik tidak valid.');
   }
+  await setActiveAcademicPeriod(periodId);
+  return sinkronPeriodeDariBackend(true);
 };
 
 export const ambilDaftarTahunPeriode = (): string[] => {

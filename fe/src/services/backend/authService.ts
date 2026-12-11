@@ -1,5 +1,6 @@
 import { apiRequest, clearAccessToken, setAccessToken } from './apiClient';
 import { endSession, startSession, type ActiveRole } from '../../utils/authStorage';
+import { resetCachePeriode, sinkronPeriodeDariBackend } from '../../utils/periodeStorage';
 
 export type { ActiveRole };
 export type OperationalRole = 'biro' | 'bem' | 'bpm' | 'mpm';
@@ -25,6 +26,7 @@ export async function signInUser(
   });
   setAccessToken(profile.accessToken);
   startSession(profile.role);
+  void sinkronPeriodeDariBackend(true);
   return profile;
 }
 
@@ -38,6 +40,7 @@ export async function signOutUser(): Promise<void> {
   await apiRequest('/auth/logout', { method: 'POST' });
   clearAccessToken();
   endSession();
+  resetCachePeriode();
 }
 
 export const requestPasswordReset = (email: string) =>

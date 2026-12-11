@@ -1,8 +1,9 @@
 import { apiRequest } from './apiClient';
 
 export const EVENT_MEMBER_UPDATED = 'sibeo-anggota-updated';
+export const EVENT_ANGGOTA_UPDATED = EVENT_MEMBER_UPDATED;
 const notifyMemberUpdated = () => {
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT_MEMBER_UPDATED));
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT_ANGGOTA_UPDATED));
 };
 
 export interface MemberInput {
