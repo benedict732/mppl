@@ -99,8 +99,27 @@ export async function signOutUser(client: SupabaseClient = supabase): Promise<vo
 }
 
 export async function requestPasswordReset(email: string, redirectTo?: string): Promise<void> {
-  const targetRedirect = redirectTo ?? `${process.env.FRONTEND_URL || 'http://localhost:5173'}/reset-password`;
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: targetRedirect });
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    throw new Error('Masukkan alamat email yang valid.');
+  }
+
+  const fallbackRedirect = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/reset-password`;
+  const requestedRedirect = String(redirectTo || fallbackRedirect).trim();
+  let targetRedirect: string;
+  try {
+    const parsed = new URL(requestedRedirect);
+    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.pathname.replace(/\/$/, '') !== '/reset-password') {
+      throw new Error('Alamat pengalihan pemulihan tidak valid.');
+    }
+    targetRedirect = parsed.toString();
+  } catch {
+    throw new Error('Alamat pengalihan pemulihan tidak valid. Pastikan URL frontend berakhir dengan /reset-password.');
+  }
+
+  const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+    redirectTo: targetRedirect,
+  });
   if (error) throw new Error(error.message);
 }
 
@@ -121,6 +140,16 @@ export async function updateAuthenticatedPassword(
   authHeader?: string,
   client: SupabaseClient = supabase,
 ): Promise<ActiveRole> {
+  if (
+    typeof password !== 'string' ||
+    password.length < 8 ||
+    !/[A-Z]/.test(password) ||
+    !/[0-9]/.test(password) ||
+    !/[^A-Za-z0-9]/.test(password)
+  ) {
+    throw new Error('Kata sandi minimal 8 karakter dan harus mengandung huruf kapital, angka, serta karakter khusus.');
+  }
+
   const { data: auth } = await client.auth.getUser();
   if (!auth.user) throw new Error('Tautan pemulihan tidak valid atau sudah kedaluwarsa. Minta tautan baru.');
   const { data: profile, error: profileError } = await client.from('profiles').select('role').eq('id', auth.user.id).single();

@@ -1,6 +1,7 @@
 import { apiRequest, clearAccessToken, setAccessToken } from './apiClient';
 import { endSession, startSession, type ActiveRole } from '../../utils/authStorage';
 import { resetCachePeriode, sinkronPeriodeDariBackend } from '../../utils/periodeStorage';
+import { supabase } from '../../lib/supabase';
 
 export type { ActiveRole };
 export type OperationalRole = 'biro' | 'bem' | 'bpm' | 'mpm';
@@ -37,10 +38,24 @@ export const registerUser = (email: string, password: string, role: OperationalR
   });
 
 export async function signOutUser(): Promise<void> {
-  await apiRequest('/auth/logout', { method: 'POST' });
-  clearAccessToken();
-  endSession();
-  resetCachePeriode();
+  // Backend menggunakan access token stateless, sedangkan sesi pemulihan
+  // Supabase tersimpan di browser. Keduanya harus dibersihkan.
+  try {
+    await apiRequest('/auth/logout', { method: 'POST' });
+  } catch (error) {
+    // Logout lokal tetap wajib dilakukan meskipun endpoint backend tidak
+    // dapat dijangkau atau token sudah kedaluwarsa.
+    console.warn('Logout backend tidak berhasil; sesi lokal tetap dibersihkan.', error);
+  } finally {
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch (error) {
+      console.warn('Sesi Supabase lokal tidak dapat dibersihkan:', error);
+    }
+    clearAccessToken();
+    endSession();
+    resetCachePeriode();
+  }
 }
 
 export const requestPasswordReset = (email: string) =>

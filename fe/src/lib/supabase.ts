@@ -26,7 +26,7 @@ interface TypedAuthApi {
   getUser(): Promise<{ data: { user: { id: string; email?: string; [key: string]: unknown } | null }; error: Error | null }>;
   signInWithPassword(credentials: { email: string; password: string }): Promise<any>;
   signUp(credentials: Record<string, unknown>): Promise<any>;
-  signOut(): Promise<any>;
+  signOut(options?: { scope?: 'global' | 'local' | 'others' }): Promise<any>;
   resetPasswordForEmail(email: string, options?: Record<string, unknown>): Promise<any>;
   updateUser(attributes: Record<string, unknown>): Promise<any>;
 }
@@ -42,7 +42,14 @@ interface TypedSupabaseClient {
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
 
+
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+console.log('[DEBUG SUPABASE]', {
+  mode: import.meta.env.MODE,
+  urlLoaded: Boolean(supabaseUrl),
+  anonKeyLoaded: Boolean(supabaseAnonKey),
+  configured: isSupabaseConfigured,
+});
 
 // A harmless local fallback lets the frontend build before project credentials
 // are supplied. Backend services always check isSupabaseConfigured first.

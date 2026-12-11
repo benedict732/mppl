@@ -17,18 +17,44 @@ export default function ResetPassword() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let mounted = true;
+
+    // Supabase dapat mengembalikan token melalui URL hash (implicit flow)
+    // atau query `code` (PKCE flow). Sesi lama yang kebetulan masih tersimpan
+    // tidak boleh dianggap sebagai sesi pemulihan password.
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const searchParams = new URLSearchParams(window.location.search);
+    const hasRecoveryCallback =
+      hashParams.get('type') === 'recovery' ||
+      searchParams.get('type') === 'recovery' ||
+      searchParams.has('code');
+
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (mounted && event === 'PASSWORD_RECOVERY' && session) {
+      if (!mounted) return;
+      if (event === 'PASSWORD_RECOVERY' && session) {
         setAccessToken(session.access_token);
+        setError('');
         setReady(true);
       }
     });
-    void supabase.auth.getSession().then(({ data: sessionData }) => {
-      if (mounted && sessionData.session) {
+
+    // Fallback untuk callback yang sudah diproses sebelum komponen selesai
+    // memasang listener. Hanya diterima jika URL memang berasal dari callback.
+    void supabase.auth.getSession().then(({ data: sessionData, error: sessionError }) => {
+      if (!mounted) return;
+      if (sessionError) {
+        setError('Tautan pemulihan tidak valid atau sudah kedaluwarsa. Minta tautan baru.');
+        return;
+      }
+      if (hasRecoveryCallback && sessionData.session) {
         setAccessToken(sessionData.session.access_token);
         setReady(true);
       }
+    }).catch(() => {
+      if (mounted) {
+        setError('Sesi pemulihan tidak dapat diverifikasi. Minta tautan pemulihan baru.');
+      }
     });
+
     return () => {
       mounted = false;
       data.subscription.unsubscribe();
@@ -52,7 +78,8 @@ export default function ResetPassword() {
     setLoading(true);
     try {
       const role = await updateAuthenticatedPassword(password);
-      setSuccess('Kata sandi berhasil diperbarui. Silakan masuk kembali menggunakan kata sandi baru.');
+      setSuccess('Kata sandi berhasil diperbarui. Sesi pemulihan telah diakhiri. Silakan masuk kembali menggunakan kata sandi baru.');
+      setReady(false);
       await signOutUser();
       const loginPath = ['bem', 'bpm', 'mpm'].includes(role) ? '/ormawa/login' : '/biro/login';
       window.setTimeout(() => navigate(loginPath), 1800);
