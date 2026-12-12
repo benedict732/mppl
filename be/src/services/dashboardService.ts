@@ -4,19 +4,46 @@ import { listActivityAgendas, listActivityDocuments } from './documentService';
 import { listScholarshipRecipients } from './scholarshipService';
 
 type SupabaseClient = typeof supabase;
-
-const PERIODE_DEFAULT = '2026/2027';
+type AcademicPeriod = { id: string; tahun: string; aktif: boolean };
 const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
 
 const normalisasiPeriode = (nilai?: string): string => {
-  const bersih = String(nilai || '').trim();
-  if (!bersih) return PERIODE_DEFAULT;
-  if (bersih === '2026') return '2026/2027';
-  if (bersih === '2025') return '2025/2026';
-  if (bersih === '2024') return '2024/2025';
-  if (bersih === '2023') return '2023/2024';
+  const bersih = String(nilai || '').trim().replace(/\s/g, '');
+  if (!bersih) return '';
+  if (/^20\d{2}$/.test(bersih)) {
+    const mulai = Number(bersih);
+    return `${mulai}/${mulai + 1}`;
+  }
   return bersih;
 };
+
+async function resolveAcademicPeriod(client: SupabaseClient, requestedYear?: string): Promise<AcademicPeriod> {
+  if (requestedYear) {
+    const tahun = normalisasiPeriode(requestedYear);
+    const { data, error } = await client
+      .from('academic_periods')
+      .select('id,tahun,aktif')
+      .eq('tahun', tahun)
+      .maybeSingle();
+    if (error) throw new Error(`Gagal mencari periode akademik ${tahun}: ${error.message}`);
+    if (!data) throw new Error(`Periode akademik ${tahun} tidak ditemukan.`);
+    return data as AcademicPeriod;
+  }
+
+  // The RPC uses the database's WITA date and ignores caller-supplied dates
+  // for authenticated users. Omit p_date so its database default is applied.
+  const { error: ensureError } = await client.rpc('ensure_academic_period');
+  if (ensureError) throw new Error(`Gagal memastikan periode akademik aktif: ${ensureError.message}`);
+
+  const { data, error } = await client
+    .from('academic_periods')
+    .select('id,tahun,aktif')
+    .eq('aktif', true)
+    .maybeSingle();
+  if (error) throw new Error(`Gagal membaca periode akademik aktif: ${error.message}`);
+  if (!data) throw new Error('Periode akademik aktif belum tersedia.');
+  return data as AcademicPeriod;
+}
 
 const cocokProgram = (nama: string, program: 'KIP Kuliah' | 'VDMI' | 'Kebanksentralan'): boolean => {
   const value = String(nama || '').toLowerCase();
@@ -26,22 +53,23 @@ const cocokProgram = (nama: string, program: 'KIP Kuliah' | 'VDMI' | 'Kebanksent
 };
 
 export async function getBiroDashboardSummary(periode?: string, client: SupabaseClient = supabase) {
-  const periodeTarget = normalisasiPeriode(periode);
+  const targetPeriod = await resolveAcademicPeriod(client, periode);
   const [semuaPenerima, semuaDokumen, semuaAgenda] = await Promise.all([
     listScholarshipRecipients(undefined, client),
     listActivityDocuments(client),
     listActivityAgendas(client),
   ]);
 
+  const cocokPeriode = (record: { periodId?: string; periode?: string; tahunAkademik?: string }) =>
+    record.periodId
+      ? record.periodId === targetPeriod.id
+      : normalisasiPeriode(record.periode ?? record.tahunAkademik) === targetPeriod.tahun;
+
   const penerima = semuaPenerima.filter(
-    (item) => normalisasiPeriode(item.periode) === periodeTarget && item.status === 'Penerima',
+    (item) => cocokPeriode(item) && item.status === 'Penerima',
   );
-  const dokumen = semuaDokumen.filter(
-    (item) => normalisasiPeriode(item.tahunAkademik) === periodeTarget,
-  );
-  const agenda = semuaAgenda.filter(
-    (item) => normalisasiPeriode(item.tahunAkademik) === periodeTarget,
-  );
+  const dokumen = semuaDokumen.filter(cocokPeriode);
+  const agenda = semuaAgenda.filter(cocokPeriode);
 
   const nimUnik = (items: { nim: string }[]) =>
     new Set(
@@ -73,21 +101,23 @@ export async function getOrmawaDashboardSummary(
   periode?: string,
   client: SupabaseClient = supabase,
 ) {
-  const periodeTarget = normalisasiPeriode(periode);
+  const targetPeriod = await resolveAcademicPeriod(client, periode);
   const [semuaAnggota, semuaDokumen, semuaAgenda] = await Promise.all([
     listMembers(role, client),
     listActivityDocuments(client),
     listActivityAgendas(client),
   ]);
 
-  const anggota = semuaAnggota.filter(
-    (item) => normalisasiPeriode(item.periode) === periodeTarget,
+  const anggota = semuaAnggota.filter((item) =>
+    item.period_id
+      ? item.period_id === targetPeriod.id
+      : normalisasiPeriode(item.periode) === targetPeriod.tahun,
   );
   const dokumen = semuaDokumen.filter(
-    (item) => item.pengirim === role && normalisasiPeriode(item.tahunAkademik) === periodeTarget,
+    (item) => item.pengirim === role && item.periodId === targetPeriod.id,
   );
   const agenda = semuaAgenda.filter(
-    (item) => item.pengirim === role && normalisasiPeriode(item.tahunAkademik) === periodeTarget,
+    (item) => item.pengirim === role && item.periodId === targetPeriod.id,
   );
 
   const anggotaAktif = anggota.filter((item) => item.status === 'AKTIF').length;

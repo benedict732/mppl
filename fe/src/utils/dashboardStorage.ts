@@ -1,17 +1,18 @@
 import { ambilSemuaDokumen, ambilSemuaAgenda } from './dokumenStorage';
 import { ambilSemuaAnggota, type RoleOrmawaAnggota } from './anggotaStorage';
 import type { AgendaKegiatan, DokumenItem } from '../types/dokumen';
+import { PERIODE_DEFAULT_AKTIF } from './periodeStorage';
 
-const PERIODE_DEFAULT = '2026/2027';
+const PERIODE_DEFAULT = PERIODE_DEFAULT_AKTIF;
 const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
 
 const normalisasiPeriode = (nilai?: string): string => {
   const bersih = String(nilai || '').trim();
   if (!bersih) return PERIODE_DEFAULT;
-  if (bersih === '2026') return '2026/2027';
-  if (bersih === '2025') return '2025/2026';
-  if (bersih === '2024') return '2024/2025';
-  if (bersih === '2023') return '2023/2024';
+  if (/^20\d{2}$/.test(bersih)) {
+    const mulai = Number(bersih);
+    return `${mulai}/${mulai + 1}`;
+  }
   return bersih;
 };
 
@@ -34,6 +35,7 @@ export interface PenerimaDashboardItem {
   beasiswa: string;
   status: 'Penerima' | 'Selesai' | 'Diberhentikan';
   periode: string;
+  periodId?: string;
 }
 
 export interface RingkasanBiroDashboard {
@@ -55,16 +57,17 @@ export const ambilRingkasanBiroDashboard = (
   semuaPenerima: PenerimaDashboardItem[] = [],
   semuaDokumen: DokumenItem[] = [],
   semuaAgenda: AgendaKegiatan[] = [],
+  periodId?: string,
 ): RingkasanBiroDashboard => {
   const periodeTarget = normalisasiPeriode(tahunAkademik);
-  const penerima = semuaPenerima.filter(
-    (item) => normalisasiPeriode(item.periode) === periodeTarget,
+  const penerima = semuaPenerima.filter((item) =>
+    periodId && item.periodId ? item.periodId === periodId : normalisasiPeriode(item.periode) === periodeTarget,
   );
-  const dokumen = semuaDokumen.filter(
-    (item) => normalisasiPeriode(item.tahunAkademik) === periodeTarget,
+  const dokumen = semuaDokumen.filter((item) =>
+    periodId && item.periodId ? item.periodId === periodId : normalisasiPeriode(item.tahunAkademik) === periodeTarget,
   );
-  const agenda = semuaAgenda.filter(
-    (item) => normalisasiPeriode(item.tahunAkademik) === periodeTarget,
+  const agenda = semuaAgenda.filter((item) =>
+    periodId && item.periodId ? item.periodId === periodId : normalisasiPeriode(item.tahunAkademik) === periodeTarget,
   );
   const hitungDokumen = (jenis: 'Proposal' | 'Laporan', status: 'Menunggu' | 'Disetujui') =>
     dokumen.filter((item) => item.dokumen === jenis && item.statusBiro === status).length;

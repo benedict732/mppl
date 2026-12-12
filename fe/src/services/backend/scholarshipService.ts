@@ -14,6 +14,7 @@ export interface ScholarshipApplicant {
   mendaftarBeasiswa: string;
   status: ApplicantStatus;
   periode: string;
+  periodId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -28,6 +29,7 @@ export interface ScholarshipRecipient {
   beasiswa: string;
   status: RecipientStatus;
   periode: string;
+  periodId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -43,6 +45,7 @@ export interface ScholarshipHistoryItem {
   beasiswa: string;
   status: string;
   periode: string;
+  periodId?: string;
   sumber: ScholarshipHistorySource;
   archivedAt: string;
 }

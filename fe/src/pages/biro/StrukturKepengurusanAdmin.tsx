@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ChevronDown, Plus, X } from 'lucide-react';
 import { SidebarBiro } from './components/SidebarBiro';
 import {
@@ -14,21 +16,6 @@ type BaganStrukturItem = StructureItem;
 type TargetHapusKonfirmasi =
   | { kind: 'item'; item: BaganStrukturItem }
   | { kind: 'anggota'; divisi: BaganStrukturItem; namaAnggota: string; indexAnggota: number };
-
-const buatOpsiPeriodeStruktur = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
 
 const OPSI_JABATAN_INTI_ORMAWA: Record<OrmawaStruktur, string[]> = {
   BEM: ['Ketua Umum', 'Wakil Ketua', 'Sekretaris', 'Bendahara'],
@@ -244,8 +231,8 @@ const selectFieldClass =
 
 export const StrukturKepengurusanAdmin: React.FC = () => {
   const [subOrmawa, setSubOrmawa] = useState<OrmawaStruktur>('BEM');
-  const opsiPeriodeStruktur = useMemo(() => buatOpsiPeriodeStruktur(), []);
-  const [periode, setPeriode] = useState('2026/2027');
+  const opsiPeriodeStruktur = useAcademicPeriods();
+  const [periode, setPeriode] = useState(PERIODE_DEFAULT_AKTIF);
 
   const [daftarBagan, setDaftarBagan] = useState<BaganStrukturItem[]>(() =>
     templateBawaanOrmawa('BEM')

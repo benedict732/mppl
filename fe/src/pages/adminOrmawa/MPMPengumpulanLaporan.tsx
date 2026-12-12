@@ -1,3 +1,6 @@
+import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
+import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -13,21 +16,6 @@ import { SidebarAdmin } from './components/SidebarAdmin';
 import type { DokumenItem } from '../../types/dokumen';
 import { listActivityDocuments, updateDocumentFromReview } from '../../services/backend/documentService';
 
-const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
-
 const selectFieldClass =
   'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors';
 
@@ -38,8 +26,8 @@ const getNamaFileDokumen = (dokumen: DokumenItem): string =>
   `${dokumen.dokumen}-${dokumen.kegiatan}.pdf`;
 
 export const MPMPengumpulanLaporan: React.FC = () => {
-  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
-  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
+  const pilihanTahunAkademik = useAcademicPeriods();
+  const [tahunAkademik, setTahunAkademik] = useState(PERIODE_DEFAULT_AKTIF);
   const [daftarPengumpulan, setDaftarPengumpulan] = useState<DokumenItem[]>([]);
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -102,7 +90,7 @@ export const MPMPengumpulanLaporan: React.FC = () => {
   const dokumenPeriode = useMemo(
     () =>
       daftarPengumpulan.filter(
-        (item) => (item.tahunAkademik || '').replace(/\s/g, '') === tahunAkademik
+        (item) => cocokPeriodeAkademik(item, tahunAkademik)
       ),
     [daftarPengumpulan, tahunAkademik]
   );

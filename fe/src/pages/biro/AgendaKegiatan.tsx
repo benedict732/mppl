@@ -1,3 +1,5 @@
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
+import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Search,
@@ -23,21 +25,6 @@ type AgendaDenganDokumen = {
   proposal?: DokumenItem;
   laporan?: DokumenItem;
   statusLaporan: StatusLaporan;
-};
-
-const buatTahunAkademikBawaan = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
 };
 
 const formatTanggal = (tanggal: string): string => {
@@ -120,8 +107,8 @@ const AgendaKegiatan: React.FC = () => {
     return () => window.removeEventListener('storage', muatData);
   }, [muatData]);
 
+  const tahunAkademikBawaan = useAcademicPeriods();
   const pilihanTahunAkademik = useMemo(() => {
-    const tahunAkademikBawaan = buatTahunAkademikBawaan();
     const tahunDariAgenda = daftarAgenda
       .map((item) => item.tahunAkademik?.trim())
       .filter((tahun): tahun is string => Boolean(tahun));
@@ -156,7 +143,7 @@ const AgendaKegiatan: React.FC = () => {
     return daftarAgendaDenganDokumen
       .filter(({ agenda, statusLaporan }) => {
         const cocokTahun =
-          filterTahunAkademik === 'Semua' || agenda.tahunAkademik === filterTahunAkademik;
+          filterTahunAkademik === 'Semua' || cocokPeriodeAkademik(agenda, filterTahunAkademik);
         const cocokOrmawa = filterOrmawa === 'Semua' || agenda.pengirim === filterOrmawa;
         const cocokStatusKegiatan =
           filterStatusKegiatan === 'Semua' || agenda.statusKegiatan === filterStatusKegiatan;

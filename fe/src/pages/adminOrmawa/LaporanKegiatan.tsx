@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
+import React, { useState } from 'react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 
 interface LaporanItem {
@@ -11,24 +13,9 @@ interface LaporanItem {
   fileLaporan: string;
 }
 
-const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
-
 export const LaporanKegiatanOrmawa: React.FC = () => {
-  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
-  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
+  const pilihanTahunAkademik = useAcademicPeriods();
+  const [tahunAkademik, setTahunAkademik] = useState(PERIODE_DEFAULT_AKTIF);
 
   const [daftarLaporan, setDaftarLaporan] = useState<LaporanItem[]>([
     { id: 1, namaKegiatan: 'Seminar Kepemimpinan Mahasiswa 2026', tahunAkademik: '2026/2027', tanggalPelaksanaan: '12 Mei 2026', ketuaPanitia: 'Andi Pratama', status: 'DISETUJUI', fileLaporan: 'LPJ_Seminar_2026.pdf' },

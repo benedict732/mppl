@@ -18,6 +18,7 @@ export interface PengumumanItem {
   kategori: KategoriPengumuman;
   isi: string;
   tahunAkademik: string;
+  periodId?: string;
 
   penerbitRole: ActiveRole;
   penerbitNama: string;

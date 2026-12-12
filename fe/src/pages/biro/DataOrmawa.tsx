@@ -23,11 +23,7 @@ import {
   updateMember,
   type MemberRecord,
 } from '../../services/backend/memberService';
-import {
-  EVENT_PERIODE_UPDATED,
-  ambilPeriodeAktif,
-  normalisasiTahunPeriode,
-} from '../../utils/periodeStorage';
+import { EVENT_PERIODE_UPDATED, ambilPeriodeAktif, normalisasiTahunPeriode, PERIODE_DEFAULT_AKTIF, ambilDaftarTahunPeriode, cocokPeriodeAkademik } from '../../utils/periodeStorage';
 
 interface AnggotaOrmawa extends AnggotaOrmawaItem {
   nim: string;
@@ -37,24 +33,12 @@ interface AnggotaOrmawa extends AnggotaOrmawaItem {
   fakultas: string;
   prodi: string;
   jabatan: string;
+  period_id?: string;
 }
 
 const ITEMS_PER_PAGE = 10;
 
-const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
+const buatPeriodeDasarTahunAkademik = (): string[] => ambilDaftarTahunPeriode();
 
 const mapMemberToBiroItem = (row: MemberRecord): AnggotaOrmawa => {
   const statusBersih: 'AKTIF' | 'TIDAK AKTIF' =
@@ -70,7 +54,8 @@ const mapMemberToBiroItem = (row: MemberRecord): AnggotaOrmawa => {
     prodi: row.prodi || '',
     jabatan: row.jabatan || 'Anggota',
     ormawa: row.ormawa === 'BPM' || row.ormawa === 'MPM' ? row.ormawa : 'BEM',
-    periode: normalisasiTahunPeriode(row.periode || '2026/2027'),
+    periode: normalisasiTahunPeriode(row.periode || PERIODE_DEFAULT_AKTIF),
+    period_id: row.period_id,
   };
 };
 
@@ -218,7 +203,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
       periode,
       formData.periode,
       ...dataAnggota.map((item) => normalisasiTahunPeriode(item.periode)),
-    ].filter((p) => p && p !== '2024/2025' && p !== '2025/2026'))
+    ].filter(Boolean))
   );
 
   const handleOpenEdit = (item: AnggotaOrmawa) => {
@@ -373,7 +358,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
       !filterState.statusKeanggotaan ||
       item.statusKeanggotaan === filterState.statusKeanggotaan;
     const matchPeriode =
-      normalisasiTahunPeriode(item.periode) === normalisasiTahunPeriode(periode);
+      cocokPeriodeAkademik(item, periode);
 
     return (
       matchSearch &&

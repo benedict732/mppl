@@ -4,34 +4,11 @@ import { ambilRingkasanBiroDashboard, type RingkasanBiroDashboard } from '../../
 import { listScholarshipRecipients, EVENT_SCHOLARSHIP_UPDATED } from '../../services/backend/scholarshipService';
 import { listActivityAgendas, listActivityDocuments } from '../../services/backend/documentService';
 import type { AgendaKegiatan, DokumenItem } from '../../types/dokumen';
-import {
-  EVENT_PERIODE_UPDATED,
-  ambilPeriodeAktif,
-} from '../../utils/periodeStorage';
+import { EVENT_PERIODE_UPDATED, ambilPeriodeAktif, ambilDaftarTahunPeriode, ambilIdPeriode } from '../../utils/periodeStorage';
 
 import { endSession } from '../../utils/authStorage';
 
-const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
-
-const ambilDaftarPeriodeTersaring = (): string[] => {
-  const dasar = buatPeriodeDasarTahunAkademik();
-  return Array.from(
-    new Set(dasar.filter((p) => p && p !== '2024/2025' && p !== '2025/2026'))
-  );
-};
+const ambilDaftarPeriodeTersaring = (): string[] => ambilDaftarTahunPeriode();
 
 const formatTanggal = (value: string): string => {
   const date = new Date(value);
@@ -56,7 +33,7 @@ export const DashboardAdmin: React.FC = () => {
   );
   const [tahunAkademik, setTahunAkademik] = useState<string>(periodeAwal);
   const [ringkasan, setRingkasan] = useState<RingkasanBiroDashboard>(() =>
-    ambilRingkasanBiroDashboard(periodeAwal, [])
+    ambilRingkasanBiroDashboard(periodeAwal, [], [], [], ambilIdPeriode(periodeAwal))
   );
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [errorDashboard, setErrorDashboard] = useState('');
@@ -82,6 +59,7 @@ export const DashboardAdmin: React.FC = () => {
       beasiswa: item.beasiswa,
       status: item.status,
       periode: item.periode,
+      periodId: item.periodId,
     }));
 
     const gagal = {
@@ -100,7 +78,7 @@ export const DashboardAdmin: React.FC = () => {
       setErrorDashboard(`Sebagian data dashboard tidak dapat dimuat dari server. ${pesanError.join(' | ')}`);
     }
 
-    setRingkasan(ambilRingkasanBiroDashboard(tahunAkademik, penerimaDashboard, dokumenBackend, agendaBackend));
+    setRingkasan(ambilRingkasanBiroDashboard(tahunAkademik, penerimaDashboard, dokumenBackend, agendaBackend, ambilIdPeriode(tahunAkademik)));
     setIsLoadingDashboard(false);
   }, [tahunAkademik]);
 
@@ -112,6 +90,7 @@ export const DashboardAdmin: React.FC = () => {
         const aktif = ambilPeriodeAktif();
         setTahunAkademik(opsiBaru.includes(aktif) ? aktif : opsiBaru[0]);
       }
+      void muatRingkasan();
     };
 
     muatRingkasan();

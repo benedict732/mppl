@@ -22,6 +22,7 @@ export interface MemberRecord extends MemberInput {
   id: string;
   created_at?: string;
   updated_at?: string;
+  period_id?: string;
 }
 
 export const listMembers = (ormawa?: MemberInput['ormawa']) =>

@@ -54,6 +54,8 @@ export interface DokumenItem {
   waktuSelesai?: string;
   dokumen: JenisDokumen;
   tahunAkademik: string;
+  /** Foreign-key reference to academic_periods; display label remains tahunAkademik. */
+  periodId?: string;
   tanggalPengajuan: string;
 
   jalurPengajuan: JalurPengajuan;
@@ -92,6 +94,8 @@ export interface AgendaKegiatan {
   waktuMulai?: string;
   waktuSelesai?: string;
   tahunAkademik: string;
+  /** Foreign-key reference to academic_periods; display label remains tahunAkademik. */
+  periodId?: string;
   statusKegiatan: StatusKegiatan;
   tanggalDibuat: string;
   tanggalDiperbarui: string;

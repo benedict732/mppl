@@ -1,4 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
+import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
@@ -13,21 +16,6 @@ const FORMAT_REVISI_DIIZINKAN = [
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ];
-
-const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
 
 const isFileRevisiValid = (file: File): boolean => {
   const namaLower = file.name.toLowerCase();
@@ -64,8 +52,8 @@ export const RevisiDokumenOrmawa: React.FC = () => {
     );
   };
 
-  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
-  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
+  const pilihanTahunAkademik = useAcademicPeriods();
+  const [tahunAkademik, setTahunAkademik] = useState(PERIODE_DEFAULT_AKTIF);
   const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
   const [selectedDokumen, setSelectedDokumen] = useState('');
   const [keterangan, setKeterangan] = useState('');
@@ -78,7 +66,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
   const dokumenRevisi = daftarDokumen.filter(
     (item) =>
       isDokumenPerluRevisi(item) &&
-      (item.tahunAkademik || '').replace(/\s/g, '') === tahunAkademik
+      cocokPeriodeAkademik(item, tahunAkademik)
   );
 
   const dokumenDipilih = dokumenRevisi.find(
@@ -110,7 +98,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
         const dokumenPertama = dataMilikOrmawa.find(
           (item) =>
             isDokumenPerluRevisi(item) &&
-            (item.tahunAkademik || '').replace(/\s/g, '') === tahunAkademik
+            cocokPeriodeAkademik(item, tahunAkademik)
         );
 
         setSelectedDokumen(dokumenPertama ? String(dokumenPertama.id) : '');

@@ -1,3 +1,5 @@
+import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -30,21 +32,6 @@ type AnggotaItem = AnggotaOrmawaItem;
 
 const ITEMS_PER_PAGE = 10;
 
-const buatDaftarPeriode = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
-
 const mapMemberToItem = (row: MemberRecord): AnggotaItem => ({
   id: row.id,
   nim: row.nim,
@@ -55,7 +42,7 @@ const mapMemberToItem = (row: MemberRecord): AnggotaItem => ({
   prodi: row.prodi || '',
   jabatan: row.jabatan || 'Anggota',
   ormawa: row.ormawa === 'BPM' || row.ormawa === 'MPM' ? row.ormawa : 'BEM',
-  periode: row.periode || '2026/2027',
+  periode: row.periode || PERIODE_DEFAULT_AKTIF,
 });
 
 const daftarFakultas: Record<string, string[]> = {
@@ -123,7 +110,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
     prodi: '',
     jabatan: 'Anggota',
     statusKeanggotaan: 'Aktif',
-    periode: '2026/2027',
+    periode: PERIODE_DEFAULT_AKTIF,
   });
 
   const [editAnggota, setEditAnggota] = useState<AnggotaItem | null>(null);
@@ -163,7 +150,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const handleOpenEdit = (item: AnggotaItem) => {
     setEditAnggota({
       ...item,
-      periode: item.periode || '2026/2027',
+      periode: item.periode || PERIODE_DEFAULT_AKTIF,
     });
     setActiveModal('edit');
   };
@@ -198,7 +185,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
         prodi: editAnggota.prodi,
         jabatan: editAnggota.jabatan,
         ormawa: editAnggota.ormawa,
-        periode: editAnggota.periode || '2026/2027',
+        periode: editAnggota.periode || PERIODE_DEFAULT_AKTIF,
       });
       await muatAnggota();
       setActiveModal(null);
@@ -229,7 +216,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
         prodi: newAnggota.prodi,
         jabatan: newAnggota.jabatan,
         ormawa: targetOrmawa,
-        periode: newAnggota.periode || '2026/2027',
+        periode: newAnggota.periode || PERIODE_DEFAULT_AKTIF,
       });
       await muatAnggota();
       setActiveModal(null);
@@ -242,7 +229,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
         prodi: '',
         jabatan: 'Anggota',
         statusKeanggotaan: 'Aktif',
-        periode: '2026/2027',
+        periode: PERIODE_DEFAULT_AKTIF,
       });
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Gagal menambahkan anggota.');
@@ -261,14 +248,15 @@ export const DataAnggotaOrmawa: React.FC = () => {
     }
   };
 
+  const daftarPeriodeAkademik = useAcademicPeriods();
   const opsiPeriodeTersedia = useMemo(() => {
-    const dasar = buatDaftarPeriode();
+    const dasar = daftarPeriodeAkademik;
     const dariData = daftarAnggota.map((item) => item.periode).filter(Boolean);
     const dariForm = [newAnggota.periode, editAnggota?.periode].filter(Boolean) as string[];
     return Array.from(new Set([...dasar, ...dariData, ...dariForm])).sort((a, b) =>
       b.localeCompare(a)
     );
-  }, [daftarAnggota, newAnggota.periode, editAnggota?.periode]);
+  }, [daftarPeriodeAkademik, daftarAnggota, newAnggota.periode, editAnggota?.periode]);
 
   const availableProdiFilter = filterState.fakultas
     ? daftarFakultas[filterState.fakultas] || []
@@ -293,7 +281,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
     const matchesStatus =
       !filterState.statusKeanggotaan ||
       item.status === filterState.statusKeanggotaan;
-    const itemPeriode = item.periode || '2026/2027';
+    const itemPeriode = item.periode || PERIODE_DEFAULT_AKTIF;
     const matchesPeriodeModal =
       !filterState.periode || itemPeriode === filterState.periode;
     const matchesPeriodeBar =
@@ -1167,7 +1155,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                   </label>
                   <div className="relative">
                     <select
-                      value={editAnggota.periode || '2026/2027'}
+                      value={editAnggota.periode || PERIODE_DEFAULT_AKTIF}
                       onChange={(e) =>
                         setEditAnggota({
                           ...editAnggota,

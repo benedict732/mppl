@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 interface PengumpulanData {
@@ -13,25 +15,10 @@ interface PengumpulanData {
   verifikator?: string;
 }
 
-const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
-
 export const Pengumpulan: React.FC = () => {
   const navigate = useNavigate();
-  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
-  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
+  const pilihanTahunAkademik = useAcademicPeriods();
+  const [tahunAkademik, setTahunAkademik] = useState(PERIODE_DEFAULT_AKTIF);
 
   const handleLogout = () => {
     localStorage.removeItem('ormawaToken');

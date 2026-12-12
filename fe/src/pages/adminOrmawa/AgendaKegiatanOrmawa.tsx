@@ -1,3 +1,5 @@
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
+import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Search,
@@ -13,21 +15,6 @@ import type { AgendaKegiatan, DokumenItem, RolePengirim } from '../../types/doku
 import { listActivityAgendas, listActivityDocuments, updateDocumentAgendaStatus } from '../../services/backend/documentService';
 
 type StatusLaporan = 'Belum Dikirim' | 'Menunggu' | 'Revisi' | 'Disetujui' | 'Ditolak';
-
-const buatDaftarPeriode = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
 
 const getRoleAktif = (): RolePengirim => {
   const prefix = window.location.pathname.split('/')[1];
@@ -115,8 +102,8 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
     return () => window.removeEventListener('storage', muatData);
   }, [muatData]);
 
+  const periodeOtomatis = useAcademicPeriods();
   const pilihanTahunAkademik = useMemo(() => {
-    const periodeOtomatis = buatDaftarPeriode();
     const tahunDariAgenda = daftarAgenda
       .map((item) => item.tahunAkademik?.trim())
       .filter((tahun): tahun is string => Boolean(tahun));
@@ -140,7 +127,7 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
         const statusLap = statusLaporanDokumen(laporan);
 
         const cocokTahun =
-          filterTahunAkademik === 'Semua' || agenda.tahunAkademik === filterTahunAkademik;
+          filterTahunAkademik === 'Semua' || cocokPeriodeAkademik(agenda, filterTahunAkademik);
         const cocokStatusKegiatan =
           filterStatusKegiatan === 'Semua' || agenda.statusKegiatan === filterStatusKegiatan;
         const cocokLaporan = filterLaporan === 'Semua' || statusLap === filterLaporan;

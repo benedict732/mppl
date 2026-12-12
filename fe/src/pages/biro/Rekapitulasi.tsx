@@ -1,3 +1,5 @@
+import { PERIODE_DEFAULT_AKTIF, ambilIdPeriode } from '../../utils/periodeStorage';
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
 import React, { useEffect, useMemo, useState } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -25,21 +27,6 @@ import {
 
 type JenisRekap = 'ormawa' | 'beasiswa';
 
-const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
-
 const cocokKategoriBeasiswa = (nama: string, kategori: string): boolean => {
   const value = String(nama || '').toLowerCase();
   if (kategori === 'KIP Kuliah') return value.includes('kip') || value.includes('indonesia pintar');
@@ -49,9 +36,12 @@ const cocokKategoriBeasiswa = (nama: string, kategori: string): boolean => {
 
 const cocokkanPeriode = (
   itemPeriode: string | undefined,
-  filterPeriode: string
+  filterPeriode: string,
+  itemPeriodId?: string,
 ): boolean => {
   if (filterPeriode === 'Semua periode') return true;
+  const selectedId = ambilIdPeriode(filterPeriode);
+  if (selectedId && itemPeriodId) return selectedId === itemPeriodId;
   if (!itemPeriode) return false;
   if (itemPeriode === filterPeriode) return true;
 
@@ -65,7 +55,7 @@ const selectFieldClass =
 
 export const Rekapitulasi: React.FC = () => {
   const [jenisRekap, setJenisRekap] = useState<JenisRekap>('beasiswa');
-  const [periodeAktif, setPeriodeAktif] = useState('2026/2027');
+  const [periodeAktif, setPeriodeAktif] = useState(PERIODE_DEFAULT_AKTIF);
 
   const [semuaDokumen, setSemuDokumen] = useState<DokumenItem[]>([]);
   const [daftarPenerima, setDaftarPenerima] = useState<ScholarshipRecipient[]>([]);
@@ -102,8 +92,8 @@ export const Rekapitulasi: React.FC = () => {
     };
   }, []);
 
+  const periodeDasar = useAcademicPeriods();
   const pilihanTahunAkademik = useMemo(() => {
-    const periodeDasar = buatPeriodeDasarTahunAkademik();
     const dariDokumen = semuaDokumen
       .map((d) => d.tahunAkademik?.trim())
       .filter((t): t is string => Boolean(t));
@@ -132,7 +122,7 @@ export const Rekapitulasi: React.FC = () => {
       periodeAktif === 'Semua periode'
         ? semuaDokumen
         : semuaDokumen.filter((d) =>
-            cocokkanPeriode(d.tahunAkademik, periodeAktif)
+            cocokkanPeriode(d.tahunAkademik, periodeAktif, d.periodId)
           );
 
     const proposalList = dokumenPeriode.filter((d) => d.dokumen === 'Proposal');
@@ -190,11 +180,11 @@ export const Rekapitulasi: React.FC = () => {
   // ================= REKAPITULASI BEASISWA =================
   const rekapBeasiswa = useMemo(() => {
     const penerimaPeriode = daftarPenerima.filter((item) =>
-      cocokkanPeriode(item.periode, periodeAktif)
+      cocokkanPeriode(item.periode, periodeAktif, item.periodId)
     );
 
     const calonPeriode = daftarCalon.filter((item) =>
-      item.periode ? cocokkanPeriode(item.periode, periodeAktif) : true
+      item.periode ? cocokkanPeriode(item.periode, periodeAktif, item.periodId) : true
     );
 
     const nimPenerimaUnik = new Set(penerimaPeriode.map((p) => p.nim));

@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Users,
@@ -30,21 +32,6 @@ const ringkasanKosong: RingkasanOrmawaDashboard = {
   dokumenDitolak: 0,
 };
 
-const buatDaftarPeriode = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
-
 const DashboardOrmawa: React.FC = () => {
   const location = useLocation();
   const isMpm = location.pathname.startsWith('/mpm');
@@ -66,11 +53,17 @@ const DashboardOrmawa: React.FC = () => {
       ? `${prefix}/data-anggota-bpm`
       : `${prefix}/data-anggota-mpm`;
 
-  const daftarPeriode = useMemo(() => buatDaftarPeriode(), []);
-  const [periodeDraft, setPeriodeDraft] = useState('2026/2027');
-  const [periodeAktif, setPeriodeAktif] = useState('2026/2027');
+  const daftarPeriode = useAcademicPeriods();
+  const [periodeDraft, setPeriodeDraft] = useState(PERIODE_DEFAULT_AKTIF);
+  const [periodeAktif, setPeriodeAktif] = useState(PERIODE_DEFAULT_AKTIF);
 
   const [ringkasan, setRingkasan] = useState<RingkasanOrmawaDashboard>(ringkasanKosong);
+
+  useEffect(() => {
+    if (daftarPeriode.length === 0) return;
+    if (!daftarPeriode.includes(periodeDraft)) setPeriodeDraft(daftarPeriode[0]);
+    if (!daftarPeriode.includes(periodeAktif)) setPeriodeAktif(daftarPeriode[0]);
+  }, [daftarPeriode, periodeDraft, periodeAktif]);
 
   // State untuk Pop-up Konfirmasi Logout
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);

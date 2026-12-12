@@ -26,10 +26,7 @@ import {
   type ScholarshipHistoryItem,
   type ScholarshipRecipient,
 } from '../../../services/backend/scholarshipService';
-import {
-  ambilPeriodeAktif,
-  normalisasiTahunPeriode,
-} from '../../../utils/periodeStorage';
+import { ambilPeriodeAktif, normalisasiTahunPeriode, ambilDaftarTahunPeriode, cocokPeriodeAkademik } from '../../../utils/periodeStorage';
 
 import { endSession } from '../../../utils/authStorage';
 type StatusPenerimaBaru = 'Penerima' | 'Selesai' | 'Diberhentikan';
@@ -39,15 +36,7 @@ type MahasiswaPenerima = Omit<ScholarshipRecipient, 'status'> & { status: Status
 const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
 const ITEMS_PER_PAGE = 10;
 
-const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  const tahunAkademikBerjalan = sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) hasil.push(`${tahun}/${tahun + 1}`);
-  return hasil;
-};
+const buatPeriodeDasarTahunAkademik = (): string[] => ambilDaftarTahunPeriode();
 
 const normalisasiStatusPenerima = (status?: string): StatusPenerimaBaru => {
   const s = String(status || '').trim().toLowerCase();
@@ -240,7 +229,7 @@ export const DataPenerima: React.FC = () => {
       uploadPeriode,
       formData.periode,
       ...dataMahasiswa.map((item) => normalisasiTahunPeriode(item.periode)),
-    ].filter((p) => p && p !== '2024/2025' && p !== '2025/2026'))
+    ].filter(Boolean))
   );
 
   const handleFileExcelChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -385,7 +374,7 @@ export const DataPenerima: React.FC = () => {
   const dataTerfilter = bersihkanDummyDanDuplikat(
     dataMahasiswa.filter((item) => {
       const statusNorm = normalisasiStatusPenerima(item.status);
-      const cocokPeriode = normalisasiTahunPeriode(item.periode) === normalisasiTahunPeriode(periode);
+      const cocokPeriode = cocokPeriodeAkademik(item, periode);
       const cocokCari =
         item.nama.toLowerCase().includes(search.toLowerCase()) ||
         item.nim.includes(search);

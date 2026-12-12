@@ -11,6 +11,7 @@ const mapAnnouncement = (row: DbAnnouncement, client: SupabaseClient = supabase)
   kategori: row.kategori as KategoriPengumuman,
   isi: row.isi,
   tahunAkademik: row.tahun_akademik,
+  periodId: row.period_id ?? undefined,
   penerbitRole: row.penerbit_role,
   penerbitNama: row.penerbit_nama,
   pemilikOrmawa: row.pemilik_ormawa ?? undefined,

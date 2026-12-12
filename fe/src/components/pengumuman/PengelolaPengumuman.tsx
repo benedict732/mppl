@@ -1,3 +1,5 @@
+import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
+import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Megaphone,
@@ -22,21 +24,6 @@ import { createAnnouncement, deleteAnnouncement, listManagedAnnouncements, updat
 const MAX_FOTO_BYTES = 5 * 1024 * 1024;
 const TIPE_FOTO_VALID = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const EKSTENSI_FOTO_VALID = ['.jpg', '.jpeg', '.png', '.webp'];
-
-const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
 
 type FormState = {
   judul: string;
@@ -132,7 +119,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
   };
   useEffect(() => { void refresh(); }, []);
 
-  const daftarTahunOtomatis = useMemo(() => buatDaftarTahunAkademik(), []);
+  const daftarTahunOtomatis = useAcademicPeriods();
 
   const pilihanTahun = useMemo(() => Array.from(new Set([
     ...daftarTahunOtomatis,
@@ -145,7 +132,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
   ].filter(Boolean))), [daftarTahunOtomatis, form.tahunAkademik]);
 
   const filtered = useMemo(() => items.filter((item) =>
-    (filterTahun === 'Semua' || item.tahunAkademik === filterTahun) &&
+    (filterTahun === 'Semua' || cocokPeriodeAkademik(item, filterTahun)) &&
     (!isBiro || filterKategori === 'Semua' || item.kategori === filterKategori),
   ), [items, filterKategori, filterTahun, isBiro]);
 

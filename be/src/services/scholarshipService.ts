@@ -16,6 +16,7 @@ export interface ScholarshipApplicant {
   mendaftarBeasiswa: string;
   status: ApplicantStatus;
   periode: string;
+  periodId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -30,6 +31,7 @@ export interface ScholarshipRecipient {
   beasiswa: string;
   status: RecipientStatus;
   periode: string;
+  periodId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -45,6 +47,7 @@ export interface ScholarshipHistoryItem {
   beasiswa: string;
   status: string;
   periode: string;
+  periodId?: string;
   sumber: ScholarshipHistorySource;
   archivedAt: string;
 }
@@ -60,11 +63,29 @@ const asNumber = (value: unknown, fallback = 1): number => {
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : fallback;
 };
 
+const normalizeAcademicYear = (value: string): string => {
+  const compact = String(value || '').trim().replace(/\s/g, '');
+  if (/^20\d{2}$/.test(compact)) {
+    const start = Number(compact);
+    return `${start}/${start + 1}`;
+  }
+  return compact;
+};
+
+async function resolvePeriodId(periode: string, client: SupabaseClient): Promise<string> {
+  const tahun = normalizeAcademicYear(periode);
+  const { data, error } = await client.from('academic_periods').select('id').eq('tahun', tahun).maybeSingle();
+  if (error) throw new Error(`Gagal mencari periode akademik: ${error.message}`);
+  if (!data?.id) throw new Error(`Periode akademik ${tahun} tidak ditemukan.`);
+  return data.id;
+}
+
 const mapApplicant = (row: DbRow): ScholarshipApplicant => ({
   id: asString(row.id), nim: asString(row.nim), nama: asString(row.nama),
   semester: asNumber(row.semester), fakultas: asString(row.fakultas), prodi: asString(row.prodi),
   mendaftarBeasiswa: asString(row.beasiswa),
   status: asString(row.status) as ApplicantStatus, periode: asString(row.periode),
+  periodId: row.period_id == null ? undefined : asString(row.period_id),
   createdAt: asString(row.created_at), updatedAt: asString(row.updated_at),
 });
 
@@ -72,7 +93,8 @@ const mapRecipient = (row: DbRow): ScholarshipRecipient => ({
   id: asString(row.id), nim: asString(row.nim), nama: asString(row.nama),
   semester: asNumber(row.semester), fakultas: asString(row.fakultas), prodi: asString(row.prodi),
   beasiswa: asString(row.beasiswa), status: asString(row.status) as RecipientStatus,
-  periode: asString(row.periode), createdAt: asString(row.created_at), updatedAt: asString(row.updated_at),
+  periode: asString(row.periode), periodId: row.period_id == null ? undefined : asString(row.period_id),
+  createdAt: asString(row.created_at), updatedAt: asString(row.updated_at),
 });
 
 const mapHistory = (row: DbRow): ScholarshipHistoryItem => ({
@@ -81,6 +103,7 @@ const mapHistory = (row: DbRow): ScholarshipHistoryItem => ({
   semester: row.semester == null ? null : asNumber(row.semester),
   fakultas: asString(row.fakultas), prodi: asString(row.prodi), beasiswa: asString(row.beasiswa),
   status: asString(row.status), periode: asString(row.periode),
+  periodId: row.period_id == null ? undefined : asString(row.period_id),
   sumber: asString(row.sumber) as ScholarshipHistorySource, archivedAt: asString(row.archived_at),
 });
 
@@ -116,7 +139,7 @@ function validateCommon(input: { nim: string; nama: string; beasiswa: string; pe
 
 export async function listScholarshipApplicants(periode?: string, client: SupabaseClient = supabase): Promise<ScholarshipApplicant[]> {
   let query = client.from('scholarship_applicants').select('*').order('updated_at', { ascending: false });
-  if (periode) query = query.eq('periode', periode);
+  if (periode) query = query.eq('period_id', await resolvePeriodId(periode, client));
   const { data, error } = await query;
   if (error) throw new Error(`Gagal memuat calon penerima: ${error.message}`);
   return (data ?? []).map((row: DbRow) => mapApplicant(row));
@@ -165,7 +188,7 @@ export async function deleteScholarshipApplicant(id: string, client: SupabaseCli
 
 export async function listScholarshipRecipients(periode?: string, client: SupabaseClient = supabase): Promise<ScholarshipRecipient[]> {
   let query = client.from('scholarship_recipients').select('*').order('updated_at', { ascending: false });
-  if (periode) query = query.eq('periode', periode);
+  if (periode) query = query.eq('period_id', await resolvePeriodId(periode, client));
   const { data, error } = await query;
   if (error) throw new Error(`Gagal memuat penerima beasiswa: ${error.message}`);
   return (data ?? []).map((row: DbRow) => mapRecipient(row));
