@@ -1,6 +1,7 @@
 import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
 import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Search,
   ChevronDown,
@@ -9,6 +10,7 @@ import {
   CheckCircle2,
   X,
   FileText,
+  FileCheck2,
 } from 'lucide-react';
 import { SidebarBiro } from './components/SidebarBiro';
 import type {
@@ -84,6 +86,7 @@ const selectFieldClass =
   'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors';
 
 const AgendaKegiatan: React.FC = () => {
+  const navigate = useNavigate();
   const [daftarAgenda, setDaftarAgenda] = useState<AgendaKegiatanData[]>([]);
   const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
   const [filterTahunAkademik, setFilterTahunAkademik] = useState('Semua');
@@ -115,7 +118,7 @@ const AgendaKegiatan: React.FC = () => {
     return Array.from(new Set([...tahunAkademikBawaan, ...tahunDariAgenda])).sort((a, b) =>
       b.localeCompare(a)
     );
-  }, [daftarAgenda]);
+  }, [daftarAgenda, tahunAkademikBawaan]);
 
   const dokumenById = useMemo(
     () => new Map(daftarDokumen.map((dokumen) => [dokumen.id, dokumen])),
@@ -174,17 +177,17 @@ const AgendaKegiatan: React.FC = () => {
   const kartuStatistik = [
     {
       label: 'Total Kegiatan',
-      value: daftarAgenda.length,
+      value: agendaTerfilter.length,
       icon: <CalendarDays className="w-5 h-5" />,
     },
     {
       label: 'Belum Selesai',
-      value: daftarAgenda.filter((item) => item.statusKegiatan === 'Belum Selesai').length,
+      value: agendaTerfilter.filter((item) => item.agenda.statusKegiatan === 'Belum Selesai').length,
       icon: <Clock className="w-5 h-5" />,
     },
     {
       label: 'Selesai',
-      value: daftarAgenda.filter((item) => item.statusKegiatan === 'Selesai').length,
+      value: agendaTerfilter.filter((item) => item.agenda.statusKegiatan === 'Selesai').length,
       icon: <CheckCircle2 className="w-5 h-5" />,
     },
   ];
@@ -202,6 +205,11 @@ const AgendaKegiatan: React.FC = () => {
         dokumen
       )}. Lokasi file belum berupa URL yang dapat dibuka.`
     );
+  };
+
+  const handleKeKeputusanLaporan = (laporan: DokumenItem) => {
+    setAgendaTerpilih(null);
+    navigate(`/biro/proposal?docId=${encodeURIComponent(String(laporan.id))}`);
   };
 
   const renderDokumen = (judul: string, dokumen?: DokumenItem) => (
@@ -614,7 +622,18 @@ const AgendaKegiatan: React.FC = () => {
                 {renderDokumen('Laporan Kegiatan', agendaTerpilih.laporan)}
               </div>
 
-              <div className="flex justify-end pt-4 mt-6 border-t border-gray-200/80">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-4 mt-6 border-t border-gray-200/80">
+                {agendaTerpilih.laporan && (
+                  <button
+                    type="button"
+                    onClick={() => handleKeKeputusanLaporan(agendaTerpilih.laporan!)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition"
+                  >
+                    <FileCheck2 className="w-3.5 h-3.5" />
+                    <span>Periksa Laporan</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setAgendaTerpilih(null)}

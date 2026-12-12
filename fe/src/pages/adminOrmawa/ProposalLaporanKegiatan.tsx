@@ -1,4 +1,3 @@
-import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
 import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
 import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useEffect, useState } from 'react';
@@ -9,6 +8,7 @@ import {
   FileText,
   X,
   ClipboardList,
+  Search,
 } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import type { DokumenItem, RolePengirim } from '../../types/dokumen';
@@ -19,8 +19,12 @@ const selectFieldClass =
 
 export const ProposalLaporanKegiatan: React.FC = () => {
   const navigate = useNavigate();
-  const pilihanTahunAkademik = useAcademicPeriods();
-  const [tahunAkademik, setTahunAkademik] = useState(PERIODE_DEFAULT_AKTIF);
+  const periodeDasar = useAcademicPeriods();
+  const [tahunAkademik, setTahunAkademik] = useState('Semua periode');
+  const [filterJenisDokumen, setFilterJenisDokumen] = useState('Semua');
+  const [filterStatusMPM, setFilterStatusMPM] = useState('Semua');
+  const [filterStatusBiro, setFilterStatusBiro] = useState('Semua');
+  const [searchKegiatan, setSearchKegiatan] = useState('');
 
   const prefix = window.location.pathname.split('/')[1] || 'bem';
 
@@ -55,6 +59,18 @@ export const ProposalLaporanKegiatan: React.FC = () => {
     };
   }, [pengirimAktif]);
 
+  const pilihanTahunAkademik = [
+    'Semua periode',
+    ...Array.from(
+      new Set([
+        ...periodeDasar,
+        ...daftarDokumen
+          .map((d) => d.tahunAkademik?.trim())
+          .filter((t): t is string => Boolean(t)),
+      ])
+    ),
+  ];
+
   const handlePeriksa = (item: DokumenItem) => {
     setSelectedDokumen(item);
     setShowModal(true);
@@ -68,9 +84,28 @@ export const ProposalLaporanKegiatan: React.FC = () => {
     setJenisDokumenBaru(null);
   };
 
-  const filteredDokumen = daftarDokumen.filter(
-    (item) => cocokPeriodeAkademik(item, tahunAkademik)
-  );
+  const filteredDokumen = daftarDokumen.filter((item) => {
+    const cocokPeriode =
+      tahunAkademik === 'Semua periode' ||
+      cocokPeriodeAkademik(item, tahunAkademik);
+    const cocokJenis =
+      filterJenisDokumen === 'Semua' || item.dokumen === filterJenisDokumen;
+    const cocokStatusMPM =
+      filterStatusMPM === 'Semua' || item.statusMPM === filterStatusMPM;
+    const cocokStatusBiro =
+      filterStatusBiro === 'Semua' || item.statusBiro === filterStatusBiro;
+    const cocokNama =
+      !searchKegiatan.trim() ||
+      item.kegiatan.toLowerCase().includes(searchKegiatan.trim().toLowerCase());
+
+    return (
+      cocokPeriode &&
+      cocokJenis &&
+      cocokStatusMPM &&
+      cocokStatusBiro &&
+      cocokNama
+    );
+  });
 
   return (
     <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
@@ -96,7 +131,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
 
       {/* ================= AREA KONTEN UTAMA ================= */}
       <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
-        {/* Header Breadcrumb & Tombol Tambah Dokumen */}
+        {/* Header Breadcrumb, Filter Tahun Akademik & Tombol Tambah Dokumen */}
         <div
           style={{ animationDelay: '0ms' }}
           className="animate-card-enter flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 shrink-0"
@@ -113,38 +148,117 @@ export const ProposalLaporanKegiatan: React.FC = () => {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowTambahModal(true)}
-            className="px-4 py-2.5 bg-[#0B2545] hover:bg-[#133763] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2 transition shrink-0"
-          >
-            <FilePlus2 className="w-3.5 h-3.5" />
-            <span>Tambah Dokumen</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex items-center bg-white pl-3.5 pr-2.5 py-1.5 border border-gray-200/80 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] shrink-0">
+              <span className="text-xs font-bold text-gray-500 leading-none shrink-0">
+                Tahun Akademik:
+              </span>
+              <div className="relative inline-flex items-center">
+                <select
+                  value={tahunAkademik}
+                  onChange={(e) => setTahunAkademik(e.target.value)}
+                  className="appearance-none bg-transparent py-1.5 pl-3.5 pr-7 text-xs font-bold leading-none text-[#1B5299] outline-none cursor-pointer"
+                >
+                  {pilihanTahunAkademik.map((tahun) => (
+                    <option key={tahun} value={tahun}>
+                      {tahun}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-[#1B5299] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowTambahModal(true)}
+              className="px-4 py-2.5 bg-[#0B2545] hover:bg-[#133763] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2 transition shrink-0"
+            >
+              <FilePlus2 className="w-3.5 h-3.5" />
+              <span>Tambah Dokumen</span>
+            </button>
+          </div>
         </div>
 
-        {/* Kartu Filter Tahun Akademik */}
+        {/* Kartu Filter & Pencarian */}
         <div
           style={{ animationDelay: '80ms' }}
           className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-6 shrink-0"
         >
-          <div className="max-w-xs">
-            <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
-              Tahun akademik
-            </label>
-            <div className="relative">
-              <select
-                value={tahunAkademik}
-                onChange={(e) => setTahunAkademik(e.target.value)}
-                className={selectFieldClass}
-              >
-                {pilihanTahunAkademik.map((tahun) => (
-                  <option key={tahun} value={tahun}>
-                    {tahun}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
+                Cari nama kegiatan
+              </label>
+              <div className="relative">
+                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchKegiatan}
+                  onChange={(e) => setSearchKegiatan(e.target.value)}
+                  placeholder="Ketik nama kegiatan..."
+                  className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 transition-colors"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
+                Jenis dokumen
+              </label>
+              <div className="relative">
+                <select
+                  value={filterJenisDokumen}
+                  onChange={(e) => setFilterJenisDokumen(e.target.value)}
+                  className={selectFieldClass}
+                >
+                  <option value="Semua">Semua jenis</option>
+                  <option value="Proposal">Proposal</option>
+                  <option value="Laporan">Laporan</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
+                Status MPM
+              </label>
+              <div className="relative">
+                <select
+                  value={filterStatusMPM}
+                  onChange={(e) => setFilterStatusMPM(e.target.value)}
+                  className={selectFieldClass}
+                >
+                  <option value="Semua">Semua status</option>
+                  <option value="Menunggu">Menunggu</option>
+                  <option value="Diteruskan">Diteruskan</option>
+                  <option value="Revisi">Revisi</option>
+                  <option value="Ditolak">Ditolak</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
+                Status Biro
+              </label>
+              <div className="relative">
+                <select
+                  value={filterStatusBiro}
+                  onChange={(e) => setFilterStatusBiro(e.target.value)}
+                  className={selectFieldClass}
+                >
+                  <option value="Semua">Semua status</option>
+                  <option value="Menunggu">Menunggu</option>
+                  <option value="Disetujui">Disetujui</option>
+                  <option value="Revisi">Revisi</option>
+                  <option value="Ditolak">Ditolak</option>
+                  <option value="Belum Dikirim">Belum Dikirim</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
           </div>
         </div>
@@ -235,7 +349,9 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                   <tr>
                     <td colSpan={6} className="p-10 text-center">
                       <p className="text-xs font-semibold text-gray-500">
-                        Tidak ada dokumen untuk tahun akademik {tahunAkademik}
+                        {tahunAkademik === 'Semua periode'
+                          ? 'Tidak ada dokumen yang sesuai filter'
+                          : `Tidak ada dokumen untuk tahun akademik ${tahunAkademik}`}
                       </p>
                       <p className="text-[11px] text-gray-400 mt-0.5">
                         Klik <strong>Tambah Dokumen</strong> untuk mengumpulkan proposal atau laporan kegiatan.

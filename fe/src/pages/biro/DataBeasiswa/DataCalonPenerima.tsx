@@ -43,6 +43,7 @@ interface MahasiswaCalon {
 const NIM_DUMMY_CALON = new Set(['22031012', '24011009']);
 const bersihkanCalonDummy = (items: MahasiswaCalon[]): MahasiswaCalon[] => items.filter((item) => item && !NIM_DUMMY_CALON.has(String(item.nim || '').trim()));
 const ITEMS_PER_PAGE = 10;
+const SEMUA_PERIODE = 'Semua Periode';
 
 const buatPeriodeDasarTahunAkademik = (): string[] => ambilDaftarTahunPeriode();
 
@@ -78,11 +79,7 @@ export const DataCalonPenerima: React.FC = () => {
   const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(() =>
     buatPeriodeDasarTahunAkademik()
   );
-  const [periode, setPeriode] = useState<string>(() => {
-    const dasar = buatPeriodeDasarTahunAkademik();
-    const aktif = ambilPeriodeAktif();
-    return dasar.includes(aktif) ? aktif : dasar[0];
-  });
+  const [periode, setPeriode] = useState<string>(SEMUA_PERIODE);
   const [currentPage, setCurrentPage] = useState(1);
 
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -131,7 +128,7 @@ export const DataCalonPenerima: React.FC = () => {
     const muatPeriode = () => {
       const opsiBaru = buatPeriodeDasarTahunAkademik();
       setDaftarPeriodeMaster(opsiBaru);
-      if (!opsiBaru.includes(periode)) {
+      if (periode !== SEMUA_PERIODE && !opsiBaru.includes(periode)) {
         const aktif = ambilPeriodeAktif();
         setPeriode(opsiBaru.includes(aktif) ? aktif : opsiBaru[0]);
       }
@@ -163,7 +160,7 @@ export const DataCalonPenerima: React.FC = () => {
     new Set([
       ...buatPeriodeDasarTahunAkademik(),
       ...daftarPeriodeMaster,
-      periode,
+      periode === SEMUA_PERIODE ? '' : periode,
       formData.periode,
       ...dataCalonMahasiswa.map((item) => normalisasiTahunPeriode(item.periode)),
     ].filter(Boolean))
@@ -190,7 +187,9 @@ export const DataCalonPenerima: React.FC = () => {
       prodi: mhs.prodi,
       mendaftarBeasiswa: mhs.mendaftarBeasiswa,
       status: mhs.status,
-      periode: normalisasiTahunPeriode(mhs.periode || periode),
+      periode: normalisasiTahunPeriode(
+        mhs.periode || (periode === SEMUA_PERIODE ? ambilPeriodeAktif() : periode)
+      ),
     });
     setActiveModal('edit');
   };
@@ -211,7 +210,9 @@ export const DataCalonPenerima: React.FC = () => {
       prodi: mhs.prodi,
       mendaftarBeasiswa: 'KIP Kuliah',
       status: 'Calon Penerima',
-      periode: normalisasiTahunPeriode(periode),
+      periode: normalisasiTahunPeriode(
+        periode === SEMUA_PERIODE ? mhs.periode || ambilPeriodeAktif() : periode
+      ),
     });
     setActiveModal('daftar-ulang');
   };
@@ -240,7 +241,8 @@ export const DataCalonPenerima: React.FC = () => {
 
   const dataTerfilter = bersihkanCalonDummy(dataCalonMahasiswa).filter((item) => {
     if (item.status === 'Penerima') return false;
-    const cocokPeriode = cocokPeriodeAkademik(item, periode);
+    const cocokPeriode =
+      periode === SEMUA_PERIODE || cocokPeriodeAkademik(item, periode);
     const cocokCari =
       item.nama.toLowerCase().includes(search.toLowerCase()) ||
       item.nim.includes(search);
@@ -330,6 +332,7 @@ export const DataCalonPenerima: React.FC = () => {
                 }}
                 className="bg-transparent text-xs font-bold text-gray-800 outline-none cursor-pointer"
               >
+                <option value={SEMUA_PERIODE}>Semua Periode</option>
                 {opsiPeriodeTersedia.map((tahun) => (
                   <option key={tahun} value={tahun}>
                     {tahun}
@@ -349,7 +352,7 @@ export const DataCalonPenerima: React.FC = () => {
                   prodi: 'Informatika',
                   mendaftarBeasiswa: 'KIP Kuliah',
                   status: 'Calon Penerima',
-                  periode,
+                  periode: periode === SEMUA_PERIODE ? ambilPeriodeAktif() : periode,
                 });
                 setActiveModal('tambah');
               }}
@@ -519,7 +522,9 @@ export const DataCalonPenerima: React.FC = () => {
                     <td colSpan={9} className="p-10 text-center">
                       <p className="text-xs font-semibold text-gray-500">Belum ada data calon penerima beasiswa</p>
                       <p className="text-[11px] text-gray-400 mt-0.5">
-                        Data mahasiswa calon penerima pada periode {periode} akan tampil di sini.
+                        {periode === SEMUA_PERIODE
+                          ? 'Data mahasiswa calon penerima pada semua periode akan tampil di sini.'
+                          : `Data mahasiswa calon penerima pada periode ${periode} akan tampil di sini.`}
                       </p>
                     </td>
                   </tr>
@@ -789,7 +794,9 @@ export const DataCalonPenerima: React.FC = () => {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                const periodeDipilih = normalisasiTahunPeriode(formData.periode || periode);
+                const periodeDipilih = normalisasiTahunPeriode(
+                  formData.periode || (periode === SEMUA_PERIODE ? ambilPeriodeAktif() : periode)
+                );
                 try {
                   await saveScholarshipApplicant({ ...formData, status: 'Calon Penerima', periode: periodeDipilih });
                   await muatCalon();
@@ -964,7 +971,9 @@ export const DataCalonPenerima: React.FC = () => {
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (!selectedMhs) return;
-                const periodeDipilih = normalisasiTahunPeriode(formData.periode || periode);
+                const periodeDipilih = normalisasiTahunPeriode(
+                  formData.periode || (periode === SEMUA_PERIODE ? selectedMhs.periode || ambilPeriodeAktif() : periode)
+                );
                 try {
                   await updateScholarshipApplicant(selectedMhs.id, { ...formData, periode: periodeDipilih });
                   await muatCalon();
@@ -1198,7 +1207,9 @@ export const DataCalonPenerima: React.FC = () => {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const periodeDipilih = normalisasiTahunPeriode(formData.periode || periode);
+                const periodeDipilih = normalisasiTahunPeriode(
+                  formData.periode || (periode === SEMUA_PERIODE ? selectedMhs.periode || ambilPeriodeAktif() : periode)
+                );
 
                 void (async () => {
                   try {

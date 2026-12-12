@@ -2,6 +2,7 @@ import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
 import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Search,
   Megaphone,
   FilePenLine,
   X,
@@ -24,6 +25,14 @@ import { createAnnouncement, deleteAnnouncement, listManagedAnnouncements, updat
 const MAX_FOTO_BYTES = 5 * 1024 * 1024;
 const TIPE_FOTO_VALID = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const EKSTENSI_FOTO_VALID = ['.jpg', '.jpeg', '.png', '.webp'];
+
+const getTanggalHariIni = (): string => {
+  const now = new Date();
+  const tahun = now.getFullYear();
+  const bulan = String(now.getMonth() + 1).padStart(2, '0');
+  const hari = String(now.getDate()).padStart(2, '0');
+  return `${tahun}-${bulan}-${hari}`;
+};
 
 type FormState = {
   judul: string;
@@ -96,6 +105,7 @@ interface Props { isBiro: boolean; }
 
 export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
   const [items, setItems] = useState<PengumumanItem[]>([]);
+  const [search, setSearch] = useState('');
   const [filterKategori, setFilterKategori] = useState<'Semua' | KategoriPengumuman>('Semua');
   const [filterTahun, setFilterTahun] = useState('Semua');
   const [modal, setModal] = useState<'form' | 'detail' | 'hapus' | null>(null);
@@ -112,6 +122,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [fileKey, setFileKey] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const tanggalHariIni = getTanggalHariIni();
 
   const refresh = async () => {
     try { setItems(await listManagedAnnouncements()); }
@@ -131,10 +142,14 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
     form.tahunAkademik,
   ].filter(Boolean))), [daftarTahunOtomatis, form.tahunAkademik]);
 
-  const filtered = useMemo(() => items.filter((item) =>
-    (filterTahun === 'Semua' || cocokPeriodeAkademik(item, filterTahun)) &&
-    (!isBiro || filterKategori === 'Semua' || item.kategori === filterKategori),
-  ), [items, filterKategori, filterTahun, isBiro]);
+  const filtered = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    return items.filter((item) =>
+      (filterTahun === 'Semua' || cocokPeriodeAkademik(item, filterTahun)) &&
+      (!isBiro || filterKategori === 'Semua' || item.kategori === filterKategori) &&
+      (!keyword || item.judul.toLowerCase().includes(keyword)),
+    );
+  }, [items, filterKategori, filterTahun, isBiro, search]);
 
   const bukaBuat = () => {
     setSelected(null);
@@ -226,6 +241,31 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
     setError('');
     setIsSaving(true);
     try {
+      const batasTanggalHariIni = getTanggalHariIni();
+      if (form.kategori === 'Beasiswa') {
+        const minMulai =
+          isEditing && selected?.tanggalMulaiPendaftaran && selected.tanggalMulaiPendaftaran < batasTanggalHariIni
+            ? selected.tanggalMulaiPendaftaran
+            : batasTanggalHariIni;
+        if (!form.tanggalMulaiPendaftaran || form.tanggalMulaiPendaftaran < minMulai) {
+          throw new Error('Tanggal mulai pendaftaran tidak boleh melewati tanggal saat ini.');
+        }
+        if (!form.tanggalSelesaiPendaftaran || form.tanggalSelesaiPendaftaran < form.tanggalMulaiPendaftaran) {
+          throw new Error('Tanggal berakhir pendaftaran tidak boleh sebelum tanggal mulai pendaftaran.');
+        }
+        if (!isEditing && form.tanggalSelesaiPendaftaran < batasTanggalHariIni) {
+          throw new Error('Tanggal berakhir pendaftaran tidak boleh melewati tanggal saat ini.');
+        }
+      } else {
+        const minKegiatan =
+          isEditing && selected?.tanggalKegiatan && selected.tanggalKegiatan < batasTanggalHariIni
+            ? selected.tanggalKegiatan
+            : batasTanggalHariIni;
+        if (!form.tanggalKegiatan || form.tanggalKegiatan < minKegiatan) {
+          throw new Error('Tanggal pelaksanaan tidak boleh melewati tanggal saat ini.');
+        }
+      }
+
       const input = {
         judul: form.judul.trim(),
         kategori: form.kategori,
@@ -314,14 +354,38 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
         </button>
       </div>
 
-      {/* Kartu Filter */}
+      {/* Kartu Pencarian & Filter */}
       <div
         style={{ animationDelay: '80ms' }}
         className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-6"
       >
-        <div className={`grid grid-cols-1 ${isBiro ? 'md:grid-cols-2' : 'md:grid-cols-1'} gap-4`}>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div className={isBiro ? 'md:col-span-6' : 'md:col-span-8'}>
+            <label className="block text-xs font-bold text-gray-800 mb-1.5">Cari Nama Pengumuman</label>
+            <div className="relative">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Masukkan nama pengumuman..."
+                className="w-full pl-10 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 transition-colors"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="text-gray-400 hover:text-gray-600 absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                  aria-label="Hapus pencarian"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
           {isBiro && (
-            <div>
+            <div className="md:col-span-3">
               <label className="block text-xs font-bold text-gray-800 mb-1.5">Filter Kategori</label>
               <div className="relative">
                 <select
@@ -338,7 +402,8 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
               </div>
             </div>
           )}
-          <div>
+
+          <div className={isBiro ? 'md:col-span-3' : 'md:col-span-4'}>
             <label className="block text-xs font-bold text-gray-800 mb-1.5">Filter Tahun Akademik</label>
             <div className="relative">
               <select
@@ -364,9 +429,19 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
       >
         {filtered.length === 0 ? (
           <div className="py-12 text-center">
-            <p className="text-xs font-semibold text-gray-500">Belum ada pengumuman untuk ditampilkan</p>
+            <p className="text-xs font-semibold text-gray-500">
+              {items.length === 0
+                ? 'Belum ada pengumuman untuk ditampilkan'
+                : 'Pengumuman tidak ditemukan'}
+            </p>
             <p className="text-[11px] text-gray-400 mt-0.5">
-              Klik tombol <strong>Buat Pengumuman</strong> di pojok kanan atas untuk menambahkan informasi baru.
+              {items.length === 0 ? (
+                <>
+                  Klik tombol <strong>Buat Pengumuman</strong> di pojok kanan atas untuk menambahkan informasi baru.
+                </>
+              ) : (
+                'Coba ubah kata kunci pencarian atau filter yang dipilih.'
+              )}
             </p>
           </div>
         ) : (
@@ -569,6 +644,11 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                       <input
                         required
                         type="date"
+                        min={
+                          isEditing && selected?.tanggalMulaiPendaftaran && selected.tanggalMulaiPendaftaran < tanggalHariIni
+                            ? selected.tanggalMulaiPendaftaran
+                            : tanggalHariIni
+                        }
                         value={form.tanggalMulaiPendaftaran}
                         onChange={(e) => setForm({ ...form, tanggalMulaiPendaftaran: e.target.value })}
                         className={inputFieldClass}
@@ -579,7 +659,12 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                       <input
                         required
                         type="date"
-                        min={form.tanggalMulaiPendaftaran || undefined}
+                        min={
+                          form.tanggalMulaiPendaftaran ||
+                          (isEditing && selected?.tanggalSelesaiPendaftaran && selected.tanggalSelesaiPendaftaran < tanggalHariIni
+                            ? selected.tanggalSelesaiPendaftaran
+                            : tanggalHariIni)
+                        }
                         value={form.tanggalSelesaiPendaftaran}
                         onChange={(e) => setForm({ ...form, tanggalSelesaiPendaftaran: e.target.value })}
                         className={inputFieldClass}
@@ -636,6 +721,11 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                       <input
                         required
                         type="date"
+                        min={
+                          isEditing && selected?.tanggalKegiatan && selected.tanggalKegiatan < tanggalHariIni
+                            ? selected.tanggalKegiatan
+                            : tanggalHariIni
+                        }
                         value={form.tanggalKegiatan}
                         onChange={(e) => setForm({ ...form, tanggalKegiatan: e.target.value })}
                         className={inputFieldClass}

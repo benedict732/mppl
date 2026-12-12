@@ -1,4 +1,4 @@
-import { PERIODE_DEFAULT_AKTIF, ambilIdPeriode } from '../../utils/periodeStorage';
+import { ambilIdPeriode } from '../../utils/periodeStorage';
 import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
 import React, { useEffect, useMemo, useState } from 'react';
 import jsPDF from 'jspdf';
@@ -9,9 +9,13 @@ import {
   GraduationCap,
   Users,
   UserCheck,
+  CheckCircle2,
+  UserX,
+  XCircle,
   CalendarDays,
-  FileCheck2,
-  FileClock,
+  FileText,
+  AlertTriangle,
+  Check,
   Clock,
 } from 'lucide-react';
 import { SidebarBiro } from './components/SidebarBiro';
@@ -55,7 +59,7 @@ const selectFieldClass =
 
 export const Rekapitulasi: React.FC = () => {
   const [jenisRekap, setJenisRekap] = useState<JenisRekap>('beasiswa');
-  const [periodeAktif, setPeriodeAktif] = useState(PERIODE_DEFAULT_AKTIF);
+  const [periodeAktif, setPeriodeAktif] = useState('Semua periode');
 
   const [semuaDokumen, setSemuDokumen] = useState<DokumenItem[]>([]);
   const [daftarPenerima, setDaftarPenerima] = useState<ScholarshipRecipient[]>([]);
@@ -76,18 +80,33 @@ export const Rekapitulasi: React.FC = () => {
       }
     };
 
+    const saatTabAktif = () => {
+      if (document.visibilityState === 'visible') {
+        void muatBeasiswa();
+      }
+    };
+
     void muatDokumen();
     void muatBeasiswa();
 
+    const intervalRealtime = window.setInterval(() => {
+      void muatBeasiswa();
+    }, 5000);
+
     window.addEventListener('storage', muatDokumen);
+    window.addEventListener('storage', muatBeasiswa);
     window.addEventListener('focus', muatDokumen);
     window.addEventListener('focus', muatBeasiswa);
+    document.addEventListener('visibilitychange', saatTabAktif);
     window.addEventListener(EVENT_SCHOLARSHIP_UPDATED, muatBeasiswa);
 
     return () => {
+      window.clearInterval(intervalRealtime);
       window.removeEventListener('storage', muatDokumen);
+      window.removeEventListener('storage', muatBeasiswa);
       window.removeEventListener('focus', muatDokumen);
       window.removeEventListener('focus', muatBeasiswa);
+      document.removeEventListener('visibilitychange', saatTabAktif);
       window.removeEventListener(EVENT_SCHOLARSHIP_UPDATED, muatBeasiswa);
     };
   }, []);
@@ -113,8 +132,8 @@ export const Rekapitulasi: React.FC = () => {
       ])
     ).sort((a, b) => b.localeCompare(a));
 
-    return [...gabungan, 'Semua periode'];
-  }, [semuaDokumen, daftarPenerima, daftarCalon]);
+    return ['Semua periode', ...gabungan];
+  }, [semuaDokumen, daftarPenerima, daftarCalon, periodeDasar]);
 
   // ================= REKAPITULASI ORMAWA =================
   const rekapOrmawa = useMemo(() => {
@@ -129,10 +148,17 @@ export const Rekapitulasi: React.FC = () => {
     const laporanList = dokumenPeriode.filter((d) => d.dokumen === 'Laporan');
 
     const totalKegiatan = proposalList.length;
+    const proposalDisetujui = proposalList.filter(
+      (p) => p.statusBiro === 'Disetujui'
+    ).length;
+    const proposalMenungguRevisi = proposalList.filter(
+      (p) => p.statusBiro === 'Menunggu' || p.statusBiro === 'Revisi'
+    ).length;
     const laporanTerkumpul = laporanList.length;
     const laporanDisetujui = laporanList.filter(
       (l) => l.statusBiro === 'Disetujui'
     ).length;
+    const kegiatanSelesai = laporanDisetujui;
     const menungguVerifikasi = laporanList.filter(
       (l) => l.statusBiro === 'Menunggu' || l.statusBiro === 'Revisi'
     ).length;
@@ -168,6 +194,9 @@ export const Rekapitulasi: React.FC = () => {
 
     return {
       totalKegiatan,
+      kegiatanSelesai,
+      proposalMenungguRevisi,
+      proposalDisetujui,
       laporanTerkumpul,
       laporanDisetujui,
       belumDikumpulkan: belumMengumpulkanList.length,
@@ -184,8 +213,17 @@ export const Rekapitulasi: React.FC = () => {
     );
 
     const calonPeriode = daftarCalon.filter((item) =>
-      item.periode ? cocokkanPeriode(item.periode, periodeAktif, item.periodId) : true
+      item.periode || item.periodId
+        ? cocokkanPeriode(item.periode, periodeAktif, item.periodId)
+        : true
     );
+
+    const calonAktifPeriode = calonPeriode.filter((item) => {
+      const status = String((item as { status?: string }).status || '')
+        .trim()
+        .toLowerCase();
+      return !status || status === 'calon penerima';
+    });
 
     const nimPenerimaUnik = new Set(penerimaPeriode.map((p) => p.nim));
     const penerimaAktifList = penerimaPeriode.filter(
@@ -193,10 +231,30 @@ export const Rekapitulasi: React.FC = () => {
     );
     const nimAktifUnik = new Set(penerimaAktifList.map((p) => p.nim));
 
+    const selesaiList = penerimaPeriode.filter(
+      (p) => String(p.status || '').trim().toLowerCase() === 'selesai'
+    );
+    const nimSelesaiUnik = new Set(selesaiList.map((p) => p.nim));
+
+    const diberhentikanList = penerimaPeriode.filter(
+      (p) => String(p.status || '').trim().toLowerCase() === 'diberhentikan'
+    );
+    const nimDiberhentikanUnik = new Set(diberhentikanList.map((p) => p.nim));
+
+    const tidakLulusList = calonPeriode.filter((item) => {
+      const status = String((item as { status?: string }).status || '')
+        .trim()
+        .toLowerCase();
+      return status === 'tidak lulus';
+    });
+
     const totalPenerima = nimPenerimaUnik.size;
     const totalAktif = nimAktifUnik.size;
-    const totalCalon = calonPeriode.length;
-    const totalPendaftar = totalCalon + totalPenerima;
+    const totalSelesai = nimSelesaiUnik.size;
+    const totalDiberhentikan = nimDiberhentikanUnik.size;
+    const totalTidakLulus = tidakLulusList.length;
+    const totalCalon = calonAktifPeriode.length;
+    const totalPendaftaran = calonAktifPeriode.length + penerimaPeriode.length;
 
     const kategoriUtama = [
       'KIP Kuliah',
@@ -204,8 +262,8 @@ export const Rekapitulasi: React.FC = () => {
       'Program Bantuan Kebanksentralan',
     ];
     const perKategori = kategoriUtama.map((namaBeasiswa) => {
-      const jumlah = penerimaPeriode.filter(
-        (p) => cocokKategoriBeasiswa(p.beasiswa, namaBeasiswa) && p.status === 'Penerima'
+      const jumlah = penerimaPeriode.filter((p) =>
+        cocokKategoriBeasiswa(p.beasiswa, namaBeasiswa)
       ).length;
       return {
         namaBeasiswa,
@@ -217,8 +275,11 @@ export const Rekapitulasi: React.FC = () => {
 
     return {
       totalPenerima,
-      totalPendaftar,
+      totalPendaftaran,
       totalAktif,
+      totalSelesai,
+      totalDiberhentikan,
+      totalTidakLulus,
       totalCalon,
       perKategori: perKategori.map((k) => ({
         ...k,
@@ -306,11 +367,17 @@ export const Rekapitulasi: React.FC = () => {
             'Total Penerima Beasiswa',
             `${rekapBeasiswa.totalPenerima} Mahasiswa`,
           ],
-          ['Total Pendaftar', `${rekapBeasiswa.totalPendaftar} Mahasiswa`],
+          ['Total Pendaftaran', `${rekapBeasiswa.totalPendaftaran} Pendaftaran`],
           [
             'Total Penerima Beasiswa Aktif',
             `${rekapBeasiswa.totalAktif} Mahasiswa`,
           ],
+          ['Total Selesai', `${rekapBeasiswa.totalSelesai} Mahasiswa`],
+          [
+            'Total Diberhentikan',
+            `${rekapBeasiswa.totalDiberhentikan} Mahasiswa`,
+          ],
+          ['Total Tidak Lulus', `${rekapBeasiswa.totalTidakLulus} Pendaftaran`],
         ],
         theme: 'grid',
         headStyles: {
@@ -333,14 +400,14 @@ export const Rekapitulasi: React.FC = () => {
       });
 
       currentY = gambarSubjudul(
-        '2. Penerima Aktif per Kategori Beasiswa',
+        '2. Total Penerima per Kategori Beasiswa',
         getLastY(220)
       );
 
       autoTable(doc, {
         startY: currentY,
         margin: { left: marginX, right: marginX },
-        head: [['Kategori Beasiswa', 'Penerima Aktif']],
+        head: [['Kategori Beasiswa', 'Total Penerima']],
         body: rekapBeasiswa.perKategori.map((k) => [
           k.namaBeasiswa,
           `${k.jumlah} Mahasiswa`,
@@ -364,63 +431,6 @@ export const Rekapitulasi: React.FC = () => {
           1: { cellWidth: 140, halign: 'right', fontStyle: 'bold' },
         },
       });
-
-      currentY = gambarSubjudul(
-        '3. Daftar Penerima Beasiswa',
-        getLastY(330)
-      );
-
-      autoTable(doc, {
-        startY: currentY,
-        margin: { left: marginX, right: marginX },
-        head: [['No', 'NIM', 'Nama Mahasiswa', 'Program Studi', 'Beasiswa', 'Status']],
-        body:
-          rekapBeasiswa.penerimaPeriode.length > 0
-            ? rekapBeasiswa.penerimaPeriode.map((m, idx) => [
-                String(idx + 1),
-                m.nim,
-                m.nama,
-                m.prodi,
-                m.beasiswa,
-                m.status,
-              ])
-            : [
-                [
-                  {
-                    content: `Belum ada data penerima beasiswa untuk tahun akademik ${periodeAktif}.`,
-                    colSpan: 6,
-                    styles: {
-                      halign: 'center',
-                      textColor: [100, 116, 139],
-                      fontStyle: 'italic',
-                      cellPadding: 14,
-                    },
-                  },
-                ],
-              ],
-        theme: 'grid',
-        headStyles: {
-          fillColor: [27, 82, 153],
-          textColor: 255,
-          fontStyle: 'bold',
-          fontSize: 8.5,
-          cellPadding: 7,
-        },
-        bodyStyles: {
-          fontSize: 8.5,
-          textColor: [30, 41, 59],
-          cellPadding: 6.5,
-        },
-        alternateRowStyles: { fillColor: [248, 250, 252] },
-        columnStyles: {
-          0: { cellWidth: 28, halign: 'center' },
-          1: { cellWidth: 72, halign: 'left' },
-          2: { cellWidth: 'auto', halign: 'left' },
-          3: { cellWidth: 105, halign: 'left' },
-          4: { cellWidth: 90, halign: 'left' },
-          5: { cellWidth: 68, halign: 'center' },
-        },
-      });
     } else {
       let currentY = gambarSubjudul('1. Ringkasan Kegiatan & Laporan', 124);
 
@@ -429,10 +439,21 @@ export const Rekapitulasi: React.FC = () => {
         margin: { left: marginX, right: marginX },
         head: [['Metrik', 'Jumlah']],
         body: [
-          ['Total Kegiatan (Proposal)', `${rekapOrmawa.totalKegiatan} Kegiatan`],
-          ['Laporan Terkumpul', `${rekapOrmawa.laporanTerkumpul} Berkas`],
-          ['Belum Dikumpulkan', `${rekapOrmawa.belumDikumpulkan} Kegiatan`],
-          ['Menunggu / Revisi', `${rekapOrmawa.menungguVerifikasi} Berkas`],
+          ['Total Kegiatan', `${rekapOrmawa.totalKegiatan} Kegiatan`],
+          ['Total Kegiatan Selesai', `${rekapOrmawa.kegiatanSelesai} Kegiatan`],
+          [
+            'Proposal Menunggu/Revisi',
+            `${rekapOrmawa.proposalMenungguRevisi} Berkas`,
+          ],
+          ['Proposal Disetujui', `${rekapOrmawa.proposalDisetujui} Berkas`],
+          [
+            'Laporan Kegiatan Menunggu/Revisi',
+            `${rekapOrmawa.menungguVerifikasi} Berkas`,
+          ],
+          [
+            'Laporan Kegiatan Disetujui',
+            `${rekapOrmawa.laporanDisetujui} Berkas`,
+          ],
         ],
         theme: 'grid',
         headStyles: {
@@ -584,9 +605,9 @@ export const Rekapitulasi: React.FC = () => {
       icon: <GraduationCap className="w-5 h-5" />,
     },
     {
-      label: 'Total pendaftar',
-      value: rekapBeasiswa.totalPendaftar,
-      sublabel: `Calon (${rekapBeasiswa.totalCalon}) + Penerima (${rekapBeasiswa.totalPenerima})`,
+      label: 'Total pendaftaran',
+      value: rekapBeasiswa.totalPendaftaran,
+      sublabel: 'Seluruh pengajuan masuk',
       icon: <Users className="w-5 h-5" />,
     },
     {
@@ -595,28 +616,62 @@ export const Rekapitulasi: React.FC = () => {
       sublabel: 'Status: Penerima',
       icon: <UserCheck className="w-5 h-5" />,
     },
+    {
+      label: 'Total selesai',
+      value: rekapBeasiswa.totalSelesai,
+      sublabel: 'Status: Selesai',
+      icon: <CheckCircle2 className="w-5 h-5" />,
+    },
+    {
+      label: 'Total diberhentikan',
+      value: rekapBeasiswa.totalDiberhentikan,
+      sublabel: 'Status: Diberhentikan',
+      icon: <UserX className="w-5 h-5" />,
+    },
+    {
+      label: 'Total tidak lulus',
+      value: rekapBeasiswa.totalTidakLulus,
+      sublabel: 'Status: Tidak Lulus',
+      icon: <XCircle className="w-5 h-5" />,
+    },
   ];
 
   const kpiOrmawa = [
     {
-      label: 'Total kegiatan (Proposal)',
+      label: 'Total Kegiatan',
       value: rekapOrmawa.totalKegiatan,
-      icon: <CalendarDays className="w-4 h-4" />,
+      sublabel: 'Seluruh proposal kegiatan',
+      icon: <CalendarDays className="w-5 h-5" />,
     },
     {
-      label: 'Laporan terkumpul',
-      value: rekapOrmawa.laporanTerkumpul,
-      icon: <FileCheck2 className="w-4 h-4" />,
+      label: 'Total Kegiatan Selesai',
+      value: rekapOrmawa.kegiatanSelesai,
+      sublabel: 'Laporan kegiatan disetujui',
+      icon: <CheckCircle2 className="w-5 h-5" />,
     },
     {
-      label: 'Belum dikumpulkan',
-      value: rekapOrmawa.belumDikumpulkan,
-      icon: <FileClock className="w-4 h-4" />,
+      label: 'Proposal Menunggu/Revisi',
+      value: rekapOrmawa.proposalMenungguRevisi,
+      sublabel: 'Menunggu verifikasi / revisi',
+      icon: <Clock className="w-5 h-5" />,
     },
     {
-      label: 'Menunggu / Revisi',
+      label: 'Proposal Disetujui',
+      value: rekapOrmawa.proposalDisetujui,
+      sublabel: 'Proposal disetujui Biro',
+      icon: <FileText className="w-5 h-5" />,
+    },
+    {
+      label: 'Laporan Kegiatan Menunggu/Revisi',
       value: rekapOrmawa.menungguVerifikasi,
-      icon: <Clock className="w-4 h-4" />,
+      sublabel: 'Menunggu verifikasi / revisi',
+      icon: <AlertTriangle className="w-5 h-5" />,
+    },
+    {
+      label: 'Laporan Kegiatan Disetujui',
+      value: rekapOrmawa.laporanDisetujui,
+      sublabel: 'Laporan disetujui Biro',
+      icon: <Check className="w-5 h-5" />,
     },
   ];
 
@@ -660,7 +715,7 @@ export const Rekapitulasi: React.FC = () => {
             </h1>
             <p className="text-xs text-gray-500 mt-0.5">
               {jenisRekap === 'beasiswa'
-                ? 'Pantau perkembangan data penerima dan pendaftar beasiswa per tahun akademik.'
+                ? 'Pantau perkembangan data penerima dan pendaftaran beasiswa per tahun akademik.'
                 : 'Pantau kegiatan per tahun akademik dan kelengkapan laporan berdasarkan data dokumen.'}
             </p>
           </div>
@@ -755,10 +810,10 @@ export const Rekapitulasi: React.FC = () => {
             >
               <div className="lg:col-span-8 bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm">
                 <h2 className="text-sm font-bold text-gray-900 mb-0.5">
-                  Penerima Aktif per Kategori Beasiswa
+                  Total Penerima per Kategori Beasiswa
                 </h2>
                 <p className="text-[11px] text-gray-400 mb-6">
-                  Berdasarkan data penerima aktif pada tahun akademik {periodeAktif}
+                  Berdasarkan data total penerima pada tahun akademik {periodeAktif}
                 </p>
                 <div className="space-y-5 text-xs">
                   {rekapBeasiswa.perKategori.map((kat) => (
@@ -798,9 +853,9 @@ export const Rekapitulasi: React.FC = () => {
                   </span>
                 </div>
                 <div className="p-4 bg-[#1B5299] text-white rounded-xl flex justify-between items-center shadow-sm">
-                  <span className="text-xs font-semibold text-blue-100">Total pendaftar</span>
+                  <span className="text-xs font-semibold text-blue-100">Total pendaftaran</span>
                   <span className="text-xl font-extrabold">
-                    {rekapBeasiswa.totalPendaftar}
+                    {rekapBeasiswa.totalPendaftaran}
                   </span>
                 </div>
                 <div className="p-4 bg-slate-100 border border-slate-200 text-gray-900 rounded-xl flex justify-between items-center">
@@ -811,96 +866,32 @@ export const Rekapitulasi: React.FC = () => {
                 </div>
               </div>
             </div>
-
-            <div
-              style={{ animationDelay: '420ms' }}
-              className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm"
-            >
-              <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-4">
-                <div>
-                  <h2 className="text-sm font-bold text-gray-900">
-                    Daftar Penerima Beasiswa ({periodeAktif})
-                  </h2>
-                  <p className="text-[11px] text-gray-400 mt-0.5">
-                    Rekapitulasi mahasiswa penerima beasiswa pada periode terpilih
-                  </p>
-                </div>
-                <span className="text-xs border border-gray-200 text-gray-800 font-bold px-3.5 py-1.5 rounded-xl self-start sm:self-auto">
-                  Total Data: <span className="text-[#1B5299]">{rekapBeasiswa.penerimaPeriode.length} Mahasiswa</span>
-                </span>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs whitespace-nowrap">
-                  <thead className="bg-gray-50/90 text-gray-500 font-semibold uppercase text-[10px] tracking-wider">
-                    <tr>
-                      <th className="p-3.5 rounded-l-xl">NIM</th>
-                      <th className="p-3.5">NAMA</th>
-                      <th className="p-3.5">BEASISWA</th>
-                      <th className="p-3.5 text-center rounded-r-xl">STATUS</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {rekapBeasiswa.penerimaPeriode.length > 0 ? (
-                      rekapBeasiswa.penerimaPeriode.map((mhs) => (
-                        <tr key={mhs.id}>
-                          <td className="p-3.5 font-mono text-gray-600 font-semibold">
-                            {mhs.nim}
-                          </td>
-                          <td className="p-3.5 font-bold text-gray-900">
-                            {mhs.nama}
-                          </td>
-                          <td className="p-3.5">
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700">
-                              {mhs.beasiswa}
-                            </span>
-                          </td>
-                          <td className="p-3.5 text-center">
-                            <span className="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-semibold">
-                              {mhs.status}
-                            </span>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan={4} className="p-10 text-center">
-                          <p className="text-xs font-semibold text-gray-500">
-                            Belum ada data penerima beasiswa
-                          </p>
-                          <p className="text-[11px] text-gray-400 mt-0.5">
-                            Data penerima beasiswa untuk tahun akademik {periodeAktif} akan ditampilkan di sini.
-                          </p>
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
           </div>
         )}
 
         {/* ================= REKAPITULASI ORMAWA ================= */}
         {jenisRekap === 'ormawa' && (
           <div className="space-y-6 mb-24 shrink-0">
-            {/* 4 KPI Administrasi (Seragam dengan Dashboard) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            {/* 6 KPI Administrasi (Seragam dengan Dashboard) */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {kpiOrmawa.map((item, idx) => (
                 <div
                   key={item.label}
-                  style={{ animationDelay: `${140 + idx * 65}ms` }}
-                  className="animate-card-enter bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-start justify-between gap-2"
+                  style={{ animationDelay: `${140 + idx * 70}ms` }}
+                  className="animate-card-enter bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-start justify-between gap-3"
                 >
                   <div>
-                    <p className="text-[11px] text-gray-500 font-semibold">
+                    <p className="text-xs text-gray-500 font-semibold">
                       {item.label}
                     </p>
-                    <p className="text-2xl font-extrabold mt-1.5 text-gray-900">
+                    <p className="text-3xl font-extrabold mt-2 text-gray-900">
                       {item.value}
                     </p>
+                    <p className="text-[11px] text-gray-400 mt-1.5">
+                      {item.sublabel}
+                    </p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl border border-gray-200 text-gray-500 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl border border-gray-200 text-gray-500 flex items-center justify-center shrink-0">
                     {item.icon}
                   </div>
                 </div>

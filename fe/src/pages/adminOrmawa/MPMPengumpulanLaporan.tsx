@@ -1,4 +1,3 @@
-import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
 import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
 import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -26,8 +25,10 @@ const getNamaFileDokumen = (dokumen: DokumenItem): string =>
   `${dokumen.dokumen}-${dokumen.kegiatan}.pdf`;
 
 export const MPMPengumpulanLaporan: React.FC = () => {
-  const pilihanTahunAkademik = useAcademicPeriods();
-  const [tahunAkademik, setTahunAkademik] = useState(PERIODE_DEFAULT_AKTIF);
+  const periodeDasar = useAcademicPeriods();
+  const [tahunAkademik, setTahunAkademik] = useState('Semua periode');
+  const [filterOrganisasi, setFilterOrganisasi] = useState('Semua');
+  const [filterStatusMPM, setFilterStatusMPM] = useState('Semua');
   const [daftarPengumpulan, setDaftarPengumpulan] = useState<DokumenItem[]>([]);
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -38,12 +39,15 @@ export const MPMPengumpulanLaporan: React.FC = () => {
   const muatDokumen = async () => {
     const semuaDokumen = await listActivityDocuments();
 
-    const dokumenBEMBPM = semuaDokumen.filter(
-      (item) =>
-        item.dokumen === 'Proposal' &&
-        (item.pengirim === 'BEM' || item.pengirim === 'BPM') &&
-        item.jalurPengajuan === 'MELALUI_MPM'
-    );
+    const dokumenBEMBPM = semuaDokumen.filter((item) => {
+      const jenisDokumen = String(item.dokumen || '').trim().toLowerCase();
+      const pengirim = String(item.pengirim || '').trim().toUpperCase();
+      return (
+        jenisDokumen === 'proposal' &&
+        (pengirim === 'BEM' || pengirim === 'BPM') &&
+        item.jalurPengajuan !== 'LANGSUNG_BIRO'
+      );
+    });
 
     setDaftarPengumpulan(dokumenBEMBPM);
   };
@@ -52,12 +56,29 @@ export const MPMPengumpulanLaporan: React.FC = () => {
     void muatDokumen().catch((error) => console.error('Gagal memuat antrean MPM:', error));
 
     const muatSaatFokus = () => { void muatDokumen().catch((error) => console.error('Gagal memuat antrean MPM:', error)); };
+    window.addEventListener('storage', muatSaatFokus);
     window.addEventListener('focus', muatSaatFokus);
 
     return () => {
+      window.removeEventListener('storage', muatSaatFokus);
       window.removeEventListener('focus', muatSaatFokus);
     };
   }, []);
+
+  const pilihanTahunAkademik = useMemo(
+    () => [
+      'Semua periode',
+      ...Array.from(
+        new Set([
+          ...periodeDasar,
+          ...daftarPengumpulan
+            .map((d) => d.tahunAkademik?.trim())
+            .filter((t): t is string => Boolean(t)),
+        ])
+      ),
+    ],
+    [periodeDasar, daftarPengumpulan]
+  );
 
   const handleUnduhFile = (dokumen: DokumenItem) => {
     if (!dokumen.fileUrl) {
@@ -90,7 +111,9 @@ export const MPMPengumpulanLaporan: React.FC = () => {
   const dokumenPeriode = useMemo(
     () =>
       daftarPengumpulan.filter(
-        (item) => cocokPeriodeAkademik(item, tahunAkademik)
+        (item) =>
+          tahunAkademik === 'Semua periode' ||
+          cocokPeriodeAkademik(item, tahunAkademik)
       ),
     [daftarPengumpulan, tahunAkademik]
   );
@@ -112,12 +135,19 @@ export const MPMPengumpulanLaporan: React.FC = () => {
   const filteredList = useMemo(() => {
     const q = search.toLowerCase();
 
-    return dokumenPeriode.filter((item) =>
-      [item.kegiatan, item.pengirim, item.tanggalPengajuan].some((nilai) =>
-        (nilai || '').toLowerCase().includes(q)
-      )
-    );
-  }, [dokumenPeriode, search]);
+    return dokumenPeriode.filter((item) => {
+      const cocokSearch = [item.kegiatan, item.pengirim, item.tanggalPengajuan].some(
+        (nilai) => (nilai || '').toLowerCase().includes(q)
+      );
+      const cocokOrganisasi =
+        filterOrganisasi === 'Semua' ||
+        String(item.pengirim || '').trim().toUpperCase() === filterOrganisasi;
+      const cocokStatus =
+        filterStatusMPM === 'Semua' || item.statusMPM === filterStatusMPM;
+
+      return cocokSearch && cocokOrganisasi && cocokStatus;
+    });
+  }, [dokumenPeriode, search, filterOrganisasi, filterStatusMPM]);
 
   const simpanPemeriksaanMPM = async (
     dokumen: DokumenItem,
@@ -198,16 +228,18 @@ export const MPMPengumpulanLaporan: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 bg-white px-3.5 py-1.5 border border-gray-200/80 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] shrink-0">
-            <span className="text-xs font-bold text-gray-500 shrink-0">Periode:</span>
-            <div className="relative">
+          <div className="flex items-center bg-white pl-3.5 pr-2.5 py-1.5 border border-gray-200/80 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] shrink-0">
+            <span className="text-xs font-bold text-gray-500 leading-none shrink-0">
+              Periode:
+            </span>
+            <div className="relative inline-flex items-center">
               <select
                 value={tahunAkademik}
                 onChange={(e) => {
                   setTahunAkademik(e.target.value);
                   setCurrentPage(1);
                 }}
-                className={`${selectFieldClass} py-1.5 text-xs font-bold`}
+                className="appearance-none bg-transparent py-1.5 pl-3.5 pr-7 text-xs font-bold leading-none text-[#1B5299] outline-none cursor-pointer"
               >
                 {pilihanTahunAkademik.map((tahun) => (
                   <option key={tahun} value={tahun}>
@@ -215,7 +247,7 @@ export const MPMPengumpulanLaporan: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-gray-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#1B5299] absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
         </div>
@@ -287,7 +319,7 @@ export const MPMPengumpulanLaporan: React.FC = () => {
           style={{ animationDelay: '160ms' }}
           className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-20 shrink-0"
         >
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-5">
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-5">
             <div>
               <h2 className="text-sm font-bold text-gray-900">
                 Daftar Proposal BEM/BPM
@@ -297,15 +329,53 @@ export const MPMPengumpulanLaporan: React.FC = () => {
               </p>
             </div>
 
-            <div className="w-full sm:w-80 relative">
-              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama kegiatan atau organisasi..."
-                className="w-full pl-9 pr-4 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 placeholder-gray-400 transition-colors"
-              />
+            <div className="w-full lg:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="w-full sm:w-64 relative">
+                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Cari nama kegiatan..."
+                  className="w-full pl-9 pr-4 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 placeholder-gray-400 transition-colors"
+                />
+              </div>
+
+              <div className="w-full sm:w-44 relative">
+                <select
+                  value={filterOrganisasi}
+                  onChange={(e) => {
+                    setFilterOrganisasi(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className={selectFieldClass}
+                >
+                  <option value="Semua">Semua organisasi</option>
+                  <option value="BEM">BEM</option>
+                  <option value="BPM">BPM</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+
+              <div className="w-full sm:w-44 relative">
+                <select
+                  value={filterStatusMPM}
+                  onChange={(e) => {
+                    setFilterStatusMPM(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className={selectFieldClass}
+                >
+                  <option value="Semua">Semua status</option>
+                  <option value="Menunggu">Menunggu</option>
+                  <option value="Revisi">Revisi</option>
+                  <option value="Diteruskan">Diteruskan</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
           </div>
 

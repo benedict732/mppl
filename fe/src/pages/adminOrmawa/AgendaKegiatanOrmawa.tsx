@@ -1,6 +1,7 @@
 import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
 import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Search,
   ChevronDown,
@@ -9,12 +10,18 @@ import {
   CheckCircle2,
   X,
   FileText,
+  Upload,
+  FilePenLine,
+  Lock,
 } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import type { AgendaKegiatan, DokumenItem, RolePengirim } from '../../types/dokumen';
 import { listActivityAgendas, listActivityDocuments, updateDocumentAgendaStatus } from '../../services/backend/documentService';
 
 type StatusLaporan = 'Belum Dikirim' | 'Menunggu' | 'Revisi' | 'Disetujui' | 'Ditolak';
+
+const SUBPATH_PENGUMPULAN_KEGIATAN = 'pengumpulan';
+const SUBPATH_REVISI_DOKUMEN = 'revisi';
 
 const getRoleAktif = (): RolePengirim => {
   const prefix = window.location.pathname.split('/')[1];
@@ -78,6 +85,8 @@ const selectFieldClass =
   'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors';
 
 export const AgendaKegiatanOrmawa: React.FC = () => {
+  const navigate = useNavigate();
+  const prefix = window.location.pathname.split('/')[1] || 'ormawa';
   const roleAktif = getRoleAktif();
   const [daftarAgenda, setDaftarAgenda] = useState<AgendaKegiatan[]>([]);
   const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
@@ -110,7 +119,7 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
     return Array.from(new Set([...periodeOtomatis, ...tahunDariAgenda])).sort((a, b) =>
       b.localeCompare(a)
     );
-  }, [daftarAgenda]);
+  }, [daftarAgenda, periodeOtomatis]);
 
   const dokumenById = useMemo(
     () => new Map(daftarDokumen.map((dokumen) => [dokumen.id, dokumen])),
@@ -148,17 +157,17 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
     pencarian,
   ]);
 
-  const hitungBelumSelesai = daftarAgenda.filter(
+  const hitungBelumSelesai = agendaTerfilter.filter(
     (agenda) => agenda.statusKegiatan === 'Belum Selesai'
   ).length;
-  const hitungSelesai = daftarAgenda.filter(
+  const hitungSelesai = agendaTerfilter.filter(
     (agenda) => agenda.statusKegiatan === 'Selesai'
   ).length;
 
   const kartuStatistik = [
     {
       label: 'Total Kegiatan',
-      value: daftarAgenda.length,
+      value: agendaTerfilter.length,
       icon: <CalendarDays className="w-5 h-5" />,
     },
     {
@@ -202,48 +211,66 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
     );
   };
 
-  const renderDokumen = (judul: string, dokumen?: DokumenItem) => (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="min-w-0 flex items-start gap-3">
-          <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#1B5299] shrink-0 mt-0.5">
-            <FileText className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-xs font-bold text-gray-900">{judul}</h3>
-            {dokumen ? (
-              <>
-                <p className="text-xs text-gray-700 mt-1 break-all">{namaFileDokumen(dokumen)}</p>
-                <p className="text-[11px] text-gray-500 mt-1">
-                  Versi {dokumen.versiAktif} · Status Biro: {dokumen.statusBiro}
-                </p>
-                {dokumen.catatanBiro && (
-                  <p className="text-[11px] text-gray-600 mt-2">
-                    Catatan Biro: {dokumen.catatanBiro}
+  const handleKeKirimLaporan = (agenda: AgendaKegiatan) => {
+    if (agenda.statusKegiatan !== 'Selesai' || agenda.terkunci) return;
+    setAgendaTerpilih(null);
+    navigate(`/${prefix}/${SUBPATH_PENGUMPULAN_KEGIATAN}?jenis=Laporan&agendaId=${encodeURIComponent(agenda.id)}`);
+  };
+
+  const handleKeRevisiDokumen = (dokumen: DokumenItem) => {
+    setAgendaTerpilih(null);
+    navigate(`/${prefix}/${SUBPATH_REVISI_DOKUMEN}?docId=${encodeURIComponent(String(dokumen.id))}`);
+  };
+
+  const renderDokumen = (judul: string, dokumen?: DokumenItem, agenda?: AgendaKegiatan) => {
+    const adalahLaporan = judul === 'Laporan Kegiatan';
+
+    return (
+      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="min-w-0 flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#1B5299] shrink-0 mt-0.5">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-xs font-bold text-gray-900">{judul}</h3>
+              {dokumen ? (
+                <>
+                  <p className="text-xs text-gray-700 mt-1 break-all">{namaFileDokumen(dokumen)}</p>
+                  <p className="text-[11px] text-gray-500 mt-1">
+                    Versi {dokumen.versiAktif} · Status Biro: {dokumen.statusBiro}
                   </p>
-                )}
-              </>
-            ) : (
-              <p className="text-xs text-gray-500 mt-1">
-                {judul === 'Laporan Kegiatan'
-                  ? 'Laporan belum dikirim.'
-                  : 'Data proposal tidak ditemukan.'}
-              </p>
-            )}
+                  {dokumen.catatanBiro && (
+                    <p className="text-[11px] text-gray-600 mt-2">
+                      Catatan Biro: {dokumen.catatanBiro}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs text-gray-500 mt-1">
+                  {adalahLaporan
+                    ? agenda?.statusKegiatan === 'Selesai'
+                      ? 'Kegiatan sudah selesai, laporan kegiatan belum dikirim.'
+                      : 'Laporan terkunci. Selesaikan kegiatan terlebih dahulu sebelum mengirim laporan.'
+                    : 'Data proposal tidak ditemukan.'}
+                </p>
+              )}
+            </div>
           </div>
+
+          {dokumen && (
+            <button
+              type="button"
+              onClick={() => bukaFile(dokumen)}
+              className="shrink-0 px-3.5 py-2 rounded-xl bg-[#1B5299] hover:bg-[#143E75] text-white text-xs font-semibold cursor-pointer shadow-sm transition"
+            >
+              Lihat file
+            </button>
+          )}
         </div>
-        {dokumen && (
-          <button
-            type="button"
-            onClick={() => bukaFile(dokumen)}
-            className="shrink-0 px-3.5 py-2 rounded-xl bg-[#1B5299] text-white text-xs font-semibold cursor-pointer shadow-sm"
-          >
-            Lihat file
-          </button>
-        )}
       </div>
-    </div>
-  );
+    );
+  };
 
   const proposalTerpilih = agendaTerpilih
     ? dokumenById.get(agendaTerpilih.proposalDokumenId)
@@ -251,6 +278,16 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
   const laporanTerpilih = agendaTerpilih?.laporanDokumenId
     ? dokumenById.get(agendaTerpilih.laporanDokumenId)
     : undefined;
+
+  const kegiatanSudahSelesai = agendaTerpilih?.statusKegiatan === 'Selesai';
+  const laporanBelumTerkirim = Boolean(agendaTerpilih && !laporanTerpilih && !agendaTerpilih.terkunci);
+  const laporanPerluRevisi = Boolean(
+    agendaTerpilih &&
+      laporanTerpilih &&
+      !laporanTerpilih.terkunci &&
+      !agendaTerpilih.terkunci &&
+      laporanTerpilih.statusBiro === 'Revisi'
+  );
 
   return (
     <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
@@ -619,11 +656,51 @@ export const AgendaKegiatanOrmawa: React.FC = () => {
               </div>
 
               <div className="border-t border-gray-200/80 pt-5 space-y-3">
-                {renderDokumen('Proposal yang Disetujui Biro', proposalTerpilih)}
-                {renderDokumen('Laporan Kegiatan', laporanTerpilih)}
+                {renderDokumen('Proposal yang Disetujui Biro', proposalTerpilih, agendaTerpilih)}
+                {renderDokumen('Laporan Kegiatan', laporanTerpilih, agendaTerpilih)}
               </div>
 
-              <div className="flex justify-end pt-4 mt-6 border-t border-gray-200/80">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-4 mt-6 border-t border-gray-200/80">
+                {laporanBelumTerkirim && (
+                  <button
+                    type="button"
+                    disabled={!kegiatanSudahSelesai}
+                    onClick={() => handleKeKirimLaporan(agendaTerpilih)}
+                    title={
+                      kegiatanSudahSelesai
+                        ? 'Kirim laporan kegiatan'
+                        : 'Terkunci: selesaikan kegiatan terlebih dahulu'
+                    }
+                    className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition ${
+                      kegiatanSudahSelesai
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                        : 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                    }`}
+                  >
+                    {kegiatanSudahSelesai ? (
+                      <Upload className="w-3.5 h-3.5" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {kegiatanSudahSelesai
+                        ? 'Kirim Laporan Kegiatan'
+                        : 'Kirim Laporan (Terkunci)'}
+                    </span>
+                  </button>
+                )}
+
+                {laporanPerluRevisi && laporanTerpilih && (
+                  <button
+                    type="button"
+                    onClick={() => handleKeRevisiDokumen(laporanTerpilih)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold cursor-pointer shadow-sm transition"
+                  >
+                    <FilePenLine className="w-3.5 h-3.5" />
+                    <span>Revisi Laporan</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setAgendaTerpilih(null)}

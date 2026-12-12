@@ -1,5 +1,5 @@
-import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
 import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
+import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -7,29 +7,116 @@ import {
   UserCheck,
   UserX,
   Calendar,
-  FileText,
-  CheckCircle2,
   Clock,
+  FileText,
+  FileCheck,
+  CheckCircle2,
   RotateCcw,
   XCircle,
 } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import { type RingkasanOrmawaDashboard } from '../../utils/dashboardStorage';
 import { getOrmawaDashboardSummary } from '../../services/backend/dashboardService';
+import { listActivityAgendas, listActivityDocuments } from '../../services/backend/documentService';
 import { EVENT_ANGGOTA_UPDATED } from '../../utils/anggotaStorage';
 import { endSession } from '../../utils/authStorage';
+import type { AgendaKegiatan, DokumenItem } from '../../types/dokumen';
 
-const ringkasanKosong: RingkasanOrmawaDashboard = {
+const SEMUA_PERIODE = 'Semua Periode';
+
+type RincianStatistikDashboard = {
+  totalAnggota: number;
+  anggotaAktif: number;
+  anggotaTidakAktif: number;
+  totalKegiatan: number;
+  kegiatanBelumSelesai: number;
+  kegiatanSelesai: number;
+  totalProposal: number;
+  totalLaporanKegiatan: number;
+  proposalMenungguRevisi: number;
+  proposalDisetujui: number;
+  proposalDitolak: number;
+  laporanMenungguRevisi: number;
+  laporanDisetujui: number;
+  totalDokumen: number;
+};
+
+const rincianKosong: RincianStatistikDashboard = {
   totalAnggota: 0,
   anggotaAktif: 0,
   anggotaTidakAktif: 0,
-  totalAgenda: 0,
+  totalKegiatan: 0,
+  kegiatanBelumSelesai: 0,
   kegiatanSelesai: 0,
-  totalProposalLaporan: 0,
-  dokumenDisetujui: 0,
-  dokumenMenunggu: 0,
-  dokumenRevisi: 0,
-  dokumenDitolak: 0,
+  totalProposal: 0,
+  totalLaporanKegiatan: 0,
+  proposalMenungguRevisi: 0,
+  proposalDisetujui: 0,
+  proposalDitolak: 0,
+  laporanMenungguRevisi: 0,
+  laporanDisetujui: 0,
+  totalDokumen: 0,
+};
+
+const hitungRincian = (
+  roleStorage: 'BEM' | 'BPM' | 'MPM',
+  periode: string,
+  ringkasanPeriode: RingkasanOrmawaDashboard,
+  semuaAgenda: AgendaKegiatan[],
+  semuaDokumen: DokumenItem[]
+): RincianStatistikDashboard => {
+  const isSemuaPeriode = periode === SEMUA_PERIODE;
+
+  const agendaRole = semuaAgenda.filter(
+    (agenda) =>
+      agenda.pengirim === roleStorage &&
+      (isSemuaPeriode || cocokPeriodeAkademik(agenda, periode))
+  );
+
+  const dokumenRole = semuaDokumen.filter(
+    (dok) =>
+      dok.pengirim === roleStorage &&
+      (isSemuaPeriode || cocokPeriodeAkademik(dok, periode))
+  );
+
+  const proposals = dokumenRole.filter((dok) => dok.dokumen !== 'Laporan');
+  const laporans = dokumenRole.filter((dok) => dok.dokumen === 'Laporan');
+
+  const proposalMenungguRevisi = proposals.filter((dok) => {
+    const status = dok.statusBiro === 'Belum Dikirim' ? dok.statusMPM : dok.statusBiro;
+    return status === 'Menunggu' || status === 'Revisi' || dok.statusBiro === 'Revisi';
+  }).length;
+
+  const proposalDisetujui = proposals.filter((dok) => dok.statusBiro === 'Disetujui').length;
+  const proposalDitolak = proposals.filter((dok) => dok.statusBiro === 'Ditolak').length;
+
+  const laporanMenungguRevisi = laporans.filter(
+    (dok) => dok.statusBiro === 'Menunggu' || dok.statusBiro === 'Revisi' || dok.statusBiro === 'Belum Dikirim'
+  ).length;
+  const laporanDisetujui = laporans.filter((dok) => dok.statusBiro === 'Disetujui').length;
+
+  const totalKegiatan = isSemuaPeriode ? agendaRole.length : ringkasanPeriode.totalAgenda;
+  const kegiatanSelesai = isSemuaPeriode
+    ? agendaRole.filter((a) => a.statusKegiatan === 'Selesai').length
+    : ringkasanPeriode.kegiatanSelesai;
+  const kegiatanBelumSelesai = Math.max(totalKegiatan - kegiatanSelesai, 0);
+
+  return {
+    totalAnggota: ringkasanPeriode.totalAnggota,
+    anggotaAktif: ringkasanPeriode.anggotaAktif,
+    anggotaTidakAktif: ringkasanPeriode.anggotaTidakAktif,
+    totalKegiatan,
+    kegiatanBelumSelesai,
+    kegiatanSelesai,
+    totalProposal: proposals.length,
+    totalLaporanKegiatan: laporans.length,
+    proposalMenungguRevisi,
+    proposalDisetujui,
+    proposalDitolak,
+    laporanMenungguRevisi,
+    laporanDisetujui,
+    totalDokumen: dokumenRole.length,
+  };
 };
 
 const DashboardOrmawa: React.FC = () => {
@@ -54,28 +141,66 @@ const DashboardOrmawa: React.FC = () => {
       : `${prefix}/data-anggota-mpm`;
 
   const daftarPeriode = useAcademicPeriods();
-  const [periodeDraft, setPeriodeDraft] = useState(PERIODE_DEFAULT_AKTIF);
-  const [periodeAktif, setPeriodeAktif] = useState(PERIODE_DEFAULT_AKTIF);
+  const pilihanPeriode = React.useMemo(() => {
+    const unik = Array.from(new Set([SEMUA_PERIODE, ...daftarPeriode]));
+    return unik;
+  }, [daftarPeriode]);
 
-  const [ringkasan, setRingkasan] = useState<RingkasanOrmawaDashboard>(ringkasanKosong);
-
-  useEffect(() => {
-    if (daftarPeriode.length === 0) return;
-    if (!daftarPeriode.includes(periodeDraft)) setPeriodeDraft(daftarPeriode[0]);
-    if (!daftarPeriode.includes(periodeAktif)) setPeriodeAktif(daftarPeriode[0]);
-  }, [daftarPeriode, periodeDraft, periodeAktif]);
+  const [periodeAktif, setPeriodeAktif] = useState(SEMUA_PERIODE);
+  const [rincian, setRincian] = useState<RincianStatistikDashboard>(rincianKosong);
 
   // State untuk Pop-up Konfirmasi Logout
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const muatRingkasan = useCallback(async () => {
     try {
-      const data = await getOrmawaDashboardSummary(roleStorage, periodeAktif);
-      setRingkasan(data);
+      const [agendas, documents] = await Promise.all([
+        listActivityAgendas(),
+        listActivityDocuments(),
+      ]);
+
+      if (periodeAktif === SEMUA_PERIODE) {
+        const periodeList = daftarPeriode.length > 0 ? daftarPeriode : [''];
+        const ringkasanPerPeriode = await Promise.all(
+          periodeList.map((p) => getOrmawaDashboardSummary(roleStorage, p))
+        );
+
+        const sumberAnggota =
+          [...ringkasanPerPeriode]
+            .reverse()
+            .find((item) => item.totalAnggota > 0 || item.anggotaAktif > 0 || item.anggotaTidakAktif > 0) ??
+          ringkasanPerPeriode[0];
+
+        const gabunganAnggota: RingkasanOrmawaDashboard = {
+          totalAnggota: sumberAnggota?.totalAnggota ?? 0,
+          anggotaAktif: sumberAnggota?.anggotaAktif ?? 0,
+          anggotaTidakAktif: sumberAnggota?.anggotaTidakAktif ?? 0,
+          totalAgenda: ringkasanPerPeriode.reduce((acc, item) => acc + item.totalAgenda, 0),
+          kegiatanSelesai: ringkasanPerPeriode.reduce((acc, item) => acc + item.kegiatanSelesai, 0),
+          totalProposalLaporan: ringkasanPerPeriode.reduce(
+            (acc, item) => acc + item.totalProposalLaporan,
+            0
+          ),
+          dokumenDisetujui: ringkasanPerPeriode.reduce(
+            (acc, item) => acc + item.dokumenDisetujui,
+            0
+          ),
+          dokumenMenunggu: ringkasanPerPeriode.reduce((acc, item) => acc + item.dokumenMenunggu, 0),
+          dokumenRevisi: ringkasanPerPeriode.reduce((acc, item) => acc + item.dokumenRevisi, 0),
+          dokumenDitolak: ringkasanPerPeriode.reduce((acc, item) => acc + item.dokumenDitolak, 0),
+        };
+
+        setRincian(
+          hitungRincian(roleStorage, SEMUA_PERIODE, gabunganAnggota, agendas, documents)
+        );
+      } else {
+        const data = await getOrmawaDashboardSummary(roleStorage, periodeAktif);
+        setRincian(hitungRincian(roleStorage, periodeAktif, data, agendas, documents));
+      }
     } catch (error) {
       console.error('Gagal memuat ringkasan dasbor Ormawa:', error);
     }
-  }, [roleStorage, periodeAktif]);
+  }, [roleStorage, periodeAktif, daftarPeriode]);
 
   useEffect(() => {
     void muatRingkasan();
@@ -105,80 +230,101 @@ const DashboardOrmawa: React.FC = () => {
 
   const kpiUtama = [
     {
-      label: 'Total Seluruh Anggota',
-      value: ringkasan.totalAnggota,
+      label: 'Total Anggota',
+      value: rincian.totalAnggota,
       href: menuAnggotaPath,
       icon: <Users className="w-5 h-5" />,
     },
     {
-      label: 'Kegiatan',
-      value: ringkasan.totalAgenda,
+      label: 'Total Kegiatan',
+      value: rincian.totalKegiatan,
       href: `${prefix}/agenda-kegiatan`,
       icon: <Calendar className="w-5 h-5" />,
     },
     {
-      label: 'Proposal & Laporan Disetujui',
-      value: ringkasan.dokumenDisetujui,
+      label: 'Total Proposal',
+      value: rincian.totalProposal,
       href: `${prefix}/proposal`,
-      icon: <CheckCircle2 className="w-5 h-5" />,
+      icon: <FileText className="w-5 h-5" />,
+    },
+    {
+      label: 'Total Laporan Kegiatan',
+      value: rincian.totalLaporanKegiatan,
+      href: `${prefix}/laporan-kegiatan`,
+      icon: <FileCheck className="w-5 h-5" />,
     },
   ];
 
-  const kpiKeanggotaanDokumen = [
+  const cardKeanggotaan = [
     {
-      label: 'Anggota Aktif',
-      value: ringkasan.anggotaAktif,
-      href: menuAnggotaPath,
-      icon: <UserCheck className="w-4 h-4" />,
+      badge: 'Anggota Aktif',
+      value: rincian.anggotaAktif,
+      deskripsi: 'Pengurus & anggota aktif terdaftar',
+      icon: UserCheck,
     },
     {
-      label: 'Anggota Tidak Aktif',
-      value: ringkasan.anggotaTidakAktif,
-      href: menuAnggotaPath,
-      icon: <UserX className="w-4 h-4" />,
-    },
-    {
-      label: 'Proposal & Laporan Kegiatan',
-      value: ringkasan.totalProposalLaporan,
-      href: `${prefix}/proposal`,
-      icon: <FileText className="w-4 h-4" />,
-    },
-    {
-      label: 'Kegiatan Selesai',
-      value: ringkasan.kegiatanSelesai,
-      href: `${prefix}/agenda-kegiatan`,
-      icon: <CheckCircle2 className="w-4 h-4" />,
+      badge: 'Anggota Tidak Aktif',
+      value: rincian.anggotaTidakAktif,
+      deskripsi: 'Anggota non-aktif / demisioner',
+      icon: UserX,
     },
   ];
 
-  const statusDokumen = [
+  const cardKegiatan = [
     {
-      label: 'Menunggu',
-      deskripsi: 'Sedang menunggu pemeriksaan',
-      value: ringkasan.dokumenMenunggu,
+      badge: 'Kegiatan Belum Selesai',
+      value: rincian.kegiatanBelumSelesai,
+      deskripsi: 'Kegiatan terjadwal & berjalan',
       icon: Clock,
     },
     {
-      label: 'Disetujui',
-      deskripsi: 'Dokumen telah disetujui',
-      value: ringkasan.dokumenDisetujui,
+      badge: 'Kegiatan Selesai',
+      value: rincian.kegiatanSelesai,
+      deskripsi: 'Kegiatan telah terlaksana',
       icon: CheckCircle2,
-    },
-    {
-      label: 'Revisi',
-      deskripsi: 'Perlu perbaikan dokumen',
-      value: ringkasan.dokumenRevisi,
-      icon: RotateCcw,
-    },
-    {
-      label: 'Ditolak',
-      deskripsi: 'Dokumen tidak disetujui',
-      value: ringkasan.dokumenDitolak,
-      icon: XCircle,
     },
   ];
 
-  const maxAnggota = Math.max(ringkasan.anggotaAktif, ringkasan.anggotaTidakAktif, 1);
+  const cardProposalLaporan = [
+    {
+      label: 'Proposal Menunggu/Revisi',
+      deskripsi: 'Proposal menunggu diperiksa atau revisi',
+      value: rincian.proposalMenungguRevisi,
+      totalBasis: rincian.totalProposal,
+      icon: RotateCcw,
+    },
+    {
+      label: 'Proposal Disetujui',
+      deskripsi: 'Proposal yang telah disetujui',
+      value: rincian.proposalDisetujui,
+      totalBasis: rincian.totalProposal,
+      icon: CheckCircle2,
+    },
+    {
+      label: 'Proposal Ditolak',
+      deskripsi: 'Proposal yang tidak disetujui',
+      value: rincian.proposalDitolak,
+      totalBasis: rincian.totalProposal,
+      icon: XCircle,
+    },
+    {
+      label: 'Laporan Kegiatan Menunggu/Revisi',
+      deskripsi: 'Laporan menunggu diperiksa atau revisi',
+      value: rincian.laporanMenungguRevisi,
+      totalBasis: rincian.totalLaporanKegiatan,
+      icon: Clock,
+    },
+    {
+      label: 'Laporan Kegiatan Disetujui',
+      deskripsi: 'Laporan kegiatan yang telah disetujui',
+      value: rincian.laporanDisetujui,
+      totalBasis: rincian.totalLaporanKegiatan,
+      icon: FileCheck,
+    },
+  ];
+
+  const labelPeriodeTeks =
+    periodeAktif === SEMUA_PERIODE ? 'semua periode' : `periode ${periodeAktif}`;
 
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800">
@@ -259,29 +405,22 @@ const DashboardOrmawa: React.FC = () => {
                 </label>
                 <select
                   id="periode-dashboard-ormawa"
-                  value={periodeDraft}
-                  onChange={(e) => setPeriodeDraft(e.target.value)}
+                  value={periodeAktif}
+                  onChange={(e) => setPeriodeAktif(e.target.value)}
                   className="bg-transparent text-xs font-bold text-white outline-none cursor-pointer [&>option]:text-gray-900"
                 >
-                  {daftarPeriode.map((periode) => (
+                  {pilihanPeriode.map((periode) => (
                     <option key={periode} value={periode}>
                       {periode}
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  onClick={() => setPeriodeAktif(periodeDraft)}
-                  className="ml-1 px-3 py-1 bg-white/20 hover:bg-white/30 text-white rounded-lg text-[11px] font-bold cursor-pointer transition"
-                >
-                  Terapkan
-                </button>
               </div>
             </div>
           </div>
 
-          {/* Baris 1: 3 KPI Utama */}
-          <div key={`kpi-utama-${periodeAktif}`} className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+          {/* 4 Card Ringkasan Utama */}
+          <div key={`kpi-utama-${periodeAktif}`} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
             {kpiUtama.map((item, idx) => (
               <Link
                 key={item.label}
@@ -311,41 +450,10 @@ const DashboardOrmawa: React.FC = () => {
             ))}
           </div>
 
-          {/* Baris 2: 4 KPI Ringkasan Anggota & Dokumen */}
-          <div key={`kpi-sub-${periodeAktif}`} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-            {kpiKeanggotaanDokumen.map((item, idx) => (
-              <Link
-                key={item.label}
-                to={item.href}
-                style={{ animationDelay: `${330 + idx * 65}ms` }}
-                className="animate-card-enter group bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm hover:border-[#1B5299] hover:ring-4 hover:ring-[#1B5299]/10 hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-between"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[11px] text-gray-500 group-hover:text-gray-800 font-semibold transition-colors">
-                      {item.label}
-                    </p>
-                    <p className="text-2xl font-extrabold mt-1.5 text-gray-900 group-hover:text-[#1B5299] transition-colors">
-                      {item.value}
-                    </p>
-                  </div>
-                  <div className="w-9 h-9 rounded-xl border border-gray-200 text-gray-500 group-hover:border-[#1B5299] group-hover:text-[#1B5299] flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300">
-                    {item.icon}
-                  </div>
-                </div>
-                <div className="flex items-center justify-end text-[11px] mt-2.5">
-                  <span className="text-[#1B5299] font-bold opacity-0 translate-x-[-6px] group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300">
-                    Detail →
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-
-          {/* Section: Keanggotaan & Kegiatan */}
+          {/* Statistik Keanggotaan & Statistik Kegiatan */}
           <div key={`statistik-atas-${periodeAktif}`} className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
             <section
-              style={{ animationDelay: '580ms' }}
+              style={{ animationDelay: '400ms' }}
               className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between"
             >
               <div>
@@ -353,44 +461,37 @@ const DashboardOrmawa: React.FC = () => {
                   <div>
                     <h3 className="text-sm font-bold text-gray-900">Statistik Keanggotaan {role}</h3>
                     <p className="text-[11px] text-gray-400 mt-0.5">
-                      Perbandingan anggota aktif dan tidak aktif pada periode {periodeAktif}.
+                      Perbandingan anggota aktif dan tidak aktif pada {labelPeriodeTeks}.
                     </p>
                   </div>
                   <Link
                     to={menuAnggotaPath}
                     className="text-xs border border-gray-200 hover:border-[#1B5299] text-gray-700 hover:text-[#1B5299] font-bold px-3.5 py-1.5 rounded-xl transition self-start sm:self-auto"
                   >
-                    Total: {ringkasan.totalAnggota} anggota
+                    Total Anggota: {rincian.totalAnggota}
                   </Link>
                 </div>
 
-                <div className="space-y-4">
-                  {[
-                    {
-                      label: 'Anggota Aktif',
-                      value: ringkasan.anggotaAktif,
-                      barClass: 'bg-emerald-600 group-hover:bg-[#1B5299]',
-                    },
-                    {
-                      label: 'Anggota Tidak Aktif',
-                      value: ringkasan.anggotaTidakAktif,
-                      barClass: 'bg-rose-500 group-hover:bg-[#1B5299]',
-                    },
-                  ].map((item) => {
-                    const persentase = Math.round((item.value / maxAnggota) * 100);
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {cardKeanggotaan.map((item) => {
+                    const Icon = item.icon;
                     return (
-                      <div key={item.label} className="group">
-                        <div className="flex justify-between text-xs font-semibold mb-1.5">
-                          <span className="text-gray-700">{item.label}</span>
-                          <span className="font-extrabold text-gray-900">{item.value}</span>
+                      <Link
+                        key={item.badge}
+                        to={menuAnggotaPath}
+                        className="group rounded-xl border border-gray-200/80 bg-white hover:border-[#1B5299] hover:ring-4 hover:ring-[#1B5299]/10 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-4 flex flex-col justify-between"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700 group-hover:border-[#1B5299] group-hover:text-[#1B5299] transition-colors">
+                            {item.badge}
+                          </span>
+                          <Icon className="w-4 h-4 text-gray-400 group-hover:text-[#1B5299] transition-colors" />
                         </div>
-                        <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-700 ease-out ${item.barClass}`}
-                            style={{ width: `${persentase}%` }}
-                          />
-                        </div>
-                      </div>
+                        <p className="text-3xl font-extrabold text-gray-900 group-hover:text-[#1B5299] mt-3 transition-colors">
+                          {item.value}
+                        </p>
+                        <p className="text-[11px] text-gray-400 mt-1">{item.deskripsi}</p>
+                      </Link>
                     );
                   })}
                 </div>
@@ -403,7 +504,7 @@ const DashboardOrmawa: React.FC = () => {
             </section>
 
             <section
-              style={{ animationDelay: '650ms' }}
+              style={{ animationDelay: '470ms' }}
               className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between"
             >
               <div>
@@ -411,101 +512,97 @@ const DashboardOrmawa: React.FC = () => {
                   <div>
                     <h3 className="text-sm font-bold text-gray-900">Statistik Kegiatan</h3>
                     <p className="text-[11px] text-gray-400 mt-0.5">
-                      Ringkasan kegiatan dan status penyelesaiannya pada periode {periodeAktif}.
+                      Ringkasan kegiatan dan status penyelesaiannya pada {labelPeriodeTeks}.
                     </p>
                   </div>
                   <Link
                     to={`${prefix}/agenda-kegiatan`}
                     className="text-xs border border-gray-200 hover:border-[#1B5299] text-gray-700 hover:text-[#1B5299] font-bold px-3.5 py-1.5 rounded-xl transition self-start sm:self-auto"
                   >
-                    Lihat kegiatan
+                    Total Kegiatan: {rincian.totalKegiatan}
                   </Link>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Link
-                    to={`${prefix}/agenda-kegiatan`}
-                    className="group rounded-xl border border-gray-200/80 bg-white hover:border-[#1B5299] hover:ring-4 hover:ring-[#1B5299]/10 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-4 flex flex-col justify-between"
-                  >
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700 group-hover:border-[#1B5299] group-hover:text-[#1B5299] self-start transition-colors">
-                      Total Kegiatan
-                    </span>
-                    <p className="text-3xl font-extrabold text-gray-900 group-hover:text-[#1B5299] mt-3 transition-colors">
-                      {ringkasan.totalAgenda}
-                    </p>
-                    <p className="text-[11px] text-gray-400 mt-1">Kegiatan terjadwal &amp; berjalan</p>
-                  </Link>
-
-                  <Link
-                    to={`${prefix}/agenda-kegiatan`}
-                    className="group rounded-xl border border-gray-200/80 bg-white hover:border-[#1B5299] hover:ring-4 hover:ring-[#1B5299]/10 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-4 flex flex-col justify-between"
-                  >
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700 group-hover:border-[#1B5299] group-hover:text-[#1B5299] self-start transition-colors">
-                      Kegiatan Selesai
-                    </span>
-                    <p className="text-3xl font-extrabold text-gray-900 group-hover:text-[#1B5299] mt-3 transition-colors">
-                      {ringkasan.kegiatanSelesai}
-                    </p>
-                    <p className="text-[11px] text-gray-400 mt-1">Kegiatan telah terlaksana</p>
-                  </Link>
+                  {cardKegiatan.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.badge}
+                        to={`${prefix}/agenda-kegiatan`}
+                        className="group rounded-xl border border-gray-200/80 bg-white hover:border-[#1B5299] hover:ring-4 hover:ring-[#1B5299]/10 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-4 flex flex-col justify-between"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700 group-hover:border-[#1B5299] group-hover:text-[#1B5299] transition-colors">
+                            {item.badge}
+                          </span>
+                          <Icon className="w-4 h-4 text-gray-400 group-hover:text-[#1B5299] transition-colors" />
+                        </div>
+                        <p className="text-3xl font-extrabold text-gray-900 group-hover:text-[#1B5299] mt-3 transition-colors">
+                          {item.value}
+                        </p>
+                        <p className="text-[11px] text-gray-400 mt-1">{item.deskripsi}</p>
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
 
               <div className="pt-4 mt-5 border-t border-gray-100 flex justify-between items-center text-xs">
                 <span className="text-gray-500">Tingkat Penyelesaian</span>
                 <strong className="text-gray-900">
-                  {ringkasan.totalAgenda > 0
-                    ? `${Math.round((ringkasan.kegiatanSelesai / ringkasan.totalAgenda) * 100)}%`
+                  {rincian.totalKegiatan > 0
+                    ? `${Math.round((rincian.kegiatanSelesai / rincian.totalKegiatan) * 100)}%`
                     : '0%'}
                 </strong>
               </div>
             </section>
           </div>
 
-          {/* Section: Status Proposal & Laporan Kegiatan */}
+          {/* Statistik Proposal & Laporan Kegiatan */}
           <section
             key={`dokumen-${periodeAktif}`}
-            style={{ animationDelay: '720ms' }}
+            style={{ animationDelay: '540ms' }}
             className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-100 shadow-sm mb-8"
           >
             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-5">
               <div>
                 <h3 className="text-sm font-bold text-gray-900">Statistik Proposal &amp; Laporan Kegiatan</h3>
                 <p className="text-[11px] text-gray-400 mt-0.5">
-                  Rincian status pemeriksaan dokumen pada periode {periodeAktif}.
+                  Rincian status pemeriksaan proposal dan laporan kegiatan pada {labelPeriodeTeks}.
                 </p>
               </div>
               <Link
                 to={`${prefix}/proposal`}
                 className="text-xs border border-gray-200 hover:border-[#1B5299] text-gray-700 hover:text-[#1B5299] font-bold px-3.5 py-1.5 rounded-xl transition self-start sm:self-auto"
               >
-                Total: {ringkasan.totalProposalLaporan} dokumen
+                Total: {rincian.totalDokumen} dokumen
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              {statusDokumen.map((item, idx) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+              {cardProposalLaporan.map((item, idx) => {
                 const Icon = item.icon;
                 const persentase =
-                  ringkasan.totalProposalLaporan > 0
-                    ? Math.round((item.value / ringkasan.totalProposalLaporan) * 100)
+                  item.totalBasis > 0
+                    ? Math.round((item.value / item.totalBasis) * 100)
                     : 0;
 
                 return (
                   <Link
                     key={item.label}
                     to={`${prefix}/proposal`}
-                    style={{ animationDelay: `${780 + idx * 65}ms` }}
+                    style={{ animationDelay: `${600 + idx * 65}ms` }}
                     className="animate-card-enter group rounded-xl border border-gray-200/80 bg-white hover:border-[#1B5299] hover:ring-4 hover:ring-[#1B5299]/10 hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 ease-out p-5 flex flex-col justify-between cursor-pointer"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700 group-hover:border-[#1B5299] group-hover:text-[#1B5299] transition-colors">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold border border-gray-200 text-gray-700 group-hover:border-[#1B5299] group-hover:text-[#1B5299] leading-snug transition-colors">
                           {item.label}
                         </span>
-                        <Icon className="w-4 h-4 text-gray-400 group-hover:text-[#1B5299] transition-colors" />
+                        <Icon className="w-4 h-4 text-gray-400 group-hover:text-[#1B5299] shrink-0 mt-0.5 transition-colors" />
                       </div>
-                      <p className="text-[11px] text-gray-400 group-hover:text-gray-600 mt-1.5 transition-colors">
+                      <p className="text-[11px] text-gray-400 group-hover:text-gray-600 mt-2 transition-colors">
                         {item.deskripsi}
                       </p>
                       <p className="text-3xl font-extrabold text-gray-900 group-hover:text-[#1B5299] mt-3 transition-colors">

@@ -1,8 +1,7 @@
-import { PERIODE_DEFAULT_AKTIF } from '../../utils/periodeStorage';
 import { useAcademicPeriods } from '../../hooks/useAcademicPeriods';
 import { cocokPeriodeAkademik } from '../../utils/periodeStorage';
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, FileCheck2, FileText, X } from 'lucide-react';
+import { ChevronDown, FileCheck2, FileText, Search, X } from 'lucide-react';
 import { SidebarBiro } from './components/SidebarBiro';
 
 import type {
@@ -22,7 +21,8 @@ const textareaFieldClass =
 export const ProposalLaporan: React.FC = () => {
   // State Filter Dropdown berjejer
   const opsiTahunAkademik = useAcademicPeriods();
-  const [tahunAkademik, setTahunAkademik] = useState(PERIODE_DEFAULT_AKTIF);
+  const [search, setSearch] = useState('');
+  const [tahunAkademik, setTahunAkademik] = useState('Semua');
   const [filterOrmawa, setFilterOrmawa] = useState('Semua');
   const [filterJenis, setFilterJenis] = useState('Semua');
   const [filterStatus, setFilterStatus] = useState('Semua');
@@ -121,7 +121,12 @@ export const ProposalLaporan: React.FC = () => {
     document.body.removeChild(link);
   };
 
+  const keyword = search.trim().toLowerCase();
+
   const dokumenTerfilter = daftarDokumen.filter((item) => {
+    const cocokKegiatan =
+      !keyword || item.kegiatan.toLowerCase().includes(keyword);
+
     const cocokTahun =
       tahunAkademik === 'Semua' || cocokPeriodeAkademik(item, tahunAkademik);
 
@@ -134,7 +139,7 @@ export const ProposalLaporan: React.FC = () => {
     const cocokStatus =
       filterStatus === 'Semua' || item.statusBiro === filterStatus;
 
-    return cocokTahun && cocokOrmawa && cocokJenis && cocokStatus;
+    return cocokKegiatan && cocokTahun && cocokOrmawa && cocokJenis && cocokStatus;
   });
 
   return (
@@ -161,7 +166,7 @@ export const ProposalLaporan: React.FC = () => {
 
       {/* ================= AREA KONTEN UTAMA ================= */}
       <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
-        {/* Header Breadcrumb */}
+        {/* Header Breadcrumb & Filter Periode */}
         <div
           style={{ animationDelay: '0ms' }}
           className="animate-card-enter flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 shrink-0"
@@ -177,36 +182,57 @@ export const ProposalLaporan: React.FC = () => {
               Periksa dokumen yang dikirim ormawa dan pantau status pengumpulan.
             </p>
           </div>
+
+          <div className="flex items-center gap-2 bg-white px-3.5 py-2.5 rounded-xl border border-gray-200/80 shadow-sm">
+            <span className="text-xs font-bold text-gray-500">Periode:</span>
+            <select
+              value={tahunAkademik}
+              onChange={(e) => setTahunAkademik(e.target.value)}
+              className="bg-transparent text-xs font-bold text-gray-800 outline-none cursor-pointer"
+            >
+              <option value="Semua">Semua Tahun</option>
+              {opsiTahunAkademik.map((tahun) => (
+                <option key={tahun} value={tahun}>
+                  {tahun}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        {/* Kartu Filter */}
+        {/* Kartu Pencarian & Filter */}
         <div
           style={{ animationDelay: '80ms' }}
           className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-6 shrink-0"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
+            <div className="sm:col-span-2 lg:col-span-5">
               <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
-                Tahun akademik
+                Cari Nama Kegiatan
               </label>
               <div className="relative">
-                <select
-                  value={tahunAkademik}
-                  onChange={(e) => setTahunAkademik(e.target.value)}
-                  className={selectFieldClass}
-                >
-                  <option value="Semua">Semua Tahun</option>
-                  {opsiTahunAkademik.map((tahun) => (
-                    <option key={tahun} value={tahun}>
-                      {tahun}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Masukkan nama kegiatan..."
+                  className="w-full pl-10 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 transition-colors"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    className="text-gray-400 hover:text-gray-600 absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                    aria-label="Hapus pencarian"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
 
-            <div>
+            <div className="lg:col-span-3">
               <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
                 Ormawa
               </label>
@@ -225,7 +251,7 @@ export const ProposalLaporan: React.FC = () => {
               </div>
             </div>
 
-            <div>
+            <div className="lg:col-span-2">
               <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
                 Jenis dokumen
               </label>
@@ -243,7 +269,7 @@ export const ProposalLaporan: React.FC = () => {
               </div>
             </div>
 
-            <div>
+            <div className="lg:col-span-2">
               <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
                 Status
               </label>
@@ -257,7 +283,6 @@ export const ProposalLaporan: React.FC = () => {
                   <option value="Menunggu">Menunggu</option>
                   <option value="Revisi">Revisi</option>
                   <option value="Disetujui">Disetujui</option>
-                  <option value="Diterima">Diterima</option>
                   <option value="Ditolak">Ditolak</option>
                 </select>
                 <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />

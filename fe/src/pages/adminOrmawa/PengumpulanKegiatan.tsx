@@ -28,6 +28,14 @@ import type {
 import { listActivityAgendas, submitProposalOrReport } from '../../services/backend/documentService';
 import { endSession } from '../../utils/authStorage';
 
+const getTanggalHariIni = (): string => {
+  const now = new Date();
+  const tahun = now.getFullYear();
+  const bulan = String(now.getMonth() + 1).padStart(2, '0');
+  const hari = String(now.getDate()).padStart(2, '0');
+  return `${tahun}-${bulan}-${hari}`;
+};
+
 export const PengumpulanKegiatan: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -53,6 +61,7 @@ export const PengumpulanKegiatan: React.FC = () => {
   const jenisDokumenAwal: 'Proposal Kegiatan' | 'Laporan Kegiatan' =
     jenisDariURL === 'Laporan' ? 'Laporan Kegiatan' : 'Proposal Kegiatan';
 
+  const tanggalHariIni = getTanggalHariIni();
   const pilihanTahunAkademik = useAcademicPeriods();
   const [tahunAkademik, setTahunAkademik] = useState(PERIODE_DEFAULT_AKTIF);
   const [jenisDokumen, setJenisDokumen] = useState<'Proposal Kegiatan' | 'Laporan Kegiatan'>(
@@ -60,7 +69,7 @@ export const PengumpulanKegiatan: React.FC = () => {
   );
   const [namaKegiatan, setNamaKegiatan] = useState('Seminar Kepemimpinan Mahasiswa 2026');
   const [lokasi, setLokasi] = useState('Aula utama kampus');
-  const [tanggal, setTanggal] = useState('2026-11-12');
+  const [tanggal, setTanggal] = useState(tanggalHariIni);
   const [waktuMulai, setWaktuMulai] = useState('08:00');
   const [waktuSelesai, setWaktuSelesai] = useState('16:00');
   const [uploadedFileName, setUploadedFileName] = useState('');
@@ -96,6 +105,14 @@ export const PengumpulanKegiatan: React.FC = () => {
     e.preventDefault();
     setErrorMessage('');
     const isLaporan = jenisDokumen === 'Laporan Kegiatan';
+
+    if (!isLaporan) {
+      const batasTanggalHariIni = getTanggalHariIni();
+      if (!tanggal || tanggal < batasTanggalHariIni) {
+        setErrorMessage('Tanggal pelaksanaan tidak boleh melewati tanggal saat ini.');
+        return;
+      }
+    }
 
     if (!isLaporan && (!waktuMulai || !waktuSelesai || waktuSelesai <= waktuMulai)) {
       setErrorMessage('Waktu selesai harus setelah waktu mulai.');
@@ -328,6 +345,7 @@ export const PengumpulanKegiatan: React.FC = () => {
                       <input
                         type="date"
                         required
+                        min={tanggalHariIni}
                         value={tanggal}
                         onChange={(e) => setTanggal(e.target.value)}
                         className={inputClass}

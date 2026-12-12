@@ -37,6 +37,7 @@ interface AnggotaOrmawa extends AnggotaOrmawaItem {
 }
 
 const ITEMS_PER_PAGE = 10;
+const SEMUA_PERIODE = 'Semua Periode';
 
 const buatPeriodeDasarTahunAkademik = (): string[] => ambilDaftarTahunPeriode();
 
@@ -135,12 +136,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(() =>
     buatPeriodeDasarTahunAkademik()
   );
-  const [periode, setPeriode] = useState<string>(() => {
-    const dasar = buatPeriodeDasarTahunAkademik();
-    const aktif = ambilPeriodeAktif();
-    return dasar.includes(aktif) ? aktif : dasar[0];
-  });
-  const [selectedOrmawaTab, setSelectedOrmawaTab] = useState<string>('Semua');
+  const [periode, setPeriode] = useState<string>(SEMUA_PERIODE);
   const [currentPage, setCurrentPage] = useState(1);
 
   const [activeModal, setActiveModal] = useState<'tambah' | 'edit' | 'filter' | 'hapus' | null>(null);
@@ -175,7 +171,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
     const muatPeriode = () => {
       const opsiBaru = buatPeriodeDasarTahunAkademik();
       setDaftarPeriodeMaster(opsiBaru);
-      if (!opsiBaru.includes(periode)) {
+      if (periode !== SEMUA_PERIODE && !opsiBaru.includes(periode)) {
         const aktif = ambilPeriodeAktif();
         setPeriode(opsiBaru.includes(aktif) ? aktif : opsiBaru[0]);
       }
@@ -200,7 +196,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
     new Set([
       ...buatPeriodeDasarTahunAkademik(),
       ...daftarPeriodeMaster,
-      periode,
+      periode === SEMUA_PERIODE ? '' : periode,
       formData.periode,
       ...dataAnggota.map((item) => normalisasiTahunPeriode(item.periode)),
     ].filter(Boolean))
@@ -224,7 +220,9 @@ export const DataAnggotaOrmawa: React.FC = () => {
       ormawa: item.ormawa,
       statusKeanggotaan: item.statusKeanggotaan,
       jabatan: item.jabatan,
-      periode: normalisasiTahunPeriode(item.periode || periode),
+      periode: normalisasiTahunPeriode(
+        item.periode || (periode === SEMUA_PERIODE ? ambilPeriodeAktif() : periode)
+      ),
     });
     setActiveModal('edit');
   };
@@ -236,23 +234,28 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
   const handleOpenTambah = () => {
     setSelectedAnggota(null);
+    const defaultPeriodeForm =
+      periode === SEMUA_PERIODE
+        ? opsiPeriodeTersedia.includes(ambilPeriodeAktif())
+          ? ambilPeriodeAktif()
+          : opsiPeriodeTersedia[0] || PERIODE_DEFAULT_AKTIF
+        : periode;
     setFormData({
       nama: '',
       nim: '',
       semester: '1',
       fakultas: 'TEKNIK',
       prodi: 'Informatika',
-      ormawa: selectedOrmawaTab !== 'Semua' ? selectedOrmawaTab : 'BEM',
+      ormawa: filterState.ormawa || 'BEM',
       statusKeanggotaan: 'AKTIF',
       jabatan: 'Anggota',
-      periode,
+      periode: defaultPeriodeForm,
     });
     setActiveModal('tambah');
   };
 
   const handleResetFilter = () => {
     setFilterState(filterKosong);
-    setSelectedOrmawaTab('Semua');
     setCurrentPage(1);
   };
 
@@ -277,7 +280,9 @@ export const DataAnggotaOrmawa: React.FC = () => {
         prodi: formData.prodi || opsiProdi[0] || '',
         ormawa: formData.ormawa as 'BEM' | 'BPM' | 'MPM',
         jabatan: formData.jabatan,
-        periode: normalisasiTahunPeriode(formData.periode || periode),
+        periode: normalisasiTahunPeriode(
+          formData.periode || (periode === SEMUA_PERIODE ? ambilPeriodeAktif() : periode)
+        ),
       });
       await muatAnggota();
       setActiveModal(null);
@@ -306,7 +311,9 @@ export const DataAnggotaOrmawa: React.FC = () => {
         prodi: formData.prodi || opsiProdi[0] || '',
         ormawa: formData.ormawa as 'BEM' | 'BPM' | 'MPM',
         jabatan: formData.jabatan,
-        periode: normalisasiTahunPeriode(formData.periode || periode),
+        periode: normalisasiTahunPeriode(
+          formData.periode || (periode === SEMUA_PERIODE ? ambilPeriodeAktif() : periode)
+        ),
       });
       await muatAnggota();
       setActiveModal(null);
@@ -345,8 +352,6 @@ export const DataAnggotaOrmawa: React.FC = () => {
     const matchSearch =
       item.nama.toLowerCase().includes(search.toLowerCase()) ||
       item.nim.includes(search);
-    const matchOrmawaTab =
-      selectedOrmawaTab === 'Semua' || item.ormawa === selectedOrmawaTab;
     const matchOrmawaFilter =
       !filterState.ormawa || item.ormawa === filterState.ormawa;
     const matchFakultasFilter =
@@ -358,11 +363,10 @@ export const DataAnggotaOrmawa: React.FC = () => {
       !filterState.statusKeanggotaan ||
       item.statusKeanggotaan === filterState.statusKeanggotaan;
     const matchPeriode =
-      cocokPeriodeAkademik(item, periode);
+      periode === SEMUA_PERIODE || cocokPeriodeAkademik(item, periode);
 
     return (
       matchSearch &&
-      matchOrmawaTab &&
       matchOrmawaFilter &&
       matchFakultasFilter &&
       matchProdiFilter &&
@@ -466,7 +470,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
           </div>
         </div>
 
-        {/* Bar Filter Periode & Ormawa */}
+        {/* Bar Filter Periode */}
         <div
           style={{ animationDelay: '130ms' }}
           className="animate-card-enter flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 bg-white p-4 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
@@ -481,28 +485,12 @@ export const DataAnggotaOrmawa: React.FC = () => {
               }}
               className="bg-gray-50/70 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 outline-none cursor-pointer"
             >
+              <option value={SEMUA_PERIODE}>Semua Periode</option>
               {opsiPeriodeTersedia.map((tahun) => (
                 <option key={tahun} value={tahun}>
                   {tahun}
                 </option>
               ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-gray-600">Ormawa:</span>
-            <select
-              value={selectedOrmawaTab}
-              onChange={(e) => {
-                setSelectedOrmawaTab(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="bg-gray-50/70 px-3 py-1.5 border border-gray-200 rounded-xl text-xs font-semibold text-blue-700 outline-none cursor-pointer"
-            >
-              <option value="Semua">Semua Ormawa</option>
-              <option value="MPM">MPM</option>
-              <option value="BPM">BPM</option>
-              <option value="BEM">BEM</option>
             </select>
           </div>
         </div>
@@ -543,7 +531,15 @@ export const DataAnggotaOrmawa: React.FC = () => {
                     <td colSpan={9} className="p-10 text-center">
                       <p className="text-xs font-semibold text-gray-500">Belum ada data anggota ormawa</p>
                       <p className="text-[11px] text-gray-400 mt-0.5">
-                        Belum ada data anggota ormawa pada periode {periode}. Klik <strong>Tambah Anggota</strong> untuk menambahkan.
+                        {periode === SEMUA_PERIODE ? (
+                          <>
+                            Belum ada data anggota ormawa pada semua periode. Klik <strong>Tambah Anggota</strong> untuk menambahkan.
+                          </>
+                        ) : (
+                          <>
+                            Belum ada data anggota ormawa pada periode {periode}. Klik <strong>Tambah Anggota</strong> untuk menambahkan.
+                          </>
+                        )}
                       </p>
                     </td>
                   </tr>

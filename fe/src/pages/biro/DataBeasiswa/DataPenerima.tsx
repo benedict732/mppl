@@ -35,6 +35,7 @@ type MahasiswaPenerima = Omit<ScholarshipRecipient, 'status'> & { status: Status
 
 const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
 const ITEMS_PER_PAGE = 10;
+const SEMUA_PERIODE = 'Semua Periode';
 
 const buatPeriodeDasarTahunAkademik = (): string[] => ambilDaftarTahunPeriode();
 
@@ -108,11 +109,7 @@ export const DataPenerima: React.FC = () => {
   const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(() =>
     buatPeriodeDasarTahunAkademik()
   );
-  const [periode, setPeriode] = useState<string>(() => {
-    const dasar = buatPeriodeDasarTahunAkademik();
-    const aktif = ambilPeriodeAktif();
-    return dasar.includes(aktif) ? aktif : dasar[0];
-  });
+  const [periode, setPeriode] = useState<string>(SEMUA_PERIODE);
   const [currentPage, setCurrentPage] = useState(1);
 
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -190,7 +187,7 @@ export const DataPenerima: React.FC = () => {
     const muatPeriode = () => {
       const opsiBaru = buatPeriodeDasarTahunAkademik();
       setDaftarPeriodeMaster(opsiBaru);
-      if (!opsiBaru.includes(periode)) {
+      if (periode !== SEMUA_PERIODE && !opsiBaru.includes(periode)) {
         const aktif = ambilPeriodeAktif();
         setPeriode(opsiBaru.includes(aktif) ? aktif : opsiBaru[0]);
       }
@@ -225,7 +222,7 @@ export const DataPenerima: React.FC = () => {
     new Set([
       ...buatPeriodeDasarTahunAkademik(),
       ...daftarPeriodeMaster,
-      periode,
+      periode === SEMUA_PERIODE ? '' : periode,
       uploadPeriode,
       formData.periode,
       ...dataMahasiswa.map((item) => normalisasiTahunPeriode(item.periode)),
@@ -289,7 +286,9 @@ export const DataPenerima: React.FC = () => {
       setUploadError('Pilih file Excel terlebih dahulu.');
       return;
     }
-    const periodeDipilih = normalisasiTahunPeriode(uploadPeriode || periode);
+    const periodeDipilih = normalisasiTahunPeriode(
+      uploadPeriode || (periode === SEMUA_PERIODE ? ambilPeriodeAktif() : periode)
+    );
     try {
       await Promise.all(uploadRows.filter((row) => !NIM_DUMMY.has(row.nim)).map((row) => saveScholarshipRecipient({
         nim: row.nim, nama: row.nama, semester: row.semester, fakultas: row.fakultas,
@@ -323,7 +322,9 @@ export const DataPenerima: React.FC = () => {
       prodi: mhs.prodi,
       beasiswa: mhs.beasiswa,
       status: normalisasiStatusPenerima(mhs.status),
-      periode: normalisasiTahunPeriode(mhs.periode || periode)
+      periode: normalisasiTahunPeriode(
+        mhs.periode || (periode === SEMUA_PERIODE ? ambilPeriodeAktif() : periode)
+      )
     });
     setActiveModal('edit');
   };
@@ -344,7 +345,9 @@ export const DataPenerima: React.FC = () => {
       prodi: mhs.prodi,
       beasiswa: 'KIP Kuliah',
       status: 'Penerima',
-      periode: normalisasiTahunPeriode(periode),
+      periode: normalisasiTahunPeriode(
+        periode === SEMUA_PERIODE ? mhs.periode || ambilPeriodeAktif() : periode
+      ),
     });
     setActiveModal('daftar-baru');
   };
@@ -374,7 +377,8 @@ export const DataPenerima: React.FC = () => {
   const dataTerfilter = bersihkanDummyDanDuplikat(
     dataMahasiswa.filter((item) => {
       const statusNorm = normalisasiStatusPenerima(item.status);
-      const cocokPeriode = cocokPeriodeAkademik(item, periode);
+      const cocokPeriode =
+        periode === SEMUA_PERIODE || cocokPeriodeAkademik(item, periode);
       const cocokCari =
         item.nama.toLowerCase().includes(search.toLowerCase()) ||
         item.nim.includes(search);
@@ -462,6 +466,7 @@ export const DataPenerima: React.FC = () => {
                 }}
                 className="bg-transparent text-xs font-bold text-gray-800 outline-none cursor-pointer"
               >
+                <option value={SEMUA_PERIODE}>Semua Periode</option>
                 {opsiPeriodeTersedia.map((tahun) => (
                   <option key={tahun} value={tahun}>
                     {tahun}
@@ -473,7 +478,10 @@ export const DataPenerima: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                setUploadPeriode(periode);
+                const dasar = buatPeriodeDasarTahunAkademik();
+                const aktif = ambilPeriodeAktif();
+                const defaultUploadPeriode = dasar.includes(aktif) ? aktif : dasar[0];
+                setUploadPeriode(periode === SEMUA_PERIODE ? defaultUploadPeriode : periode);
                 setUploadError('');
                 setUploadFileName('');
                 setUploadRows([]);
@@ -644,7 +652,9 @@ export const DataPenerima: React.FC = () => {
                     <td colSpan={8} className="p-10 text-center">
                       <p className="text-xs font-semibold text-gray-500">Belum ada data penerima beasiswa</p>
                       <p className="text-[11px] text-gray-400 mt-0.5">
-                        Data mahasiswa penerima pada periode {periode} akan tampil di sini.
+                        {periode === SEMUA_PERIODE
+                          ? 'Data mahasiswa penerima pada semua periode akan tampil di sini.'
+                          : `Data mahasiswa penerima pada periode ${periode} akan tampil di sini.`}
                       </p>
                     </td>
                   </tr>
@@ -1014,7 +1024,9 @@ export const DataPenerima: React.FC = () => {
                   ...formData,
                   semester: Number(formData.semester) || selectedMhs.semester,
                   status: normalisasiStatusPenerima(formData.status),
-                  periode: normalisasiTahunPeriode(formData.periode || periode),
+                  periode: normalisasiTahunPeriode(
+                    formData.periode || (periode === SEMUA_PERIODE ? selectedMhs.periode || ambilPeriodeAktif() : periode)
+                  ),
                 };
                 try {
                   await updateScholarshipRecipient(selectedMhs.id, itemDiperbarui);
@@ -1252,7 +1264,9 @@ export const DataPenerima: React.FC = () => {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const periodeDipilih = normalisasiTahunPeriode(formData.periode || periode);
+                const periodeDipilih = normalisasiTahunPeriode(
+                  formData.periode || (periode === SEMUA_PERIODE ? selectedMhs.periode || ambilPeriodeAktif() : periode)
+                );
                 void (async () => {
                   try {
                     await reapplyFromScholarshipRecipient(selectedMhs.id, {

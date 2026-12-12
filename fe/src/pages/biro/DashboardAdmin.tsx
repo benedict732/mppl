@@ -1,12 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { SidebarBiro } from './components/SidebarBiro';
 import { ambilRingkasanBiroDashboard, type RingkasanBiroDashboard } from '../../utils/dashboardStorage';
 import { listScholarshipRecipients, EVENT_SCHOLARSHIP_UPDATED } from '../../services/backend/scholarshipService';
 import { listActivityAgendas, listActivityDocuments } from '../../services/backend/documentService';
 import type { AgendaKegiatan, DokumenItem } from '../../types/dokumen';
-import { EVENT_PERIODE_UPDATED, ambilPeriodeAktif, ambilDaftarTahunPeriode, ambilIdPeriode } from '../../utils/periodeStorage';
+import {
+  EVENT_PERIODE_UPDATED,
+  ambilPeriodeAktif,
+  ambilDaftarTahunPeriode,
+  ambilIdPeriode,
+} from '../../utils/periodeStorage';
 
 import { endSession } from '../../utils/authStorage';
+
+const SEMUA_PERIODE = 'Semua Periode';
 
 const ambilDaftarPeriodeTersaring = (): string[] => ambilDaftarTahunPeriode();
 
@@ -22,26 +29,34 @@ const formatTanggal = (value: string): string => {
 };
 
 export const DashboardAdmin: React.FC = () => {
-  const periodeAwal = (() => {
-    const daftar = ambilDaftarPeriodeTersaring();
-    const aktif = ambilPeriodeAktif();
-    return daftar.includes(aktif) ? aktif : daftar[0];
-  })();
-
-  const [daftarTahun, setDaftarTahun] = useState<string[]>(() =>
+  const [daftarTahunMentah, setDaftarTahunMentah] = useState<string[]>(() =>
     ambilDaftarPeriodeTersaring()
   );
-  const [tahunAkademik, setTahunAkademik] = useState<string>(periodeAwal);
+  const [tahunAkademik, setTahunAkademik] = useState<string>(SEMUA_PERIODE);
   const [ringkasan, setRingkasan] = useState<RingkasanBiroDashboard>(() =>
-    ambilRingkasanBiroDashboard(periodeAwal, [], [], [], ambilIdPeriode(periodeAwal))
+    ambilRingkasanBiroDashboard('', [], [], [], undefined)
   );
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
   const [errorDashboard, setErrorDashboard] = useState('');
-  const [sumberGagal, setSumberGagal] = useState({ beasiswa: false, kegiatan: false, dokumen: false });
+  const [sumberGagal, setSumberGagal] = useState({
+    beasiswa: false,
+    kegiatan: false,
+    dokumen: false,
+  });
+
+  const daftarTahun = useMemo(
+    () => Array.from(new Set([SEMUA_PERIODE, ...daftarTahunMentah])),
+    [daftarTahunMentah]
+  );
+
+  const isSemuaPeriode = tahunAkademik === SEMUA_PERIODE;
+  const labelPeriodeTeks = isSemuaPeriode
+    ? 'semua tahun akademik'
+    : `tahun akademik ${tahunAkademik}`;
 
   const muatRingkasan = useCallback(async () => {
     const opsiTerbaru = ambilDaftarPeriodeTersaring();
-    setDaftarTahun(opsiTerbaru);
+    setDaftarTahunMentah(opsiTerbaru);
     setIsLoadingDashboard(true);
     setErrorDashboard('');
 
@@ -52,8 +67,10 @@ export const DashboardAdmin: React.FC = () => {
     ]);
 
     const penerimaBackend = hasilBeasiswa.status === 'fulfilled' ? hasilBeasiswa.value : [];
-    const dokumenBackend: DokumenItem[] = hasilDokumen.status === 'fulfilled' ? hasilDokumen.value : [];
-    const agendaBackend: AgendaKegiatan[] = hasilAgenda.status === 'fulfilled' ? hasilAgenda.value : [];
+    const dokumenBackend: DokumenItem[] =
+      hasilDokumen.status === 'fulfilled' ? hasilDokumen.value : [];
+    const agendaBackend: AgendaKegiatan[] =
+      hasilAgenda.status === 'fulfilled' ? hasilAgenda.value : [];
     const penerimaDashboard = penerimaBackend.map((item) => ({
       nim: item.nim,
       beasiswa: item.beasiswa,
@@ -68,40 +85,76 @@ export const DashboardAdmin: React.FC = () => {
       kegiatan: hasilAgenda.status === 'rejected',
     };
     setSumberGagal(gagal);
+
     const pesanError = [
-      gagal.beasiswa ? `Beasiswa: ${hasilBeasiswa.status === 'rejected' ? String(hasilBeasiswa.reason?.message ?? hasilBeasiswa.reason) : ''}` : '',
-      gagal.dokumen ? `Proposal/laporan: ${hasilDokumen.status === 'rejected' ? String(hasilDokumen.reason?.message ?? hasilDokumen.reason) : ''}` : '',
-      gagal.kegiatan ? `Kegiatan: ${hasilAgenda.status === 'rejected' ? String(hasilAgenda.reason?.message ?? hasilAgenda.reason) : ''}` : '',
+      gagal.beasiswa
+        ? `Beasiswa: ${
+            hasilBeasiswa.status === 'rejected'
+              ? String(hasilBeasiswa.reason?.message ?? hasilBeasiswa.reason)
+              : ''
+          }`
+        : '',
+      gagal.dokumen
+        ? `Proposal/laporan: ${
+            hasilDokumen.status === 'rejected'
+              ? String(hasilDokumen.reason?.message ?? hasilDokumen.reason)
+              : ''
+          }`
+        : '',
+      gagal.kegiatan
+        ? `Kegiatan: ${
+            hasilAgenda.status === 'rejected'
+              ? String(hasilAgenda.reason?.message ?? hasilAgenda.reason)
+              : ''
+          }`
+        : '',
     ].filter(Boolean);
+
     if (pesanError.length) {
       console.error('Sebagian data dashboard gagal dimuat:', pesanError);
-      setErrorDashboard(`Sebagian data dashboard tidak dapat dimuat dari server. ${pesanError.join(' | ')}`);
+      setErrorDashboard(
+        `Sebagian data dashboard tidak dapat dimuat dari server. ${pesanError.join(' | ')}`
+      );
     }
 
-    setRingkasan(ambilRingkasanBiroDashboard(tahunAkademik, penerimaDashboard, dokumenBackend, agendaBackend, ambilIdPeriode(tahunAkademik)));
+    const filterTahun = isSemuaPeriode ? '' : tahunAkademik;
+    const filterPeriodId = isSemuaPeriode ? undefined : ambilIdPeriode(tahunAkademik);
+
+    setRingkasan(
+      ambilRingkasanBiroDashboard(
+        filterTahun,
+        penerimaDashboard,
+        dokumenBackend,
+        agendaBackend,
+        filterPeriodId
+      )
+    );
     setIsLoadingDashboard(false);
-  }, [tahunAkademik]);
+  }, [isSemuaPeriode, tahunAkademik]);
 
   useEffect(() => {
     const sinkronPeriode = () => {
       const opsiBaru = ambilDaftarPeriodeTersaring();
-      setDaftarTahun(opsiBaru);
-      if (!opsiBaru.includes(tahunAkademik)) {
+      setDaftarTahunMentah(opsiBaru);
+      if (tahunAkademik !== SEMUA_PERIODE && !opsiBaru.includes(tahunAkademik)) {
         const aktif = ambilPeriodeAktif();
-        setTahunAkademik(opsiBaru.includes(aktif) ? aktif : opsiBaru[0]);
+        setTahunAkademik(opsiBaru.includes(aktif) ? aktif : SEMUA_PERIODE);
       }
+    };
+
+    void muatRingkasan();
+    const handleRefresh = () => {
       void muatRingkasan();
     };
 
-    muatRingkasan();
-    window.addEventListener('storage', muatRingkasan);
-    window.addEventListener('focus', muatRingkasan);
-    window.addEventListener(EVENT_SCHOLARSHIP_UPDATED, muatRingkasan);
+    window.addEventListener('storage', handleRefresh);
+    window.addEventListener('focus', handleRefresh);
+    window.addEventListener(EVENT_SCHOLARSHIP_UPDATED, handleRefresh);
     window.addEventListener(EVENT_PERIODE_UPDATED, sinkronPeriode);
     return () => {
-      window.removeEventListener('storage', muatRingkasan);
-      window.removeEventListener('focus', muatRingkasan);
-      window.removeEventListener(EVENT_SCHOLARSHIP_UPDATED, muatRingkasan);
+      window.removeEventListener('storage', handleRefresh);
+      window.removeEventListener('focus', handleRefresh);
+      window.removeEventListener(EVENT_SCHOLARSHIP_UPDATED, handleRefresh);
       window.removeEventListener(EVENT_PERIODE_UPDATED, sinkronPeriode);
     };
   }, [muatRingkasan, tahunAkademik]);
@@ -120,7 +173,11 @@ export const DashboardAdmin: React.FC = () => {
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"
+          />
         </svg>
       ),
     },
@@ -130,7 +187,11 @@ export const DashboardAdmin: React.FC = () => {
       href: '/biro/agenda-kegiatan',
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+          />
         </svg>
       ),
     },
@@ -140,7 +201,11 @@ export const DashboardAdmin: React.FC = () => {
       href: '/biro/agenda-kegiatan',
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
         </svg>
       ),
     },
@@ -153,7 +218,11 @@ export const DashboardAdmin: React.FC = () => {
       value: ringkasan.proposalMenunggu,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
         </svg>
       ),
     },
@@ -162,7 +231,11 @@ export const DashboardAdmin: React.FC = () => {
       value: ringkasan.proposalDisetujui,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+          />
         </svg>
       ),
     },
@@ -171,7 +244,11 @@ export const DashboardAdmin: React.FC = () => {
       value: ringkasan.laporanMenunggu,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+          />
         </svg>
       ),
     },
@@ -235,7 +312,9 @@ export const DashboardAdmin: React.FC = () => {
             style={{ animationDelay: '0ms' }}
           >
             <div>
-              <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">PORTAL / DASBOR</p>
+              <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">
+                PORTAL / DASBOR
+              </p>
               <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Dasbor Staf Biro</h1>
             </div>
             <div className="flex items-center gap-2">
@@ -313,7 +392,14 @@ export const DashboardAdmin: React.FC = () => {
                       {item.label}
                     </p>
                     <p className="text-3xl font-extrabold mt-2 text-gray-900 group-hover:text-[#1B5299] transition-colors">
-                      {isLoadingDashboard ? '…' : item.label === 'Total Penerima Beasiswa' && sumberGagal.beasiswa ? '—' : ['Total Kegiatan Ormawa', 'Kegiatan Selesai'].includes(item.label) && sumberGagal.kegiatan ? '—' : item.value}
+                      {isLoadingDashboard
+                        ? '…'
+                        : item.label === 'Total Penerima Beasiswa' && sumberGagal.beasiswa
+                        ? '—'
+                        : ['Total Kegiatan Ormawa', 'Kegiatan Selesai'].includes(item.label) &&
+                          sumberGagal.kegiatan
+                        ? '—'
+                        : item.value}
                     </p>
                   </div>
                   <div className="w-10 h-10 rounded-xl border border-gray-200 text-gray-500 group-hover:border-[#1B5299] group-hover:text-[#1B5299] flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300">
@@ -330,7 +416,10 @@ export const DashboardAdmin: React.FC = () => {
           </div>
 
           {/* Baris 2: 4 KPI Proposal & Laporan */}
-          <div key={`kpi-admin-${tahunAkademik}`} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+          <div
+            key={`kpi-admin-${tahunAkademik}`}
+            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6"
+          >
             {kpiAdministrasi.map((item, idx) => (
               <a
                 key={item.label}
@@ -368,16 +457,22 @@ export const DashboardAdmin: React.FC = () => {
           >
             <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-5">
               <div>
-                <h3 className="text-sm font-bold text-gray-900">Jumlah Penerima Berdasarkan Program Beasiswa</h3>
+                <h3 className="text-sm font-bold text-gray-900">
+                  Jumlah Penerima Berdasarkan Program Beasiswa
+                </h3>
                 <p className="text-[11px] text-gray-400 mt-0.5">
-                  NIM unik pada tahun akademik {tahunAkademik}, termasuk mantan penerima dan penerima yang diberhentikan.
+                  NIM unik pada {labelPeriodeTeks}, termasuk mantan penerima dan penerima yang diberhentikan.
                 </p>
               </div>
               <a
                 href="/biro/beasiswa/penerima"
                 className="text-xs border border-gray-200 hover:border-[#1B5299] text-gray-700 hover:text-[#1B5299] font-bold px-3.5 py-1.5 rounded-xl transition self-start sm:self-auto"
               >
-                {sumberGagal.beasiswa ? 'Data beasiswa gagal dimuat' : isLoadingDashboard ? 'Memuat data dashboard…' : `Total: ${ringkasan.totalPenerima} mahasiswa`}
+                {sumberGagal.beasiswa
+                  ? 'Data beasiswa gagal dimuat'
+                  : isLoadingDashboard
+                  ? 'Memuat data dashboard…'
+                  : `Total: ${ringkasan.totalPenerima} mahasiswa`}
               </a>
             </div>
 
@@ -439,7 +534,9 @@ export const DashboardAdmin: React.FC = () => {
             <div className="flex justify-between items-center mb-4">
               <div>
                 <h3 className="text-sm font-bold text-gray-900">Proposal &amp; Laporan Terbaru</h3>
-                <p className="text-[11px] text-gray-400 mt-0.5">Dokumen pengajuan pada tahun akademik {tahunAkademik}</p>
+                <p className="text-[11px] text-gray-400 mt-0.5">
+                  Dokumen pengajuan pada {labelPeriodeTeks}
+                </p>
               </div>
               <a
                 href="/biro/proposal"
@@ -465,7 +562,10 @@ export const DashboardAdmin: React.FC = () => {
                     dokumenTerbaru.map((item) => (
                       <tr key={item.id} className="hover:bg-blue-50/30 transition">
                         <td className="p-3 font-semibold text-gray-900">
-                          <a href="/biro/proposal" className="hover:text-blue-600 hover:underline transition">
+                          <a
+                            href="/biro/proposal"
+                            className="hover:text-blue-600 hover:underline transition"
+                          >
                             {item.kegiatan}
                           </a>
                         </td>
@@ -496,9 +596,11 @@ export const DashboardAdmin: React.FC = () => {
                   ) : (
                     <tr>
                       <td colSpan={5} className="p-10 text-center">
-                        <p className="text-xs font-semibold text-gray-500">Belum ada dokumen pengajuan</p>
+                        <p className="text-xs font-semibold text-gray-500">
+                          Belum ada dokumen pengajuan
+                        </p>
                         <p className="text-[11px] text-gray-400 mt-0.5">
-                          Proposal maupun laporan kegiatan dari Ormawa pada periode {tahunAkademik} akan muncul di sini.
+                          Proposal maupun laporan kegiatan dari Ormawa pada {labelPeriodeTeks} akan muncul di sini.
                         </p>
                       </td>
                     </tr>
@@ -517,8 +619,12 @@ export const DashboardAdmin: React.FC = () => {
                 className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
               />
               <div>
-                <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
-                <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
+                <span className="font-extrabold text-xs text-gray-900 tracking-tight block">
+                  SI-BEO
+                </span>
+                <span className="text-[10px] text-gray-400">
+                  Sistem Informasi Beasiswa &amp; Ormawa
+                </span>
               </div>
             </div>
             <div className="text-center md:text-right text-xs text-gray-400">
