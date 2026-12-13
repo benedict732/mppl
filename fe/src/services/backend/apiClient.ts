@@ -1,11 +1,17 @@
 export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const TOKEN_KEY = 'si_beo_access_token';
 
-export const getAccessToken = () => localStorage.getItem(TOKEN_KEY);
+// Token lama disimpan secara global di localStorage sehingga dibersihkan
+// satu kali saat migrasi ke penyimpanan sesi per-tab.
+if (typeof window !== 'undefined') {
+  window.localStorage.removeItem(TOKEN_KEY);
+}
+
+export const getAccessToken = () => sessionStorage.getItem(TOKEN_KEY);
 export const setAccessToken = (token?: string) => {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
+  if (token) sessionStorage.setItem(TOKEN_KEY, token);
 };
-export const clearAccessToken = () => localStorage.removeItem(TOKEN_KEY);
+export const clearAccessToken = () => sessionStorage.removeItem(TOKEN_KEY);
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getAccessToken();

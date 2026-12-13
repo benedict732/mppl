@@ -42,6 +42,26 @@ interface TypedSupabaseClient {
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
 
+/**
+ * Identitas unik per tab. sessionStorage bertahan saat tab di-refresh,
+ * tetapi tidak dibagikan ke tab baru yang dibuka secara normal.
+ * storageKey yang berbeda juga memisahkan BroadcastChannel Supabase.
+ */
+function getTabAuthStorageKey(): string {
+  const tabKeyName = 'sibeo_auth_tab_id';
+  let tabId = sessionStorage.getItem(tabKeyName);
+
+  if (!tabId) {
+    const randomId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    tabId = randomId.replace(/[^a-zA-Z0-9_-]/g, '');
+    sessionStorage.setItem(tabKeyName, tabId);
+  }
+
+  return `sibeo_supabase_auth_${tabId}`;
+}
+
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 // A harmless local fallback lets the frontend build before project credentials
@@ -54,7 +74,8 @@ export const supabase = createClient(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: true,
-      storageKey: 'sibeo_supabase_auth',
+      storageKey: getTabAuthStorageKey(),
+      storage: sessionStorage,
     },
   },
 ) as TypedSupabaseClient;

@@ -37,10 +37,15 @@ export const registerUser = (email: string, password: string, role: OperationalR
   });
 
 export async function signOutUser(): Promise<void> {
-  await apiRequest('/auth/logout', { method: 'POST' });
-  clearAccessToken();
-  endSession();
-  resetCachePeriode();
+  try {
+    await apiRequest('/auth/logout', { method: 'POST' });
+  } finally {
+    // Pembersihan lokal hanya memengaruhi tab ini karena seluruh state auth
+    // kini disimpan di sessionStorage dengan storageKey Supabase per-tab.
+    clearAccessToken();
+    endSession();
+    resetCachePeriode();
+  }
 }
 
 export const requestPasswordReset = (email: string) =>

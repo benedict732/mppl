@@ -11,9 +11,18 @@ export interface ActiveSession {
 const ACTIVE_SESSION_KEY = 'sibeo_active_session';
 const LEGACY_TOKEN_KEYS = ['bemToken', 'bpmToken', 'mpmToken', 'adminToken', 'superadminToken'] as const;
 
+// Hapus hanya artefak autentikasi versi lama yang dibagi antar-tab.
+// Data aplikasi lain di localStorage tidak disentuh.
+if (typeof window !== 'undefined') {
+  window.localStorage.removeItem(ACTIVE_SESSION_KEY);
+  window.localStorage.removeItem('si_beo_access_token');
+  window.localStorage.removeItem('sibeo_supabase_auth');
+  LEGACY_TOKEN_KEYS.forEach((key) => window.localStorage.removeItem(key));
+}
+
 export function getActiveSession(): ActiveSession | null {
   try {
-    const raw = localStorage.getItem(ACTIVE_SESSION_KEY);
+    const raw = sessionStorage.getItem(ACTIVE_SESSION_KEY);
     if (!raw) return null;
 
     const parsed: unknown = JSON.parse(raw);
@@ -26,7 +35,7 @@ export function getActiveSession(): ActiveSession | null {
 
     const tokenKey = session.role === 'biro' ? 'adminToken' : `${session.role}Token`;
     const expectedToken = session.role === 'biro' ? 'biro-token' : `${session.role}-token`;
-    if (localStorage.getItem(tokenKey) !== expectedToken) return null;
+    if (sessionStorage.getItem(tokenKey) !== expectedToken) return null;
 
     return { role: session.role, issuedAt: session.issuedAt };
   } catch {
@@ -40,13 +49,13 @@ export function hasActiveSession(role: ActiveRole): boolean {
 
 /** Memulai satu sesi aktif dan membersihkan seluruh token role sebelumnya. */
 export function startSession(role: ActiveRole): void {
-  LEGACY_TOKEN_KEYS.forEach((key) => localStorage.removeItem(key));
+  LEGACY_TOKEN_KEYS.forEach((key) => sessionStorage.removeItem(key));
 
   const tokenKey = role === 'biro' ? 'adminToken' : `${role}Token`;
   const tokenValue = role === 'biro' ? 'biro-token' : `${role}-token`;
 
-  localStorage.setItem(tokenKey, tokenValue);
-  localStorage.setItem(
+  sessionStorage.setItem(tokenKey, tokenValue);
+  sessionStorage.setItem(
     ACTIVE_SESSION_KEY,
     JSON.stringify({ role, issuedAt: Date.now() } satisfies ActiveSession),
   );
@@ -56,6 +65,6 @@ export function startSession(role: ActiveRole): void {
 export function endSession(): void {
   clearAccessToken();
   void supabase.auth.signOut();
-  localStorage.removeItem(ACTIVE_SESSION_KEY);
-  LEGACY_TOKEN_KEYS.forEach((key) => localStorage.removeItem(key));
+  sessionStorage.removeItem(ACTIVE_SESSION_KEY);
+  LEGACY_TOKEN_KEYS.forEach((key) => sessionStorage.removeItem(key));
 }
