@@ -60,7 +60,7 @@ import { TentangKami } from './pages/visitor/TentangKami';
 
 type OrmawaRole = 'bem' | 'bpm' | 'mpm';
 
-/** Menjaga status guard tetap sinkron ketika sesi berubah dari tab browser lain. */
+/** Memvalidasi sesi tab ini saat aplikasi mendapat fokus kembali. */
 const useActiveRole = (): ActiveRole | null => {
   const [activeRole, setActiveRole] = useState<ActiveRole | null>(
     () => getActiveSession()?.role ?? null,
@@ -90,11 +90,9 @@ const useActiveRole = (): ActiveRole | null => {
     void syncAuthenticatedRole();
     const syncOnFocus = () => { void syncAuthenticatedRole(); };
     window.addEventListener('focus', syncOnFocus);
-    window.addEventListener('storage', syncOnFocus);
     return () => {
       mounted = false;
       window.removeEventListener('focus', syncOnFocus);
-      window.removeEventListener('storage', syncOnFocus);
     };
   }, []);
 

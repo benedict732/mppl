@@ -330,35 +330,6 @@ export const TentangKami: React.FC = () => {
                 ))}
               </div>
             </div>
-
-            {/* Daftar Anggota Tim Lainnya (Border Luar Diam, Efek Hanya pada Border Dalam) */}
-            <div className="relative z-10 mt-7 flex flex-col items-center">
-              <div
-                style={{ transitionDelay: '420ms' }}
-                className={`w-full max-w-2xl rounded-2xl bg-white/80 backdrop-blur-xl border-[1.5px] border-slate-300/95 ring-1 ring-inset ring-white px-5 py-4 shadow-[0_12px_32px_-12px_rgba(11,30,54,0.12)] transition-opacity duration-700 ease-out ${
-                  entered ? 'opacity-100' : 'opacity-0'
-                }`}
-              >
-                <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 text-center mb-3">
-                  Anggota Tim Lainnya
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {ANGGOTA_TIM_PENDUKUNG.map((anggota) => (
-                    <div
-                      key={anggota.nim}
-                      className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-[#1B5299]/60 hover:-translate-y-0.5 hover:shadow-sm transition-all duration-300"
-                    >
-                      <span className="text-xs font-bold text-[#0B1E36] truncate">
-                        {anggota.nama}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-blue-50/95 border border-blue-200/80 text-[10px] font-mono font-bold text-[#1B5299] shrink-0">
-                        {anggota.nim}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
           </section>
 
           {/* PEMBATAS HALUS */}
