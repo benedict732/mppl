@@ -12,11 +12,10 @@ import {
   Network,
   LogOut,
   ChevronDown,
-  ShieldCheck,
-  AlertTriangle,
+  X,
 } from 'lucide-react';
-
 import { endSession } from '../../../utils/authStorage';
+
 interface SidebarBiroProps {
   currentMenu?: string;
   onLogout?: () => void;
@@ -40,6 +39,15 @@ export const SidebarBiro: React.FC<SidebarBiroProps> = ({ currentMenu, onLogout 
     }
   }, [isBeasiswaPath]);
 
+  useEffect(() => {
+    if (!isLogoutModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsLogoutModalOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isLogoutModalOpen]);
+
   const handleLogout = () => {
     if (onLogout) {
       onLogout();
@@ -59,216 +67,273 @@ export const SidebarBiro: React.FC<SidebarBiroProps> = ({ currentMenu, onLogout 
     return false;
   };
 
-  const menuUtama = [
-    { key: 'dashboard', label: 'Dasbor', path: '/biro/dashboard', icon: LayoutDashboard },
+  const menuDataMaster = [
+    { key: 'ormawa', label: 'Data Ormawa', path: '/biro/ormawa', icon: Users },
+    { key: 'struktur', label: 'Struktur Kepengurusan', path: '/biro/struktur', icon: Network },
+    { key: 'kelola-profil', label: 'Kelola Profil', path: '/biro/kelola-profil', icon: UserCog },
   ];
 
-  const menuLainnya = [
-    { key: 'ormawa', label: 'Data Ormawa', path: '/biro/ormawa', icon: Users },
+  const menuOperasional = [
     { key: 'pengumuman', label: 'Pengumuman', path: '/biro/pengumuman', icon: Megaphone },
     { key: 'agenda-kegiatan', label: 'Kegiatan', path: '/biro/agenda-kegiatan', icon: Calendar },
     { key: 'proposal', label: 'Proposal & Laporan', path: '/biro/proposal', icon: FileText },
     { key: 'rekapitulasi', label: 'Rekapitulasi', path: '/biro/rekapitulasi', icon: BarChart3 },
-    { key: 'kelola-profil', label: 'Kelola Profil', path: '/biro/kelola-profil', icon: UserCog },
-    { key: 'struktur', label: 'Struktur Kepengurusan', path: '/biro/struktur', icon: Network },
   ];
 
+  const dashboardActive = isActive('dashboard', '/biro/dashboard');
   const penerimaActive = isActive(['penerima', 'beasiswa-penerima'], '/biro/beasiswa/penerima');
   const calonActive = isActive(['calon', 'beasiswa-calon'], '/biro/beasiswa/calon');
 
+  const renderMenuItem = (item: {
+    key: string;
+    label: string;
+    path: string;
+    icon: React.ElementType;
+  }) => {
+    const Icon = item.icon;
+    const active = isActive(item.key, item.path);
+
+    return (
+      <Link
+        key={item.key}
+        to={item.path}
+        className={`group relative flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-colors duration-150 ${
+          active
+            ? 'bg-white/[0.11] text-white font-semibold'
+            : 'text-slate-300/85 hover:bg-white/[0.06] hover:text-white font-medium'
+        }`}
+      >
+        {active && (
+          <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-amber-400 rounded-r-full" />
+        )}
+        <Icon
+          className={`w-4 h-4 shrink-0 transition-colors ${
+            active ? 'text-amber-300' : 'text-slate-400 group-hover:text-slate-200'
+          }`}
+        />
+        <span className="truncate">{item.label}</span>
+      </Link>
+    );
+  };
+
   return (
     <>
-      <aside className="sticky top-0 h-screen w-64 bg-linear-to-b from-[#0B1E36] via-[#0F294A] to-[#12365F] text-white flex flex-col justify-between p-4 shrink-0 border-r border-white/10 shadow-[4px_0_24px_rgba(11,30,54,0.18)] overflow-y-auto">
-        <div>
-          {/* Brand Header */}
-          <div className="flex items-center gap-3 mb-6 p-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+      <aside className="sticky top-0 h-screen w-64 bg-[#0B1E36] text-white flex flex-col justify-between shrink-0 border-r border-slate-800/80 select-none">
+        {/* Bagian Atas: Brand + Navigasi */}
+        <div className="flex flex-col min-h-0 flex-1">
+          {/* Header Identitas Portal */}
+          <div className="px-4 py-4 border-b border-white/10 flex items-center gap-3">
             <img
               src="/logo.jpg"
-              alt="Logo Kampus"
-              className="w-9 h-9 object-contain rounded-xl shrink-0 bg-white p-1 shadow-sm"
+              alt="Logo UNIKA De La Salle Manado"
+              className="w-9 h-9 object-contain rounded-lg bg-white p-1 shrink-0"
             />
             <div className="min-w-0">
-              <span className="text-[10px] font-extrabold text-amber-300 tracking-wider uppercase block truncate">
-                KEMAHASISWAAN
-              </span>
-              <span className="text-[11px] text-blue-100/80 block truncate">
-                Portal Manajemen
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-extrabold tracking-tight text-white">
+                  SI-BEO
+                </span>
+                <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded bg-amber-400/15 text-amber-300 border border-amber-400/25">
+                  Biro
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300/75 truncate mt-0.5">
+                Biro Kemahasiswaan · UKDLSM
+              </p>
             </div>
           </div>
 
-          {/* Menu Navigasi */}
-          <nav className="space-y-1 text-xs">
-            {menuUtama.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.key, item.path);
-              return (
-                <Link
-                  key={item.key}
-                  to={item.path}
-                  className={`group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 ${
-                    active
-                      ? 'bg-white/12 text-white font-semibold border border-white/15 shadow-sm'
-                      : 'text-blue-100/80 hover:bg-white/8 hover:text-white'
-                  }`}
-                >
-                  {active && (
-                    <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-amber-400 rounded-r-full" />
-                  )}
-                  <Icon
-                    className={`w-4 h-4 shrink-0 transition-colors ${
-                      active ? 'text-amber-300' : 'text-blue-300 group-hover:text-amber-300'
-                    }`}
-                  />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-
-            {/* Dropdown Data Beasiswa */}
+          {/* Daftar Menu Scrollable */}
+          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+            {/* Dasbor */}
             <div>
-              <button
-                type="button"
-                onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
-                className={`w-full group relative flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left transition-all duration-200 cursor-pointer ${
-                  isBeasiswaPath
-                    ? 'bg-white/12 text-white font-semibold border border-white/15 shadow-sm'
-                    : isBeasiswaOpen
-                    ? 'bg-white/10 text-white font-semibold'
-                    : 'text-blue-100/80 hover:bg-white/8 hover:text-white'
+              <Link
+                to="/biro/dashboard"
+                className={`group relative flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-colors duration-150 ${
+                  dashboardActive
+                    ? 'bg-white/[0.11] text-white font-semibold'
+                    : 'text-slate-300/85 hover:bg-white/[0.06] hover:text-white font-medium'
                 }`}
               >
-                {isBeasiswaPath && (
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-amber-400 rounded-r-full" />
+                {dashboardActive && (
+                  <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-amber-400 rounded-r-full" />
                 )}
-                <span className="flex items-center gap-3">
-                  <GraduationCap
-                    className={`w-4 h-4 shrink-0 transition-colors ${
-                      isBeasiswaPath ? 'text-amber-300' : 'text-blue-300 group-hover:text-amber-300'
-                    }`}
-                  />
-                  <span>Data Beasiswa</span>
-                </span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 text-blue-200/70 transition-transform duration-200 ${
-                    isBeasiswaOpen ? 'rotate-180 text-amber-300' : ''
+                <LayoutDashboard
+                  className={`w-4 h-4 shrink-0 transition-colors ${
+                    dashboardActive ? 'text-amber-300' : 'text-slate-400 group-hover:text-slate-200'
                   }`}
                 />
-              </button>
-              {isBeasiswaOpen && (
-                <div className="ml-5 mt-1 space-y-1 border-l border-white/15 pl-3 py-0.5">
-                  <Link
-                    to="/biro/beasiswa/penerima"
-                    className={`flex items-center gap-2 py-2 px-3 rounded-lg text-xs transition-all duration-150 ${
-                      penerimaActive
-                        ? 'bg-white/15 text-amber-300 font-semibold border border-white/15 shadow-sm'
-                        : 'text-blue-100/75 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        penerimaActive ? 'bg-amber-400 ring-2 ring-amber-400/30' : 'bg-blue-300/60'
-                      }`}
-                    />
-                    <span>Data Penerima</span>
-                  </Link>
-                  <Link
-                    to="/biro/beasiswa/calon"
-                    className={`flex items-center gap-2 py-2 px-3 rounded-lg text-xs transition-all duration-150 ${
-                      calonActive
-                        ? 'bg-white/15 text-amber-300 font-semibold border border-white/15 shadow-sm'
-                        : 'text-blue-100/75 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        calonActive ? 'bg-amber-400 ring-2 ring-amber-400/30' : 'bg-blue-300/60'
-                      }`}
-                    />
-                    <span>Data Calon Penerima</span>
-                  </Link>
-                </div>
-              )}
+                <span>Dasbor</span>
+              </Link>
             </div>
 
-            {menuLainnya.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.key, item.path);
-              return (
-                <Link
-                  key={item.key}
-                  to={item.path}
-                  className={`group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 ${
-                    active
-                      ? 'bg-white/12 text-white font-semibold border border-white/15 shadow-sm'
-                      : 'text-blue-100/80 hover:bg-white/8 hover:text-white'
-                  }`}
-                >
-                  {active && (
-                    <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-amber-400 rounded-r-full" />
-                  )}
-                  <Icon
-                    className={`w-4 h-4 shrink-0 transition-colors ${
-                      active ? 'text-amber-300' : 'text-blue-300 group-hover:text-amber-300'
+            {/* Grup 1: Beasiswa & Ormawa */}
+            <div className="pt-2 border-t border-white/[0.07]">
+              <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400/70">
+                Beasiswa &amp; Ormawa
+              </p>
+              <div className="space-y-0.5">
+                {/* Dropdown Data Beasiswa */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setIsBeasiswaOpen(!isBeasiswaOpen)}
+                    className={`w-full group relative flex items-center justify-between px-3 py-2 rounded-lg text-[13px] text-left transition-colors duration-150 cursor-pointer ${
+                      isBeasiswaPath
+                        ? 'bg-white/[0.11] text-white font-semibold'
+                        : isBeasiswaOpen
+                        ? 'bg-white/[0.05] text-white font-medium'
+                        : 'text-slate-300/85 hover:bg-white/[0.06] hover:text-white font-medium'
                     }`}
-                  />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+                  >
+                    {isBeasiswaPath && (
+                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-amber-400 rounded-r-full" />
+                    )}
+                    <span className="flex items-center gap-3 min-w-0">
+                      <GraduationCap
+                        className={`w-4 h-4 shrink-0 transition-colors ${
+                          isBeasiswaPath
+                            ? 'text-amber-300'
+                            : 'text-slate-400 group-hover:text-slate-200'
+                        }`}
+                      />
+                      <span className="truncate">Data Beasiswa</span>
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-200 ${
+                        isBeasiswaOpen ? 'rotate-180 text-amber-300' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {isBeasiswaOpen && (
+                    <div className="mt-1 ml-5 pl-3 border-l border-white/10 space-y-0.5">
+                      <Link
+                        to="/biro/beasiswa/penerima"
+                        className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 ${
+                          penerimaActive
+                            ? 'text-amber-300 font-semibold bg-white/[0.07]'
+                            : 'text-slate-300/75 hover:text-white hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            penerimaActive ? 'bg-amber-400' : 'bg-slate-500'
+                          }`}
+                        />
+                        <span className="truncate">Data Penerima</span>
+                      </Link>
+                      <Link
+                        to="/biro/beasiswa/calon"
+                        className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs transition-colors duration-150 ${
+                          calonActive
+                            ? 'text-amber-300 font-semibold bg-white/[0.07]'
+                            : 'text-slate-300/75 hover:text-white hover:bg-white/[0.04]'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            calonActive ? 'bg-amber-400' : 'bg-slate-500'
+                          }`}
+                        />
+                        <span className="truncate">Data Calon Penerima</span>
+                      </Link>
+                    </div>
+                  )}
+                </div>
+
+                {menuDataMaster.map(renderMenuItem)}
+              </div>
+            </div>
+
+            {/* Grup 2: Publikasi & Laporan */}
+            <div className="pt-2 border-t border-white/[0.07]">
+              <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400/70">
+                Publikasi &amp; Laporan
+              </p>
+              <div className="space-y-0.5">
+                {menuOperasional.map(renderMenuItem)}
+              </div>
+            </div>
           </nav>
         </div>
 
-        {/* Kartu Akun & Keluar */}
-        <div className="pt-4 mt-4 border-t border-white/10 space-y-2.5">
-          <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10">
-            <div className="w-8 h-8 rounded-lg bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-amber-300 shrink-0">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold text-white truncate">Staf Biro</p>
-              <p className="text-[10px] text-blue-200/70 truncate">Sesi Aktif</p>
-            </div>
+        {/* Bagian Bawah: Periode Akademik & Keluar */}
+        <div className="p-3.5 border-t border-white/10 space-y-2">
+          <div className="px-3 py-2 rounded-lg bg-white/[0.04] border border-white/[0.07] flex items-center justify-between text-[11px]">
+            <span className="text-slate-400">Periode Aktif</span>
+            <span className="font-bold text-amber-300">TA 2026/2027</span>
           </div>
 
           <button
             type="button"
             onClick={() => setIsLogoutModalOpen(true)}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-rose-500/15 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-400/25 hover:border-rose-500 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold text-rose-300/90 hover:text-white hover:bg-rose-600/90 transition-colors duration-150 cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-4 h-4 shrink-0" />
             <span>Keluar</span>
           </button>
         </div>
       </aside>
 
+      {/* Modal Konfirmasi Keluar */}
       {isLogoutModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center border border-gray-100">
-            <div className="my-3 flex justify-center">
-              <div className="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-400/25 flex items-center justify-center text-rose-600">
-                <AlertTriangle className="w-7 h-7" />
+        <div
+          onClick={() => setIsLogoutModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-[2px] p-4"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-logout-title"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full max-w-md rounded-xl shadow-[0_20px_50px_-12px_rgba(11,30,54,0.28)] border border-slate-200 overflow-hidden"
+          >
+            <div className="p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-lg bg-[#0B1E36]/[0.07] border border-[#0B1E36]/15 flex items-center justify-center text-[#0B1E36] shrink-0 mt-0.5">
+                    <LogOut className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4
+                      id="modal-logout-title"
+                      className="text-sm sm:text-base font-bold text-slate-900 leading-snug"
+                    >
+                      Akhiri Sesi Biro Kemahasiswaan?
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                      Anda akan keluar dari ruang administrasi{' '}
+                      <span className="font-semibold text-slate-700">SI-BEO</span>. Pastikan seluruh perubahan data sudah tersimpan sebelum melanjutkan.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsLogoutModalOpen(false)}
+                  aria-label="Tutup dialog"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
             </div>
-            <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
-            <p className="text-xs text-gray-500 mb-5 px-2">
-              Apakah Anda yakin ingin keluar dari sesi admin{' '}
-              <strong className="text-gray-800">Biro Kemahasiswaan SI-BEO</strong>?
-            </p>
-            <div className="grid grid-cols-2 gap-3">
+
+            <div className="px-5 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsLogoutModalOpen(false)}
-                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer"
+                className="px-4 py-2 bg-white border border-slate-300 text-slate-700 text-xs font-semibold rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer"
+                className="px-4 py-2 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer"
               >
-                Ya, Keluar
+                Keluar dari Sesi
               </button>
             </div>
           </div>

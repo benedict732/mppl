@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ChevronDown, FileCheck2, FileText, X } from 'lucide-react';
 import { SidebarBiro } from './components/SidebarBiro';
 
@@ -9,6 +10,12 @@ import type {
 } from '../../types/dokumen';
 
 import { listActivityDocuments, updateDocumentFromReview } from '../../services/backend/documentService';
+
+interface NavigasiDokumenState {
+  jenis?: 'Proposal' | 'Laporan' | 'Semua';
+  status?: string;
+  tahunAkademik?: string;
+}
 
 const buatOpsiTahunAkademik = (sekarang: Date = new Date()): string[] => {
   const tahunMulaiPertama = 2026;
@@ -32,12 +39,21 @@ const textareaFieldClass =
   'w-full p-3.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 resize-y transition-colors disabled:bg-slate-100/90 disabled:text-slate-500 disabled:cursor-not-allowed';
 
 export const ProposalLaporan: React.FC = () => {
+  const location = useLocation();
+  const stateNavigasi = (location.state as NavigasiDokumenState | null) ?? null;
+
   // State Filter Dropdown berjejer
   const opsiTahunAkademik = useMemo(() => buatOpsiTahunAkademik(), []);
-  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
+  const [tahunAkademik, setTahunAkademik] = useState<string>(
+    () => stateNavigasi?.tahunAkademik || '2026/2027'
+  );
   const [filterOrmawa, setFilterOrmawa] = useState('Semua');
-  const [filterJenis, setFilterJenis] = useState('Semua');
-  const [filterStatus, setFilterStatus] = useState('Semua');
+  const [filterJenis, setFilterJenis] = useState<string>(
+    () => stateNavigasi?.jenis || 'Semua'
+  );
+  const [filterStatus, setFilterStatus] = useState<string>(
+    () => stateNavigasi?.status || 'Semua'
+  );
 
   // State Modal Detail Dokumen Proposal
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
@@ -49,6 +65,13 @@ export const ProposalLaporan: React.FC = () => {
   const [catatanPemeriksa, setCatatanPemeriksa] = useState('');
 
   const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
+
+  useEffect(() => {
+    if (!stateNavigasi) return;
+    if (stateNavigasi.jenis) setFilterJenis(stateNavigasi.jenis);
+    if (stateNavigasi.status) setFilterStatus(stateNavigasi.status);
+    if (stateNavigasi.tahunAkademik) setTahunAkademik(stateNavigasi.tahunAkademik);
+  }, [stateNavigasi]);
 
   useEffect(() => {
     const muatDokumen = async () => {

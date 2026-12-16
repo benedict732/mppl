@@ -267,7 +267,7 @@ export const Beranda: React.FC = () => {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-7">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Informasi Beasiswa</h2>
-              <p className="text-xs text-gray-500 mt-1">Tiga pengumuman beasiswa terbaru yang telah dipublikasikan.</p>
+              
             </div>
             <Link
               to="/kegiatan-agenda?kategori=Beasiswa"
@@ -300,7 +300,7 @@ export const Beranda: React.FC = () => {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-6">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Kegiatan Terbaru</h2>
-              <p className="text-xs text-gray-500 mt-1">Sorotan hingga 10 kegiatan terbaru yang baru dipublikasikan.</p>
+      
             </div>
             <Link
               to="/kegiatan-agenda?kategori=Kegiatan%20Ormawa"
@@ -422,7 +422,7 @@ export const Beranda: React.FC = () => {
                   {kegiatanTerbaru.length} kegiatan
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-1">Menampilkan maksimal 10 pengumuman kegiatan terbaru yang telah dipublikasikan.</p>
+              
             </div>
             <Link
               to="/kegiatan-agenda?kategori=Kegiatan%20Ormawa"
@@ -459,7 +459,7 @@ export const Beranda: React.FC = () => {
                   <span className="font-extrabold text-sm text-gray-900 tracking-tight">SI-BEO</span>
                   <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
                 </div>
-                <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">Platform informasi beasiswa dan organisasi kemahasiswaan untuk memudahkan pencarian peluang dan pengembangan diri di kampus.</p>
+                <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">Platform informasi beasiswa dan organisasi kemahasiswaan untuk memudahkan pencarian informasi.</p>
               </div>
             </div>
 

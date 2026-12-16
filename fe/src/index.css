@@ -1,1 +1,47 @@
 @import "tailwindcss";
+
+/* === AKSESIBILITAS PORTAL VISITOR SI-BEO === */
+html[data-a11y-large-text='true'] {
+  font-size: 114%;
+}
+
+html[data-a11y-dyslexia='true'] * {
+  letter-spacing: 0.05em !important;
+  word-spacing: 0.12em !important;
+  line-height: 1.75 !important;
+}
+
+/* Terapkan filter ke header & seluruh bagian halaman di dalam #root secara terpisah agar fixed header tetap berjalan normal */
+html[data-a11y-high-contrast='true'] #root header,
+html[data-a11y-high-contrast='true'] #root > div > *:not(header) {
+  filter: contrast(1.35) saturate(1.1);
+}
+
+html[data-a11y-color-blind='true'] #root header,
+html[data-a11y-color-blind='true'] #root > div > *:not(header) {
+  filter: grayscale(100%) contrast(1.15);
+}
+
+html[data-a11y-high-contrast='true'][data-a11y-color-blind='true'] #root header,
+html[data-a11y-high-contrast='true'][data-a11y-color-blind='true'] #root > div > *:not(header) {
+  filter: grayscale(100%) contrast(1.4);
+}
+
+html[data-a11y-highlight-links='true'] a,
+html[data-a11y-highlight-links='true'] button {
+  outline: 2px solid #f59e0b !important;
+  outline-offset: 2px !important;
+}
+
+html[data-a11y-motorik='true'] a,
+html[data-a11y-motorik='true'] button,
+html[data-a11y-motorik='true'] input,
+html[data-a11y-motorik='true'] select {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+html[data-a11y-motorik='true'] *:focus-visible {
+  outline: 3px solid #1d9bf0 !important;
+  outline-offset: 3px !important;
+}

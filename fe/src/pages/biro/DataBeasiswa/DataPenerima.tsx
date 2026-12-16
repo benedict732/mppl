@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import {
   Search,
@@ -32,12 +33,29 @@ import {
 } from '../../../utils/periodeStorage';
 
 import { endSession } from '../../../utils/authStorage';
+
 type StatusPenerimaBaru = 'Penerima' | 'Selesai' | 'Diberhentikan';
 
 type MahasiswaPenerima = Omit<ScholarshipRecipient, 'status'> & { status: StatusPenerimaBaru };
 
+interface NavigasiBeasiswaState {
+  beasiswa?: string;
+  periode?: string;
+}
+
 const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
 const ITEMS_PER_PAGE = 10;
+
+const normalisasiFilterBeasiswa = (nilai?: string): string => {
+  const bersih = String(nilai || '').trim().toLowerCase();
+  if (!bersih) return '';
+  if (bersih.includes('kip')) return 'KIP Kuliah';
+  if (bersih.includes('vdmi') || bersih.includes('van deventer')) return 'VDMI';
+  if (bersih.includes('bank indonesia') || bersih.includes('genbi') || bersih.includes('kebanksentralan')) {
+    return 'Kebanksentralan';
+  }
+  return String(nilai || '').trim();
+};
 
 const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
   const tahunMulaiPertama = 2026;
@@ -115,12 +133,17 @@ const disabledFieldClass =
   'w-full px-3.5 py-2.5 bg-slate-100/90 border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none cursor-not-allowed';
 
 export const DataPenerima: React.FC = () => {
+  const location = useLocation();
+  const stateNavigasi = (location.state as NavigasiBeasiswaState | null) ?? null;
+
   const [search, setSearch] = useState('');
   const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(() =>
     buatPeriodeDasarTahunAkademik()
   );
   const [periode, setPeriode] = useState<string>(() => {
     const dasar = buatPeriodeDasarTahunAkademik();
+    const dariState = stateNavigasi?.periode ? normalisasiTahunPeriode(stateNavigasi.periode) : '';
+    if (dariState && dasar.includes(dariState)) return dariState;
     const aktif = ambilPeriodeAktif();
     return dasar.includes(aktif) ? aktif : dasar[0];
   });
@@ -174,7 +197,33 @@ export const DataPenerima: React.FC = () => {
     periode: buatPeriodeDasarTahunAkademik()[0]
   });
 
-  const [filterState, setFilterState] = useState(filterKosong);
+  const [filterState, setFilterState] = useState(() => ({
+    ...filterKosong,
+    beasiswa: normalisasiFilterBeasiswa(stateNavigasi?.beasiswa),
+  }));
+
+  useEffect(() => {
+    if (!stateNavigasi) return;
+
+    const programTerpilih = normalisasiFilterBeasiswa(stateNavigasi.beasiswa);
+    const periodeTerpilih = stateNavigasi.periode
+      ? normalisasiTahunPeriode(stateNavigasi.periode)
+      : '';
+
+    setFilterState((prev) => ({
+      ...prev,
+      beasiswa: programTerpilih,
+    }));
+
+    if (periodeTerpilih) {
+      setDaftarPeriodeMaster((prev) =>
+        prev.includes(periodeTerpilih) ? prev : [...prev, periodeTerpilih]
+      );
+      setPeriode(periodeTerpilih);
+    }
+
+    setCurrentPage(1);
+  }, [stateNavigasi]);
 
   const handleLogout = () => {
     endSession();
@@ -200,17 +249,13 @@ export const DataPenerima: React.FC = () => {
     void muatPenerima();
     const muatPeriode = () => {
       const opsiBaru = buatPeriodeDasarTahunAkademik();
-      setDaftarPeriodeMaster(opsiBaru);
-      if (!opsiBaru.includes(periode)) {
-        const aktif = ambilPeriodeAktif();
-        setPeriode(opsiBaru.includes(aktif) ? aktif : opsiBaru[0]);
-      }
+      setDaftarPeriodeMaster((prev) => Array.from(new Set([...opsiBaru, ...prev])));
     };
     muatPeriode();
     const refresh = () => { void muatPenerima(); };
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
-  }, [periode]);
+  }, []);
 
   useEffect(() => {
     if (!selectedMhs) {
@@ -390,7 +435,8 @@ export const DataPenerima: React.FC = () => {
         item.nama.toLowerCase().includes(search.toLowerCase()) ||
         item.nim.includes(search);
       const cocokBeasiswa =
-        !filterState.beasiswa || item.beasiswa === filterState.beasiswa;
+        !filterState.beasiswa ||
+        normalisasiFilterBeasiswa(item.beasiswa) === normalisasiFilterBeasiswa(filterState.beasiswa);
       const cocokFakultas =
         !filterState.fakultas || item.fakultas === filterState.fakultas;
       const cocokProdi = !filterState.prodi || item.prodi === filterState.prodi;

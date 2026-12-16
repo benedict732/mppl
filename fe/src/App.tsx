@@ -156,6 +156,7 @@ function App() {
         <Route path="/" element={<Beranda />} />
         <Route path="/beasiswa" element={<Beasiswa />} />
         <Route path="/beasiswa/detail" element={<ProfilBeasiswa />} />
+        <Route path="/beasiswa/profil" element={<ProfilBeasiswa />} />
         <Route path="/ormawa" element={<Ormawa />} />
         <Route path="/ormawa/profil" element={<ProfilOrmawa />} />
         <Route path="/tentang-kami" element={<TentangKami />} />
