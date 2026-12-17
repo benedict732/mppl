@@ -10,6 +10,8 @@ router.post('/applicants/:id/reapply', scholarshipController.reapplyApplicant);
 
 router.get('/recipients', scholarshipController.getRecipients);
 router.post('/recipients', scholarshipController.upsertRecipient);
+router.patch('/recipients/bulk-status', scholarshipController.bulkEditRecipientStatus);
+router.post('/recipients/bulk-delete', scholarshipController.bulkRemoveRecipients);
 router.patch('/recipients/:id', scholarshipController.editRecipient);
 router.delete('/recipients/:id', scholarshipController.removeRecipient);
 router.post('/recipients/:id/reapply', scholarshipController.reapplyRecipient);

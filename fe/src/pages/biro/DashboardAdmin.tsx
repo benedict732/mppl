@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
   CalendarCheck2,
@@ -190,9 +190,7 @@ export const DashboardAdmin: React.FC = () => {
   const jumlahRevisiDokumen = useMemo(
     () =>
       dokumenRaw.filter(
-        (d) =>
-          (tahunAkademik === 'Semua' || d.tahunAkademik === tahunAkademik) &&
-          d.statusBiro === 'Revisi'
+        (d) => d.tahunAkademik === tahunAkademik && d.statusBiro === 'Revisi'
       ).length,
     [dokumenRaw, tahunAkademik]
   );
@@ -206,6 +204,14 @@ export const DashboardAdmin: React.FC = () => {
     navigate('/biro/beasiswa/penerima', {
       state: {
         beasiswa: kodeBeasiswa ?? '',
+        periode: tahunAkademik,
+      },
+    });
+  };
+
+  const handleBukaCalonPenerima = () => {
+    navigate('/biro/beasiswa/calon', {
+      state: {
         periode: tahunAkademik,
       },
     });
@@ -249,8 +255,13 @@ export const DashboardAdmin: React.FC = () => {
 
   const dokumenTerbaru = ringkasan.dokumenTerbaru;
 
+  const adaProposalMenunggu =
+    !isLoadingDashboard && !sumberGagal.dokumen && ringkasan.proposalMenunggu > 0;
+  const adaLaporanMenunggu =
+    !isLoadingDashboard && !sumberGagal.dokumen && ringkasan.laporanMenunggu > 0;
+
   return (
-    <div className="min-h-screen bg-[#F5F7FA] flex flex-col font-sans text-slate-800">
+    <div className="min-h-screen bg-[#EDF1F6] flex flex-col font-sans text-slate-800">
       <style>{`
         @keyframes sibeoCardEnter {
           0% {
@@ -274,33 +285,45 @@ export const DashboardAdmin: React.FC = () => {
         <main className="flex-1 min-w-0 p-6 lg:p-8 flex flex-col">
           <header
             style={{ animationDelay: '0ms' }}
-            className="animate-card-enter pb-5 mb-6 border-b border-slate-200/90 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
+            className="animate-card-enter bg-white rounded-xl border border-slate-300/80 shadow-[0_1px_3px_rgba(15,23,42,0.07),0_4px_12px_-2px_rgba(15,23,42,0.05)] px-5 py-4 mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
           >
-            <div>
-              <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400">
-                <span>Biro Kemahasiswaan</span>
-                <span>/</span>
-                <span className="text-slate-600">Dasbor</span>
+            <div className="min-w-0 flex items-start gap-3">
+              <span
+                className="hidden sm:block w-1 h-11 rounded-full bg-[#0B1E36] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <nav
+                  aria-label="Breadcrumb"
+                  className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400"
+                >
+                  <span>Biro Kemahasiswaan</span>
+                  <span className="text-slate-300">/</span>
+                  <span className="text-slate-700 font-semibold">Dasbor</span>
+                </nav>
+                <h1 className="text-lg sm:text-[21px] font-bold text-slate-900 tracking-[-0.02em] mt-0.5 leading-tight">
+                  Ringkasan Layanan Kemahasiswaan
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Rekapitulasi penerima beasiswa, pelaksanaan kegiatan Ormawa, serta antrean verifikasi dokumen.
+                </p>
               </div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-1">
-                Ringkasan Layanan Kemahasiswaan
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Rekapitulasi penerima beasiswa, pelaksanaan kegiatan Ormawa, serta antrean verifikasi dokumen.
-              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex items-center gap-2 bg-white border border-slate-300 rounded-xl px-3 py-2 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="h-9 inline-flex items-center gap-2 bg-slate-50 border border-slate-300 hover:border-slate-400 rounded-lg px-3 transition-colors">
                 <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                <label htmlFor="filter-tahun-biro" className="text-xs font-medium text-slate-500">
+                <label
+                  htmlFor="filter-tahun-biro"
+                  className="text-[11px] font-medium text-slate-500 whitespace-nowrap"
+                >
                   Tahun Akademik:
                 </label>
                 <select
                   id="filter-tahun-biro"
                   value={tahunAkademik}
                   onChange={(e) => setTahunAkademik(e.target.value)}
-                  className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer"
+                  className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer pr-1"
                 >
                   {daftarTahun.map((tahun) => (
                     <option key={tahun} value={tahun}>
@@ -310,25 +333,38 @@ export const DashboardAdmin: React.FC = () => {
                 </select>
               </div>
 
-              <Link
-                to="/biro/beasiswa/calon"
-                className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-semibold transition-colors"
-              >
-                Calon Penerima
-              </Link>
+              <span
+                className="hidden sm:block h-5 w-px bg-slate-200 mx-0.5"
+                aria-hidden="true"
+              />
 
               <button
                 type="button"
-                onClick={() => handleBukaDokumen({ jenis: 'Proposal', status: 'Menunggu' })}
-                className="px-3.5 py-2 bg-[#0B1E36] hover:bg-[#13335C] text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                onClick={handleBukaCalonPenerima}
+                className="h-9 inline-flex items-center px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 hover:border-slate-400 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
               >
-                Periksa Proposal
+                Calon Penerima
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  handleBukaDokumen({ jenis: 'Proposal', status: 'Menunggu' })
+                }
+                className="h-9 inline-flex items-center gap-1.5 px-3.5 bg-[#0B1E36] hover:bg-[#13335C] text-white rounded-lg text-xs font-semibold shadow-[0_2px_6px_rgba(11,30,54,0.22)] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <span>Periksa Proposal</span>
+                {adaProposalMenunggu && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[#0B1E36] text-[10px] font-bold leading-none tabular-nums">
+                    {ringkasan.proposalMenunggu}
+                  </span>
+                )}
               </button>
             </div>
           </header>
 
           {errorDashboard && (
-            <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+            <div className="mb-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
               {errorDashboard}
             </div>
           )}
@@ -340,11 +376,15 @@ export const DashboardAdmin: React.FC = () => {
             <button
               type="button"
               onClick={() => handleBukaPenerimaProgram('')}
-              className="group text-left bg-white rounded-2xl border border-slate-200/90 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1E36]/30 shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-5 transition-colors flex flex-col justify-between cursor-pointer"
+              className="group text-left bg-white rounded-xl border border-slate-300/80 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1E36]/30 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-2px_rgba(15,23,42,0.06)] hover:shadow-[0_6px_18px_-4px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.06)] hover:-translate-y-0.5 p-5 transition-all flex flex-col justify-between cursor-pointer"
             >
               <div className="flex items-center justify-between w-full">
-                <span className="text-xs font-semibold text-slate-500">Penerima Beasiswa</span>
-                <GraduationCap className="w-4 h-4 text-slate-400 group-hover:text-[#0B1E36] transition-colors" />
+                <span className="text-xs font-semibold text-slate-600">
+                  Penerima Beasiswa
+                </span>
+                <span className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200/90 flex items-center justify-center group-hover:bg-[#0B1E36]/5 group-hover:border-[#0B1E36]/20 transition-colors shrink-0">
+                  <GraduationCap className="w-4 h-4 text-slate-500 group-hover:text-[#0B1E36] transition-colors" />
+                </span>
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight tabular-nums">
@@ -352,7 +392,7 @@ export const DashboardAdmin: React.FC = () => {
                 </span>
                 <span className="text-xs text-slate-500">mahasiswa</span>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between w-full text-[11px]">
+              <div className="mt-4 pt-3 border-t border-slate-200/70 flex items-center justify-between w-full text-[11px]">
                 <span className="text-slate-500">Periode {tahunAkademik}</span>
                 <span className="font-semibold text-[#0B1E36] inline-flex items-center gap-0.5 group-hover:underline">
                   Kelola <ArrowUpRight className="w-3 h-3" />
@@ -363,11 +403,15 @@ export const DashboardAdmin: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/biro/agenda-kegiatan')}
-              className="group text-left bg-white rounded-2xl border border-slate-200/90 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1E36]/30 shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-5 transition-colors flex flex-col justify-between cursor-pointer"
+              className="group text-left bg-white rounded-xl border border-slate-300/80 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1E36]/30 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-2px_rgba(15,23,42,0.06)] hover:shadow-[0_6px_18px_-4px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.06)] hover:-translate-y-0.5 p-5 transition-all flex flex-col justify-between cursor-pointer"
             >
               <div className="flex items-center justify-between w-full">
-                <span className="text-xs font-semibold text-slate-500">Kegiatan Ormawa</span>
-                <CalendarCheck2 className="w-4 h-4 text-slate-400 group-hover:text-[#0B1E36] transition-colors" />
+                <span className="text-xs font-semibold text-slate-600">
+                  Kegiatan Ormawa
+                </span>
+                <span className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200/90 flex items-center justify-center group-hover:bg-[#0B1E36]/5 group-hover:border-[#0B1E36]/20 transition-colors shrink-0">
+                  <CalendarCheck2 className="w-4 h-4 text-slate-500 group-hover:text-[#0B1E36] transition-colors" />
+                </span>
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight tabular-nums">
@@ -375,7 +419,7 @@ export const DashboardAdmin: React.FC = () => {
                 </span>
                 <span className="text-xs text-slate-500">terjadwal</span>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between w-full text-[11px]">
+              <div className="mt-4 pt-3 border-t border-slate-200/70 flex items-center justify-between w-full text-[11px]">
                 <span className="text-emerald-700 font-semibold">
                   {isLoadingDashboard || sumberGagal.kegiatan
                     ? '—'
@@ -390,25 +434,29 @@ export const DashboardAdmin: React.FC = () => {
             <button
               type="button"
               onClick={() => handleBukaDokumen({ jenis: 'Proposal', status: 'Menunggu' })}
-              className="group text-left bg-white rounded-2xl border border-slate-200/90 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1E36]/30 shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-5 transition-colors flex flex-col justify-between cursor-pointer"
+              className={`group text-left bg-white rounded-xl border border-slate-300/80 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1E36]/30 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-2px_rgba(15,23,42,0.06)] hover:shadow-[0_6px_18px_-4px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.06)] hover:-translate-y-0.5 p-5 transition-all flex flex-col justify-between cursor-pointer ${
+                adaProposalMenunggu ? 'border-t-2 border-t-amber-500' : ''
+              }`}
             >
               <div className="flex items-center justify-between w-full">
-                <span className="text-xs font-semibold text-slate-500">Verifikasi Proposal</span>
-                <FileClock className="w-4 h-4 text-slate-400 group-hover:text-[#0B1E36] transition-colors" />
+                <span className="text-xs font-semibold text-slate-600">
+                  Verifikasi Proposal
+                </span>
+                <span className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200/90 flex items-center justify-center group-hover:bg-[#0B1E36]/5 group-hover:border-[#0B1E36]/20 transition-colors shrink-0">
+                  <FileClock className="w-4 h-4 text-slate-500 group-hover:text-[#0B1E36] transition-colors" />
+                </span>
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span
                   className={`text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums ${
-                    !isLoadingDashboard && !sumberGagal.dokumen && ringkasan.proposalMenunggu > 0
-                      ? 'text-amber-600'
-                      : 'text-slate-900'
+                    adaProposalMenunggu ? 'text-amber-600' : 'text-slate-900'
                   }`}
                 >
                   {isLoadingDashboard || sumberGagal.dokumen ? '—' : ringkasan.proposalMenunggu}
                 </span>
                 <span className="text-xs text-slate-500">menunggu</span>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between w-full text-[11px]">
+              <div className="mt-4 pt-3 border-t border-slate-200/70 flex items-center justify-between w-full text-[11px]">
                 <span className="text-slate-600 font-medium">
                   {isLoadingDashboard || sumberGagal.dokumen
                     ? '—'
@@ -423,25 +471,29 @@ export const DashboardAdmin: React.FC = () => {
             <button
               type="button"
               onClick={() => handleBukaDokumen({ jenis: 'Laporan', status: 'Menunggu' })}
-              className="group text-left bg-white rounded-2xl border border-slate-200/90 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1E36]/30 shadow-[0_1px_3px_rgba(15,23,42,0.03)] p-5 transition-colors flex flex-col justify-between cursor-pointer"
+              className={`group text-left bg-white rounded-xl border border-slate-300/80 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1E36]/30 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-2px_rgba(15,23,42,0.06)] hover:shadow-[0_6px_18px_-4px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.06)] hover:-translate-y-0.5 p-5 transition-all flex flex-col justify-between cursor-pointer ${
+                adaLaporanMenunggu ? 'border-t-2 border-t-amber-500' : ''
+              }`}
             >
               <div className="flex items-center justify-between w-full">
-                <span className="text-xs font-semibold text-slate-500">Verifikasi Laporan</span>
-                <FileCheck2 className="w-4 h-4 text-slate-400 group-hover:text-[#0B1E36] transition-colors" />
+                <span className="text-xs font-semibold text-slate-600">
+                  Verifikasi Laporan
+                </span>
+                <span className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200/90 flex items-center justify-center group-hover:bg-[#0B1E36]/5 group-hover:border-[#0B1E36]/20 transition-colors shrink-0">
+                  <FileCheck2 className="w-4 h-4 text-slate-500 group-hover:text-[#0B1E36] transition-colors" />
+                </span>
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span
                   className={`text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums ${
-                    !isLoadingDashboard && !sumberGagal.dokumen && ringkasan.laporanMenunggu > 0
-                      ? 'text-amber-600'
-                      : 'text-slate-900'
+                    adaLaporanMenunggu ? 'text-amber-600' : 'text-slate-900'
                   }`}
                 >
                   {isLoadingDashboard || sumberGagal.dokumen ? '—' : ringkasan.laporanMenunggu}
                 </span>
                 <span className="text-xs text-slate-500">menunggu</span>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between w-full text-[11px]">
+              <div className="mt-4 pt-3 border-t border-slate-200/70 flex items-center justify-between w-full text-[11px]">
                 <span className="text-slate-600 font-medium">
                   {isLoadingDashboard || sumberGagal.dokumen
                     ? '—'
@@ -458,8 +510,8 @@ export const DashboardAdmin: React.FC = () => {
             style={{ animationDelay: '140ms' }}
             className="animate-card-enter grid grid-cols-1 xl:grid-cols-12 gap-6 items-start mb-8"
           >
-            <section className="xl:col-span-8 bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.03)] overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <section className="xl:col-span-8 bg-white rounded-xl border border-slate-300/80 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-2px_rgba(15,23,42,0.06)] overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">
                     Proposal &amp; Laporan Terbaru
@@ -474,7 +526,7 @@ export const DashboardAdmin: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleBukaDokumen({ jenis: 'Semua', status: 'Semua' })}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 transition-colors self-start sm:self-auto cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 transition-colors self-start sm:self-auto cursor-pointer"
                 >
                   <span>Semua Dokumen</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -483,7 +535,7 @@ export const DashboardAdmin: React.FC = () => {
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-bold text-[11px] border-b border-slate-200/80">
+                  <thead className="bg-slate-50/90 text-slate-500 font-bold text-[11px] border-b border-slate-200">
                     <tr>
                       <th className="py-3 px-5">Nama Kegiatan</th>
                       <th className="py-3 px-4 whitespace-nowrap">Tanggal</th>
@@ -564,8 +616,8 @@ export const DashboardAdmin: React.FC = () => {
               </div>
             </section>
 
-            <section className="xl:col-span-4 bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.03)] overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between gap-2">
+            <section className="xl:col-span-4 bg-white rounded-xl border border-slate-300/80 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-2px_rgba(15,23,42,0.06)] overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">
                     Penerima per Program
@@ -574,7 +626,7 @@ export const DashboardAdmin: React.FC = () => {
                     NIM unik pada TA {tahunAkademik}
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold shrink-0">
+                <span className="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-slate-700 text-[11px] font-bold shrink-0">
                   {sumberGagal.beasiswa || isLoadingDashboard
                     ? '—'
                     : `${ringkasan.totalPenerima} mhs`}
@@ -611,15 +663,15 @@ export const DashboardAdmin: React.FC = () => {
                 ))}
               </div>
 
-              <div className="p-4 bg-slate-50/70 border-t border-slate-100 space-y-3">
-                <p className="text-[11px] text-slate-400 leading-relaxed">
+              <div className="p-4 bg-slate-50/80 border-t border-slate-200/80 space-y-3">
+                <p className="text-[11px] text-slate-500 leading-relaxed">
                   Mencakup seluruh status penerima (aktif, selesai, maupun diberhentikan) dalam satu periode akademik.
                 </p>
 
                 <button
                   type="button"
                   onClick={() => handleBukaPenerimaProgram('')}
-                  className="block w-full text-center py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                  className="block w-full text-center py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                 >
                   Lihat Rincian Penerima
                 </button>
@@ -627,7 +679,7 @@ export const DashboardAdmin: React.FC = () => {
             </section>
           </div>
 
-          <footer className="mt-auto pt-4 border-t border-slate-200 text-xs text-slate-400 flex flex-col sm:flex-row justify-between items-center gap-2">
+          <footer className="mt-auto pt-4 border-t border-slate-300/70 text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
             <span>© 2026 SI-BEO · Satu Akses.</span>
             <span>Biro Kemahasiswaan · Universitas Katolik De La Salle Manado</span>
           </footer>

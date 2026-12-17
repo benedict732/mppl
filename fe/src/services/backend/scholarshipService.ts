@@ -2,7 +2,9 @@ import { apiRequest } from './apiClient';
 
 export type ApplicantStatus = 'Calon Penerima' | 'Penerima' | 'Tidak Lulus';
 export type RecipientStatus = 'Penerima' | 'Selesai' | 'Diberhentikan';
+export type BulkTargetStatus = 'Selesai' | 'Diberhentikan';
 export type ScholarshipHistorySource = 'Penerima' | 'Calon Penerima';
+export type SemesterPeriode = 'Tahunan' | 'Ganjil' | 'Genap';
 
 export interface ScholarshipApplicant {
   id: string;
@@ -14,6 +16,7 @@ export interface ScholarshipApplicant {
   mendaftarBeasiswa: string;
   status: ApplicantStatus;
   periode: string;
+  semesterPeriode: SemesterPeriode;
   createdAt: string;
   updatedAt: string;
 }
@@ -28,6 +31,7 @@ export interface ScholarshipRecipient {
   beasiswa: string;
   status: RecipientStatus;
   periode: string;
+  semesterPeriode: SemesterPeriode;
   createdAt: string;
   updatedAt: string;
 }
@@ -43,21 +47,50 @@ export interface ScholarshipHistoryItem {
   beasiswa: string;
   status: string;
   periode: string;
+  semesterPeriode: SemesterPeriode;
   sumber: ScholarshipHistorySource;
   archivedAt: string;
 }
 
-export type ApplicantInput = Omit<ScholarshipApplicant, 'id' | 'createdAt' | 'updatedAt'> & { id?: string };
-export type RecipientInput = Omit<ScholarshipRecipient, 'id' | 'createdAt' | 'updatedAt'> & { id?: string };
+export interface BulkStatusResult {
+  updatedCount: number;
+  skippedCount: number;
+  updated: ScholarshipRecipient[];
+  skippedIds: string[];
+}
+
+export type ApplicantInput = Omit<
+  ScholarshipApplicant,
+  'id' | 'createdAt' | 'updatedAt' | 'semesterPeriode'
+> & {
+  id?: string;
+  semesterPeriode?: SemesterPeriode;
+};
+
+export type RecipientInput = Omit<
+  ScholarshipRecipient,
+  'id' | 'createdAt' | 'updatedAt' | 'semesterPeriode'
+> & {
+  id?: string;
+  semesterPeriode?: SemesterPeriode;
+};
 
 export const EVENT_SCHOLARSHIP_UPDATED = 'si-beo:scholarship-updated';
 const notifyUpdated = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT_SCHOLARSHIP_UPDATED));
 };
 
-export const listScholarshipApplicants = (periode?: string) =>
+const buildFilterQuery = (periode?: string, semesterPeriode?: SemesterPeriode) => {
+  const params = new URLSearchParams();
+  if (periode) params.set('periode', periode);
+  if (semesterPeriode) params.set('semesterPeriode', semesterPeriode);
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+};
+
+export const listScholarshipApplicants = (periode?: string, semesterPeriode?: SemesterPeriode) =>
   apiRequest<ScholarshipApplicant[]>(
-    periode ? `/scholarships/applicants?periode=${encodeURIComponent(periode)}` : '/scholarships/applicants',
+    `/scholarships/applicants${buildFilterQuery(periode, semesterPeriode)}`,
   );
 
 export async function saveScholarshipApplicant(input: ApplicantInput | Record<string, unknown>) {
@@ -86,9 +119,9 @@ export async function deleteScholarshipApplicant(id: string) {
   notifyUpdated();
 }
 
-export const listScholarshipRecipients = (periode?: string) =>
+export const listScholarshipRecipients = (periode?: string, semesterPeriode?: SemesterPeriode) =>
   apiRequest<ScholarshipRecipient[]>(
-    periode ? `/scholarships/recipients?periode=${encodeURIComponent(periode)}` : '/scholarships/recipients',
+    `/scholarships/recipients${buildFilterQuery(periode, semesterPeriode)}`,
   );
 
 export async function saveScholarshipRecipient(input: RecipientInput | Record<string, unknown>) {
@@ -107,6 +140,28 @@ export async function updateScholarshipRecipient(
   const res = await apiRequest<ScholarshipRecipient>(`/scholarships/recipients/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(changes),
+  });
+  notifyUpdated();
+  return res;
+}
+
+export async function bulkUpdateRecipientStatus(ids: string[], status: BulkTargetStatus) {
+  const res = await apiRequest<BulkStatusResult>('/scholarships/recipients/bulk-status', {
+    method: 'PATCH',
+    body: JSON.stringify({ ids, status }),
+  });
+  notifyUpdated();
+  return res;
+}
+export interface BulkDeleteResult {
+  deletedCount: number;
+  deletedIds: string[];
+}
+
+export async function bulkDeleteScholarshipRecipients(ids: string[]) {
+  const res = await apiRequest<BulkDeleteResult>('/scholarships/recipients/bulk-delete', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
   });
   notifyUpdated();
   return res;
@@ -134,10 +189,13 @@ export async function reapplyFromScholarshipApplicant(
   applicantId: string,
   nextApplication: Record<string, unknown>,
 ) {
-  const res = await apiRequest<ScholarshipApplicant>(`/scholarships/applicants/${applicantId}/reapply`, {
-    method: 'POST',
-    body: JSON.stringify(nextApplication),
-  });
+  const res = await apiRequest<ScholarshipApplicant>(
+    `/scholarships/applicants/${applicantId}/reapply`,
+    {
+      method: 'POST',
+      body: JSON.stringify(nextApplication),
+    },
+  );
   notifyUpdated();
   return res;
 }
@@ -146,10 +204,13 @@ export async function reapplyFromScholarshipRecipient(
   recipientId: string,
   nextApplication: Record<string, unknown>,
 ) {
-  const res = await apiRequest<ScholarshipApplicant>(`/scholarships/recipients/${recipientId}/reapply`, {
-    method: 'POST',
-    body: JSON.stringify(nextApplication),
-  });
+  const res = await apiRequest<ScholarshipApplicant>(
+    `/scholarships/recipients/${recipientId}/reapply`,
+    {
+      method: 'POST',
+      body: JSON.stringify(nextApplication),
+    },
+  );
   notifyUpdated();
   return res;
 }
