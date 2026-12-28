@@ -1,2 +1,1 @@
-export type ActiveRole = 'bem' | 'bpm' | 'mpm' | 'biro' | 'superadmin';
-
+export type ActiveRole = 'bem' | 'bpm' | 'mpm' | 'ukm' | 'biro' | 'superadmin';

@@ -82,17 +82,6 @@ const TIM_PENGEMBANG: AnggotaPengembang[] = [
   },
 ];
 
-const ANGGOTA_TIM_PENDUKUNG = [
-  {
-    nama: 'Maltrian Juaninho Rondonuwu',
-    nim: '24013067',
-  },
-  {
-    nama: 'Brain Vincentius Yanly Martinu',
-    nim: '23013048',
-  },
-];
-
 const PILAR_SISTEM = [
   {
     ikon: GraduationCap,

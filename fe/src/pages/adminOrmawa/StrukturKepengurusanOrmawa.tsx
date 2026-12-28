@@ -9,7 +9,7 @@ import {
   type StructureItem,
 } from '../../services/backend/structureService';
 
-type OrmawaStruktur = 'BEM' | 'BPM' | 'MPM';
+type OrmawaStruktur = 'BEM' | 'BPM' | 'MPM' | 'UKM';
 type BaganStrukturItem = StructureItem;
 
 type TargetHapusKonfirmasi =
@@ -35,6 +35,7 @@ const OPSI_JABATAN_INTI_ORMAWA: Record<OrmawaStruktur, string[]> = {
   BEM: ['Ketua Umum', 'Wakil Ketua', 'Sekretaris', 'Bendahara'],
   BPM: ['Ketua BPM', 'Wakil Ketua BPM', 'Sekretaris BPM', 'Bendahara BPM'],
   MPM: ['Ketua MPM', 'Wakil Ketua MPM', 'Sekretaris MPM', 'Bendahara MPM'],
+  UKM: ['Ketua UKM', 'Wakil Ketua UKM', 'Sekretaris UKM', 'Bendahara UKM'],
 };
 
 const isJabatanTetapPermanen = (item: BaganStrukturItem, ormawa: OrmawaStruktur): boolean => {
@@ -165,7 +166,8 @@ const simpanStrukturOrmawa = async (
 const getNamaLengkapOrmawa = (ormawa: OrmawaStruktur): string => {
   if (ormawa === 'BEM') return 'Badan Eksekutif Mahasiswa';
   if (ormawa === 'BPM') return 'Badan Perwakilan Mahasiswa';
-  return 'Majelis Permusyawaratan Mahasiswa';
+  if (ormawa === 'MPM') return 'Majelis Permusyawaratan Mahasiswa';
+  return 'Unit Kegiatan Mahasiswa';
 };
 
 const isItemPengurusInti = (item: BaganStrukturItem, index: number): boolean => {
@@ -249,7 +251,11 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
     ? 'MPM'
     : location.pathname.startsWith('/bpm')
       ? 'BPM'
-      : 'BEM';
+      : location.pathname.startsWith('/ukm')
+        ? 'UKM'
+        : location.pathname.startsWith('/bem')
+          ? 'BEM'
+          : 'UKM';
 
   const opsiPeriodeStruktur = useMemo(() => buatOpsiPeriodeStruktur(), []);
   const [periode, setPeriode] = useState('2026/2027');

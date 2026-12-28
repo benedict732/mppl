@@ -1,7 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Shield, Eye, EyeOff, User, Lock, GraduationCap, Users, ArrowLeft } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { signInUser } from '../../services/backend/authService';
+
+const CAKUPAN_PORTAL = [
+  { kode: 'BEM', keterangan: 'Eksekutif & kegiatan' },
+  { kode: 'BPM', keterangan: 'Perwakilan mahasiswa' },
+  { kode: 'MPM', keterangan: 'Kegiatan & Laporan' },
+  { kode: 'UKM', keterangan: 'Satu akun bersama unit' },
+] as const;
 
 export const LoginOrmawa: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -9,174 +16,157 @@ export const LoginOrmawa: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [isCursorInside, setIsCursorInside] = useState(false);
-
-  const glowMainRef = useRef<HTMLDivElement | null>(null);
-  const glowTrail1Ref = useRef<HTMLDivElement | null>(null);
-  const glowTrail2Ref = useRef<HTMLDivElement | null>(null);
-  const glowTrail3Ref = useRef<HTMLDivElement | null>(null);
-
-  const targetPos = useRef({ x: 0, y: 0 });
-  const posMain = useRef({ x: 0, y: 0 });
-  const posTrail1 = useRef({ x: 0, y: 0 });
-  const posTrail2 = useRef({ x: 0, y: 0 });
-  const posTrail3 = useRef({ x: 0, y: 0 });
-
-  useEffect(() => {
-    let animationFrameId: number;
-
-    const animateGlow = () => {
-      posMain.current.x += (targetPos.current.x - posMain.current.x) * 0.14;
-      posMain.current.y += (targetPos.current.y - posMain.current.y) * 0.14;
-
-      posTrail1.current.x += (posMain.current.x - posTrail1.current.x) * 0.16;
-      posTrail1.current.y += (posMain.current.y - posTrail1.current.y) * 0.16;
-
-      posTrail2.current.x += (posTrail1.current.x - posTrail2.current.x) * 0.16;
-      posTrail2.current.y += (posTrail1.current.y - posTrail2.current.y) * 0.16;
-
-      posTrail3.current.x += (posTrail2.current.x - posTrail3.current.x) * 0.16;
-      posTrail3.current.y += (posTrail2.current.y - posTrail3.current.y) * 0.16;
-
-      if (glowMainRef.current) {
-        glowMainRef.current.style.transform = `translate3d(${posMain.current.x - 40}px, ${posMain.current.y - 40}px, 0)`;
-      }
-      if (glowTrail1Ref.current) {
-        glowTrail1Ref.current.style.transform = `translate3d(${posTrail1.current.x - 30}px, ${posTrail1.current.y - 30}px, 0)`;
-      }
-      if (glowTrail2Ref.current) {
-        glowTrail2Ref.current.style.transform = `translate3d(${posTrail2.current.x - 22}px, ${posTrail2.current.y - 22}px, 0)`;
-      }
-      if (glowTrail3Ref.current) {
-        glowTrail3Ref.current.style.transform = `translate3d(${posTrail3.current.x - 14}px, ${posTrail3.current.y - 14}px, 0)`;
-      }
-
-      animationFrameId = requestAnimationFrame(animateGlow);
-    };
-
-    animationFrameId = requestAnimationFrame(animateGlow);
-    return () => cancelAnimationFrame(animationFrameId);
-  }, []);
-
-  const handlePanelMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    if (!isCursorInside) {
-      posMain.current = { x, y };
-      posTrail1.current = { x, y };
-      posTrail2.current = { x, y };
-      posTrail3.current = { x, y };
-      setIsCursorInside(true);
-    }
-    targetPos.current = { x, y };
-  };
-
-  const handlePanelMouseLeave = () => {
-    setIsCursorInside(false);
-  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    const bersihEmail = identifier.trim();
+    if (!bersihEmail || !password) {
+      setError('Mohon lengkapi email dan kata sandi terlebih dahulu.');
+      return;
+    }
+
     setLoading(true);
     try {
-      const profile = await signInUser(identifier, password, ['bem', 'bpm', 'mpm']);
+      const profile = await signInUser(bersihEmail, password, ['bem', 'bpm', 'mpm', 'ukm']);
       window.location.href = `/${profile.role}/dashboard`;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Terjadi kesalahan pada sistem. Silakan coba lagi.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Terjadi kesalahan pada sistem. Silakan coba lagi.',
+      );
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex flex-col">
-      <div className="flex-1 flex flex-col justify-center items-center p-4 py-10">
-        <div className="w-full max-w-4xl bg-white rounded-3xl shadow-[0_20px_50px_-15px_rgba(11,30,54,0.12)] border border-slate-200/80 overflow-hidden flex flex-col md:flex-row min-h-[580px]">
+    <div className="min-h-screen bg-[#EDF1F6] text-slate-800 flex flex-col">
+      <style>{`
+        @keyframes sibeoAuthEnter {
+          0% {
+            opacity: 0;
+            transform: translateY(8px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .animate-auth-enter {
+          animation: sibeoAuthEnter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .animate-auth-enter {
+            animation: none;
+          }
+        }
+      `}</style>
 
-          {/* SISI KIRI: FORM LOGIN ORMAWA */}
-          <div className="w-full md:w-7/12 p-8 md:p-12 flex flex-col justify-between relative bg-white order-1">
+      <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
+        <div className="animate-auth-enter w-full max-w-[940px] bg-white border border-slate-300/90 rounded-xl shadow-[0_1px_2px_rgba(11,30,54,0.06),0_14px_34px_-14px_rgba(11,30,54,0.14)] overflow-hidden grid grid-cols-1 md:grid-cols-12">
+          {/* SISI KIRI: FORM MASUK */}
+          <section className="md:col-span-7 p-7 sm:p-10 lg:p-11 flex flex-col justify-between bg-white">
+            <div>
+              {/* Navigasi Atas */}
+              <div className="flex items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#0B1E36] transition-colors"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Kembali ke Beranda</span>
+                </Link>
+                <span className="text-[10.5px] font-semibold tracking-[0.08em] uppercase text-slate-400">
+                  Portal Ormawa
+                </span>
+              </div>
 
-            {/* Header Kiri: Tombol Kembali di Pojok Kiri & Badge di Geser ke Kanan */}
-            <div className="absolute top-6 left-6 right-6 md:left-8 md:right-12 flex justify-between items-center">
-              <Link
-                to="/"
-                title="Kembali ke Beranda Visitor"
-                className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 text-gray-700 border border-slate-200 flex items-center justify-center shadow-2xs transition duration-200 cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4 text-[#1B437C]" />
-              </Link>
+              {/* Identitas Halaman */}
+              <div className="flex items-center gap-3.5 mt-7">
+                <img
+                  src="/logo.jpg"
+                  alt="Logo Kampus"
+                  className="w-11 h-11 object-contain rounded-lg border border-slate-200 bg-white p-1 shrink-0"
+                />
+                <div className="min-w-0">
+                  <h1 className="text-[22px] font-bold tracking-[-0.02em] text-slate-900 leading-tight">
+                    Organisasi Mahasiswa
+                  </h1>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Masuk ke ruang administrasi BEM, BPM, MPM, maupun akun bersama UKM.
+                  </p>
+                </div>
+              </div>
 
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50/80 text-[#1B437C] border border-blue-100">
-                <Shield className="w-3.5 h-3.5" />
-                Akses administrator organisasi mahasiswa
-              </span>
-            </div>
-
-            <div className="flex flex-col items-center mt-12">
-              {/* Logo kampus di atas form */}
-              <img
-                src="/logo.jpg"
-                alt="Logo Kampus"
-                className="w-20 h-20 object-contain mb-6 rounded-2xl bg-white p-1.5 shadow-sm border border-slate-200/80"
-              />
-
-              <h3 className="text-2xl font-bold text-gray-900">Organisasi Mahasiswa</h3>
-              <p className="text-xs text-gray-500 mt-1 text-center">
-                Masuk untuk mengelola organisasi mahasiswa atau melakukan pengawasan laporan MPM.
-              </p>
-
+              {/* Notifikasi Error */}
               {error && (
-                <div className="w-full mt-4 p-3 bg-red-50 text-red-600 text-xs rounded-xl border border-red-200">
+                <div
+                  role="alert"
+                  className="mt-5 px-3.5 py-2.5 rounded-md border border-rose-200 border-l-[3px] border-l-rose-600 bg-rose-50/85 text-xs font-medium text-rose-800 leading-relaxed"
+                >
                   {error}
                 </div>
               )}
 
-              <form onSubmit={handleLogin} className="w-full mt-6 space-y-4">
+              {/* Formulir */}
+              <form onSubmit={handleLogin} className="mt-6 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Email
+                  <label
+                    htmlFor="login-ormawa-email"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
+                    Email akun
                   </label>
                   <div className="relative">
-                    <User className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
+                      id="login-ormawa-email"
                       type="text"
+                      inputMode="email"
+                      autoComplete="email"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder="Masukkan email"
-                      className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#1B437C]/25 focus:border-[#1B437C] outline-none bg-white transition"
+                      placeholder="nama@kampus.ac.id"
+                      className="w-full pl-9 pr-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10"
                       required
                     />
                   </div>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-gray-700">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label
+                      htmlFor="login-ormawa-password"
+                      className="block text-xs font-semibold text-slate-700"
+                    >
                       Kata sandi
                     </label>
                     <Link
                       to="/ormawa/lupa-password"
-                      className="text-[11px] font-semibold text-[#1B437C] hover:underline"
+                      className="text-[11.5px] font-medium text-[#1B437C] hover:text-[#0B1E36] hover:underline underline-offset-2 transition-colors"
                     >
                       Lupa kata sandi?
                     </Link>
                   </div>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
+                      id="login-ormawa-password"
                       type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Masukkan kata sandi sesuai hak akses"
-                      className="w-full pl-9 pr-10 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#1B437C]/25 focus:border-[#1B437C] outline-none bg-white transition"
+                      placeholder="Masukkan kata sandi"
+                      className="w-full pl-9 pr-10 py-2.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10"
                       required
                     />
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -186,135 +176,107 @@ export const LoginOrmawa: React.FC = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-xl shadow-sm hover:shadow transition duration-200 mt-2 cursor-pointer disabled:opacity-60"
+                  className="w-full mt-2 py-2.5 px-4 rounded-lg bg-[#0B1E36] hover:bg-[#132E52] text-white text-[13px] font-semibold tracking-[0.01em] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {loading ? 'Memproses...' : 'Masuk'}
+                  {loading ? 'Memverifikasi sesi...' : 'Masuk'}
                 </button>
-
-                <p className="text-center text-xs text-gray-500">
-                  Belum punya akun?{' '}
-                  <Link to="/ormawa/buat-akun" className="text-[#1B437C] hover:underline font-semibold">
-                    Buat akun
-                  </Link>
-                </p>
-
-                <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-[11px] text-gray-600">
-                  Gunakan email dan kata sandi akun organisasi yang telah terdaftar serta disetujui Super Admin.
-                </div>
               </form>
             </div>
 
-            <div className="flex justify-between items-center text-[10px] text-gray-400 border-t border-gray-100 pt-4 mt-8">
-              <span className="flex items-center gap-1">
-                <Lock className="w-3 h-3" /> Hanya untuk pengelola berwenang
+            {/* Footer Dalam Form */}
+            <div className="mt-8 pt-4 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <p className="text-slate-500">
+                Belum punya akun?{' '}
+                <Link
+                  to="/ormawa/buat-akun"
+                  className="font-semibold text-[#0B1E36] hover:underline underline-offset-2"
+                >
+                  Ajukan akun
+                </Link>
+              </p>
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
+                <Lock className="w-3 h-3" />
+                Khusus pengelola terverifikasi
               </span>
             </div>
-          </div>
+          </section>
 
-          {/* SISI KANAN: PANEL INFORMASI ORMAWA */}
-          <div
-            onMouseMove={handlePanelMouseMove}
-            onMouseLeave={handlePanelMouseLeave}
-            className="w-full md:w-5/12 relative overflow-hidden bg-linear-to-br from-[#0B1E36] via-[#12365F] to-[#1B437C] text-white p-8 flex flex-col justify-between order-2"
-          >
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div
-                className="absolute inset-0 opacity-[0.06]"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
-                  backgroundSize: '40px 40px',
-                }}
-              />
-              <div
-                ref={glowTrail3Ref}
-                className="absolute top-0 left-0 w-[28px] h-[28px] rounded-full blur-sm transition-opacity duration-500 will-change-transform"
-                style={{
-                  opacity: isCursorInside ? 1 : 0,
-                  background: 'radial-gradient(circle, rgba(255, 255, 255, 0.28) 0%, transparent 75%)',
-                }}
-              />
-              <div
-                ref={glowTrail2Ref}
-                className="absolute top-0 left-0 w-[44px] h-[44px] rounded-full blur-sm transition-opacity duration-500 will-change-transform"
-                style={{
-                  opacity: isCursorInside ? 1 : 0,
-                  background: 'radial-gradient(circle, rgba(255, 255, 255, 0.34) 0%, transparent 75%)',
-                }}
-              />
-              <div
-                ref={glowTrail1Ref}
-                className="absolute top-0 left-0 w-[60px] h-[60px] rounded-full blur-md transition-opacity duration-500 will-change-transform"
-                style={{
-                  opacity: isCursorInside ? 1 : 0,
-                  background: 'radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.1) 55%, transparent 75%)',
-                }}
-              />
-              <div
-                ref={glowMainRef}
-                className="absolute top-0 left-0 w-[80px] h-[80px] rounded-full blur-md transition-opacity duration-500 will-change-transform"
-                style={{
-                  opacity: isCursorInside ? 1 : 0,
-                  background: 'radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.15) 50%, transparent 75%)',
-                }}
-              />
-            </div>
+          {/* SISI KANAN: PANEL IDENTITAS */}
+          <aside className="md:col-span-5 relative overflow-hidden bg-[#0B1E36] text-white p-7 sm:p-9 flex flex-col justify-between">
+            {/* Aksen geometris statis yang sangat halus */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full border border-white/[0.06]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-28 -left-20 w-72 h-72 rounded-full border border-white/[0.05]"
+            />
 
             <div className="relative z-10">
-              <div className="flex items-center gap-2.5 mb-2">
+              <div className="flex items-center gap-2.5 pb-5 border-b border-white/12">
                 <img
                   src="/logo sibeo.jpeg"
                   alt="Logo SI-BEO"
-                  className="w-8 h-8 object-contain rounded-lg bg-white p-0.5 shadow-sm"
+                  className="w-8 h-8 object-contain rounded-md bg-white p-0.5 shrink-0"
                 />
-                <span className="font-bold text-xl tracking-wide">SI-BEO</span>
+                <div>
+                  <span className="text-sm font-bold tracking-[0.02em] block leading-tight">
+                    SI-BEO
+                  </span>
+                  <span className="text-[10.5px] text-slate-300/80 block">
+                    Biro Kemahasiswaan
+                  </span>
+                </div>
               </div>
 
-              <div className="mt-4 border-t border-white/15 pt-4">
-                <p className="text-xs font-semibold text-amber-300 tracking-wider uppercase">
-                  RUANG ADMINISTRASI
+              <div className="mt-8">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-300/75">
+                  Ruang Administrasi
                 </p>
-                <h1 className="text-lg font-bold mt-0.5">Organisasi Mahasiswa</h1>
-              </div>
-
-              <div className="mt-10">
-                <div className="w-8 h-1 bg-amber-400 mb-4 rounded-full"></div>
-                <h2 className="text-2xl font-bold leading-tight">
-                  Kolaborasi aktif, transparansi laporan kegiatan.
+                <h2 className="mt-2 text-[21px] font-semibold tracking-[-0.02em] leading-[1.3] text-white">
+                  Satu ruang kerja untuk pengajuan proposal dan pelaporan kegiatan.
                 </h2>
-                <p className="text-sm text-blue-100/90 mt-3 leading-relaxed">
-                  Kelola proposal, laporan kegiatan, serta data anggota organisasi dengan terarah dan terintegrasi langsung.
+                <p className="mt-3 text-xs text-slate-300/85 leading-relaxed">
+                  Gunakan akun yang telah disetujui Super Admin untuk mengelola dokumen kegiatan,
+                  revisi, struktur pengurus, dan pendataan anggota.
                 </p>
               </div>
             </div>
 
-            <div className="relative z-10 space-y-4 pt-6 border-t border-white/15">
-              <div className="flex items-start gap-3">
-                <GraduationCap className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-semibold">Pengajuan &amp; Laporan</p>
-                  <p className="text-[11px] text-blue-200/85">Unggah proposal dan pertanggungjawaban</p>
-                </div>
+            <div className="relative z-10 mt-8">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400 mb-2">
+                Cakupan Hak Akses
+              </p>
+              <div className="grid grid-cols-2 rounded-lg border border-white/12 bg-white/[0.03] overflow-hidden">
+                {CAKUPAN_PORTAL.map((item, idx) => (
+                  <div
+                    key={item.kode}
+                    className={`px-3 py-2.5 ${idx % 2 === 1 ? 'border-l border-white/10' : ''} ${
+                      idx >= 2 ? 'border-t border-white/10' : ''
+                    }`}
+                  >
+                    <p className="text-[11px] font-bold tracking-[0.04em] text-white">
+                      {item.kode}
+                    </p>
+                    <p className="text-[10.5px] text-slate-300/75 leading-snug mt-0.5">
+                      {item.keterangan}
+                    </p>
+                  </div>
+                ))}
               </div>
 
-              <div className="flex items-start gap-3">
-                <Users className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-semibold">Manajemen Anggota</p>
-                  <p className="text-[11px] text-blue-200/85">Pendataan struktur dan kepengurusan</p>
-                </div>
-              </div>
-
-              <p className="text-[10px] text-blue-200/80 italic pt-2">Satu Akses, Beragam Peluang.</p>
+              <p className="mt-5 pt-3.5 border-t border-white/12 text-[11px] text-slate-400">
+                Satu Akses, Beragam Peluang.
+              </p>
             </div>
-          </div>
-
+          </aside>
         </div>
-      </div>
+      </main>
 
-      <footer className="bg-white border-t border-gray-200 py-4 px-4 text-center">
-        <p className="text-xs font-semibold tracking-wider text-slate-600 uppercase">
-          © 2026 SI-BEO · SATU AKSES
+      <footer className="py-4 px-4 text-center border-t border-slate-300/70 bg-[#EDF1F6]">
+        <p className="text-[11px] font-medium text-slate-500">
+          © 2026 SI-BEO · Sistem Informasi Beasiswa &amp; Ormawa
         </p>
       </footer>
     </div>

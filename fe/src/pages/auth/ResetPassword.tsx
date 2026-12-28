@@ -54,7 +54,7 @@ export default function ResetPassword() {
       const role = await updateAuthenticatedPassword(password);
       setSuccess('Kata sandi berhasil diperbarui. Silakan masuk kembali menggunakan kata sandi baru.');
       await signOutUser();
-      const loginPath = ['bem', 'bpm', 'mpm'].includes(role) ? '/ormawa/login' : '/biro/login';
+      const loginPath = ['bem', 'bpm', 'mpm', 'ukm'].includes(role) ? '/ormawa/login' : '/biro/login';
       window.setTimeout(() => navigate(loginPath), 1800);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kata sandi gagal diperbarui.');

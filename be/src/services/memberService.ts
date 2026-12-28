@@ -4,7 +4,7 @@ type SupabaseClient = typeof supabase;
 
 export interface MemberInput {
   nim: string; nama: string; semester: number; status: 'AKTIF' | 'TIDAK AKTIF';
-  fakultas: string; prodi: string; jabatan: string; ormawa: 'BEM' | 'BPM' | 'MPM'; periode: string;
+  fakultas: string; prodi: string; jabatan: string; ormawa: 'BEM' | 'BPM' | 'MPM' | 'UKM'; periode: string;
 }
 
 export interface MemberRecord extends MemberInput {

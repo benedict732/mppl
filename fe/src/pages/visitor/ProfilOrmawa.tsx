@@ -37,22 +37,33 @@ const ProfilOrmawa: React.FC = () => {
   const legacyRole = legacyTab?.toLowerCase().includes('bem')
     ? 'bem'
     : legacyTab?.toLowerCase().includes('bpm')
-    ? 'bpm'
-    : legacyTab?.toLowerCase().includes('mpm')
-    ? 'mpm'
-    : undefined;
+      ? 'bpm'
+      : legacyTab?.toLowerCase().includes('mpm')
+        ? 'mpm'
+        : legacyTab?.toLowerCase().includes('ukm')
+          ? 'ukm'
+          : undefined;
 
   // ID yang tidak valid harus menghasilkan keadaan tidak ditemukan, bukan profil Ormawa lain.
-  const legacyIdRole = id?.toLowerCase().includes('bem')
-    ? 'bem'
-    : id?.toLowerCase().includes('bpm')
-    ? 'bpm'
-    : id?.toLowerCase().includes('mpm')
-    ? 'mpm'
-    : undefined;
+  const normalizedId = id?.trim().toLowerCase();
+  const legacyIdRole =
+    normalizedId === 'bem' || normalizedId === 'ormawa-bem'
+      ? 'bem'
+      : normalizedId === 'bpm' || normalizedId === 'ormawa-bpm'
+        ? 'bpm'
+        : normalizedId === 'mpm' || normalizedId === 'ormawa-mpm'
+          ? 'mpm'
+          : normalizedId === 'ukm' || normalizedId === 'ormawa-ukm'
+            ? 'ukm'
+            : undefined;
   const current = id
-    ? daftar.find((item) => item.id === id) ?? daftar.find((item) => item.pemilikRole === legacyIdRole)
-    : daftar.find((item) => item.pemilikRole === legacyRole) ?? daftar[0];
+    ? daftar.find((item) => item.id === id) ??
+      (legacyIdRole
+        ? daftar.find((item) => item.pemilikRole === legacyIdRole)
+        : undefined)
+    : (legacyRole
+        ? daftar.find((item) => item.pemilikRole === legacyRole)
+        : undefined) ?? daftar[0];
 
   const ormawaLainnya = daftar
     .filter((item) => item.id !== (current?.id ?? id))

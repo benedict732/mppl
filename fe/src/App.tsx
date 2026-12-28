@@ -33,7 +33,6 @@ import DataCalonPenerima from './pages/biro/DataBeasiswa/DataCalonPenerima';
 import DataAnggotaOrmawaBiro from './pages/biro/DataOrmawa';
 import StrukturKepengurusanAdmin from './pages/biro/StrukturKepengurusanAdmin';
 import ProposalLaporan from './pages/biro/ProposalLaporan';
-import PengumpulanBiro from './pages/biro/Pengumpulan';
 import Rekapitulasi from './pages/biro/Rekapitulasi';
 import EditProfil from './pages/biro/EditProfil';
 import KelolaProfil from './pages/biro/KelolaProfil';
@@ -54,11 +53,9 @@ import StrukturKepengurusanOrmawa from './pages/adminOrmawa/StrukturKepengurusan
 import EditProfilOrmawa from './pages/adminOrmawa/EditProfil';
 import ProfilOrganisasi from './pages/adminOrmawa/ProfilOrganisasi';
 
-// ================= HALAMAN AKUN MPM =================
-import MPMPengumpulanLaporan from './pages/adminOrmawa/MPMPengumpulanLaporan';
 import { TentangKami } from './pages/visitor/TentangKami';
 
-type OrmawaRole = 'bem' | 'bpm' | 'mpm';
+type OrmawaRole = 'bem' | 'bpm' | 'mpm' | 'ukm';
 
 /** Memvalidasi sesi tab ini saat aplikasi mendapat fokus kembali. */
 const useActiveRole = (): ActiveRole | null => {
@@ -143,7 +140,9 @@ const AnyOrmawaGuard = () => {
         ? '/data-anggota-bem'
         : activeRole === 'bpm'
           ? '/data-anggota-bpm'
-          : '/data-anggota-mpm'
+          : activeRole === 'mpm'
+            ? '/data-anggota-mpm'
+            : '/data-anggota-ukm'
       : legacyPath;
   return <Navigate to={`/${activeRole}${destinationPath}`} replace />;
 };
@@ -193,7 +192,6 @@ function App() {
         <Route path="/biro/struktur" element={<BiroGuard><StrukturKepengurusanAdmin /></BiroGuard>} />
         <Route path="/biro/proposal" element={<BiroGuard><ProposalLaporan /></BiroGuard>} />
         <Route path="/biro/agenda-kegiatan" element={<BiroGuard><AgendaKegiatanBiro /></BiroGuard>} />
-        <Route path="/biro/pengumpulan" element={<BiroGuard><PengumpulanBiro /></BiroGuard>} />
 
         {/* Rekapitulasi Biro */}
         <Route path="/biro/rekapitulasi" element={<BiroGuard><Rekapitulasi /></BiroGuard>} />
@@ -238,6 +236,23 @@ function App() {
         <Route path="/bpm/edit-profil" element={<RoleGuard role="bpm"><EditProfilOrmawa /></RoleGuard>} />
         <Route path="/bpm/profil-organisasi" element={<RoleGuard role="bpm"><ProfilOrganisasi /></RoleGuard>} />
 
+        {/* ================= HAK AKSES: UKM (1 AKUN BERSAMA) ================= */}
+        <Route path="/ukm" element={<Navigate to="/ukm/dashboard" replace />} />
+        <Route path="/ukm/dashboard" element={<RoleGuard role="ukm"><DashboardOrmawa /></RoleGuard>} />
+        <Route path="/ukm/data-anggota-ukm" element={<RoleGuard role="ukm"><DataAnggotaOrmawa /></RoleGuard>} />
+        <Route path="/ukm/pengumuman" element={<RoleGuard role="ukm"><PengumumanOrmawa /></RoleGuard>} />
+        <Route path="/ukm/agenda-kegiatan" element={<RoleGuard role="ukm"><AgendaKegiatanOrmawa /></RoleGuard>} />
+        <Route path="/ukm/proposal" element={<RoleGuard role="ukm"><ProposalLaporanKegiatan /></RoleGuard>} />
+        <Route path="/ukm/pengumpulan" element={<RoleGuard role="ukm"><PengumpulanLaporanOrmawa /></RoleGuard>} />
+        <Route path="/ukm/pengumpulan-laporan" element={<RoleGuard role="ukm"><PengumpulanLaporanOrmawa /></RoleGuard>} />
+        <Route path="/ukm/pengumpulan-kegiatan" element={<RoleGuard role="ukm"><PengumpulanLaporanOrmawa /></RoleGuard>} />
+        <Route path="/ukm/laporan-kegiatan" element={<RoleGuard role="ukm"><LaporanKegiatanOrmawa /></RoleGuard>} />
+        <Route path="/ukm/detail-kegiatan" element={<RoleGuard role="ukm"><DetailKegiatanAdmin /></RoleGuard>} />
+        <Route path="/ukm/revisi" element={<RoleGuard role="ukm"><RevisiDokumenOrmawa /></RoleGuard>} />
+        <Route path="/ukm/struktur" element={<RoleGuard role="ukm"><StrukturKepengurusanOrmawa /></RoleGuard>} />
+        <Route path="/ukm/edit-profil" element={<RoleGuard role="ukm"><EditProfilOrmawa /></RoleGuard>} />
+        <Route path="/ukm/profil-organisasi" element={<RoleGuard role="ukm"><ProfilOrganisasi /></RoleGuard>} />
+
         {/* ================= HAK AKSES: ADMIN ORMAWA (KOMPATIBILITAS) ================= */}
         <Route path="/ormawa/dashboard" element={<AnyOrmawaGuard />} />
         <Route path="/ormawa/data-ormawa" element={<AnyOrmawaGuard />} />
@@ -262,7 +277,7 @@ function App() {
         <Route path="/mpm/agenda-kegiatan" element={<RoleGuard role="mpm"><AgendaKegiatanOrmawa /></RoleGuard>} />
         <Route path="/mpm/proposal" element={<RoleGuard role="mpm"><ProposalLaporanKegiatan /></RoleGuard>} />
         <Route path="/mpm/pengumpulan" element={<RoleGuard role="mpm"><PengumpulanLaporanOrmawa /></RoleGuard>} />
-        <Route path="/mpm/pengumpulan-laporan" element={<RoleGuard role="mpm"><MPMPengumpulanLaporan /></RoleGuard>} />
+        <Route path="/mpm/pengumpulan-laporan" element={<RoleGuard role="mpm"><Navigate to="/mpm/pengumpulan" replace /></RoleGuard>} />
         <Route path="/mpm/laporan-kegiatan" element={<RoleGuard role="mpm"><LaporanKegiatanOrmawa /></RoleGuard>} />
         <Route path="/mpm/detail-kegiatan" element={<RoleGuard role="mpm"><DetailKegiatanAdmin /></RoleGuard>} />
         <Route path="/mpm/struktur" element={<RoleGuard role="mpm"><StrukturKepengurusanOrmawa /></RoleGuard>} />

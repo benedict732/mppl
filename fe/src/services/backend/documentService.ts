@@ -8,7 +8,7 @@ export const listActivityAgendas = () => apiRequest<AgendaKegiatan[]>('/document
 
 export async function uploadActivityDocument(
   file: File,
-  ownerRole: 'bem' | 'bpm' | 'mpm',
+  ownerRole: 'bem' | 'bpm' | 'mpm' | 'ukm',
   documentId: string,
 ): Promise<string> {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -18,7 +18,7 @@ export async function uploadActivityDocument(
 export async function createProposalDocument(doc: DokumenItem, file: File): Promise<void> {
   const path = await uploadActivityDocument(
     file,
-    doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm',
+    doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm' | 'ukm',
     String(doc.id),
   );
   await apiRequest('/documents', {
@@ -34,9 +34,9 @@ export async function createProposalDocument(doc: DokumenItem, file: File): Prom
       jenis: 'Proposal',
       tahun_akademik: doc.tahunAkademik,
       tanggal_pengajuan: new Date().toISOString(),
-      jalur_pengajuan: doc.jalurPengajuan,
-      status_mpm: doc.statusMPM,
-      status_biro: doc.statusBiro,
+      jalur_pengajuan: 'LANGSUNG_BIRO',
+      status_mpm: 'Tidak Diperlukan',
+      status_biro: doc.statusBiro === 'Belum Dikirim' ? 'Menunggu' : doc.statusBiro,
       file_path: path,
       versi_aktif: 1,
       catatan_tambahan: doc.catatanTambahan ?? null,
@@ -47,7 +47,7 @@ export async function createProposalDocument(doc: DokumenItem, file: File): Prom
 export async function reviseActivityDocument(doc: DokumenItem, file: File): Promise<void> {
   const path = await uploadActivityDocument(
     file,
-    doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm',
+    doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm' | 'ukm',
     `${doc.id}-v${doc.versiAktif}`,
   );
   await apiRequest(`/documents/${doc.id}/resubmit`, {
@@ -75,7 +75,7 @@ export async function submitProposalOrReport(
   if (!agendaId) throw new Error('Agenda untuk laporan belum dipilih.');
   const path = await uploadActivityDocument(
     file,
-    doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm',
+    doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm' | 'ukm',
     String(doc.id),
   );
   await apiRequest('/documents/reports', {

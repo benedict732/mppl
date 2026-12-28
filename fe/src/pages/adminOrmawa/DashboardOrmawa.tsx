@@ -54,9 +54,11 @@ const DashboardOrmawa: React.FC = () => {
     ? 'BPM'
     : location.pathname.startsWith('/bem')
     ? 'BEM'
+    : location.pathname.startsWith('/ukm')
+    ? 'UKM'
     : 'ORMAWA';
-  const roleStorage: 'BEM' | 'BPM' | 'MPM' =
-    role === 'BEM' || role === 'BPM' || role === 'MPM' ? role : 'BEM';
+  const roleStorage: 'BEM' | 'BPM' | 'MPM' | 'UKM' =
+    role === 'BEM' || role === 'BPM' || role === 'MPM' || role === 'UKM' ? role : 'BEM';
   const prefix = `/${roleStorage.toLowerCase()}`;
 
   const menuAnggotaPath =
@@ -64,7 +66,9 @@ const DashboardOrmawa: React.FC = () => {
       ? `${prefix}/data-anggota-bem`
       : roleStorage === 'BPM'
       ? `${prefix}/data-anggota-bpm`
-      : `${prefix}/data-anggota-mpm`;
+      : roleStorage === 'MPM'
+      ? `${prefix}/data-anggota-mpm`
+      : `${prefix}/data-anggota-ukm`;
 
   const daftarPeriode = useMemo(() => buatDaftarPeriode(), []);
   const [periodeDraft, setPeriodeDraft] = useState('2026/2027');

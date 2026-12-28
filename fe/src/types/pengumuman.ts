@@ -1,8 +1,7 @@
 import type { ActiveRole } from '../utils/authStorage';
-
-export type KategoriPengumuman = 'Beasiswa' | 'Kegiatan Ormawa';
+export type KategoriPengumuman = 'Beasiswa' | 'Kegiatan Ormawa' | 'Umum';
 export type StatusPengumuman = 'DIPUBLIKASIKAN';
-export type RoleOrmawa = Extract<ActiveRole, 'bem' | 'bpm' | 'mpm'>;
+export type RoleOrmawa = Extract<ActiveRole, 'bem' | 'bpm' | 'mpm' | 'ukm'>;
 
 export interface LampiranPengumuman {
   namaFile: string;
@@ -33,6 +32,7 @@ export interface PengumumanItem {
   lampiran?: LampiranPengumuman[];
 
   tanggalKegiatan?: string;
+  tanggalSelesaiKegiatan?: string;
   waktuMulai?: string;
   waktuSelesai?: string;
   /** Kompatibilitas dengan pengumuman versi lama. */
@@ -59,6 +59,7 @@ export interface BuatPengumumanInput {
   tanggalPublikasi?: string;
   lampiran?: LampiranPengumuman[];
   tanggalKegiatan?: string;
+  tanggalSelesaiKegiatan?: string;
   waktuMulai?: string;
   waktuSelesai?: string;
   lokasi?: string;

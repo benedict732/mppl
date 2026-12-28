@@ -37,7 +37,13 @@ export const ProposalLaporanKegiatan: React.FC = () => {
   const prefix = window.location.pathname.split('/')[1] || 'bem';
 
   const pengirimAktif: RolePengirim =
-    prefix === 'bpm' ? 'BPM' : prefix === 'mpm' ? 'MPM' : 'BEM';
+    prefix === 'bpm'
+      ? 'BPM'
+      : prefix === 'mpm'
+        ? 'MPM'
+        : prefix === 'ukm'
+          ? 'UKM'
+          : 'BEM';
 
   const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
   const [selectedDokumen, setSelectedDokumen] = useState<DokumenItem | null>(null);
@@ -70,6 +76,29 @@ export const ProposalLaporanKegiatan: React.FC = () => {
   const handlePeriksa = (item: DokumenItem) => {
     setSelectedDokumen(item);
     setShowModal(true);
+  };
+
+  const handleUnduhFile = (item: DokumenItem) => {
+    if (!item.fileUrl) {
+      alert('File dokumen tidak tersedia atau gagal diakses.');
+      return;
+    }
+
+    const versiAktifData = item.riwayatVersi.find(
+      (v) => v.versi === item.versiAktif
+    );
+    const namaFile =
+      versiAktifData?.namaFile ||
+      `${item.dokumen}_${item.kegiatan.replace(/[^a-zA-Z0-9._-]+/g, '_')}.pdf`;
+
+    const link = document.createElement('a');
+    link.href = item.fileUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.download = namaFile;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const handleTambahDokumen = () => {
@@ -186,7 +215,6 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                   <th className="p-3.5 rounded-l-xl">KEGIATAN</th>
                   <th className="p-3.5">DOKUMEN</th>
                   <th className="p-3.5 text-center">TAHUN AKADEMIK</th>
-                  <th className="p-3.5 text-center">STATUS MPM</th>
                   <th className="p-3.5 text-center">STATUS BIRO</th>
                   <th className="p-3.5 text-center rounded-r-xl">AKSI</th>
                 </tr>
@@ -199,21 +227,6 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                       <td className="p-3.5 font-medium text-gray-700">{doc.dokumen}</td>
                       <td className="p-3.5 text-center text-gray-600 font-medium">
                         {doc.tahunAkademik}
-                      </td>
-                      <td className="p-3.5 text-center">
-                        <span
-                          className={`inline-block px-3 py-1 rounded-full text-[10px] font-semibold ${
-                            doc.statusMPM === 'Menunggu'
-                              ? 'bg-amber-100 text-amber-800'
-                              : doc.statusMPM === 'Diteruskan'
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : doc.statusMPM === 'Revisi'
-                                  ? 'bg-blue-100 text-blue-700'
-                                  : 'bg-gray-100 text-gray-600'
-                          }`}
-                        >
-                          {doc.statusMPM}
-                        </span>
                       </td>
                       <td className="p-3.5 text-center">
                         <span
@@ -245,7 +258,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="p-10 text-center">
+                    <td colSpan={5} className="p-10 text-center">
                       <p className="text-xs font-semibold text-gray-500">
                         Tidak ada dokumen untuk tahun akademik {tahunAkademik}
                       </p>
@@ -348,12 +361,6 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                 </div>
                 <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
                   <span className="text-[10px] font-semibold text-gray-400 uppercase block mb-0.5">
-                    Status Pemeriksaan MPM
-                  </span>
-                  <span className="font-bold text-gray-800">{selectedDokumen.statusMPM}</span>
-                </div>
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                  <span className="text-[10px] font-semibold text-gray-400 uppercase block mb-0.5">
                     Status Pemeriksaan Biro
                   </span>
                   <span className="font-bold text-gray-800">{selectedDokumen.statusBiro}</span>
@@ -366,15 +373,6 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                     Laporan ini telah disetujui Biro dan dikunci. File maupun versi baru tidak dapat dikirim.
                   </div>
                 )}
-
-              <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
-                <p className="text-[10px] font-bold text-gray-500 uppercase mb-1">
-                  Catatan Pemeriksaan MPM
-                </p>
-                <p className="text-gray-700 leading-relaxed">
-                  {selectedDokumen.catatanMPM || 'Belum ada catatan dari MPM.'}
-                </p>
-              </div>
 
               <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
                 <p className="text-[10px] font-bold text-gray-500 uppercase mb-1">
@@ -402,7 +400,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => alert(`Mengunduh berkas: ${selectedDokumen.fileUrl}`)}
+                    onClick={() => handleUnduhFile(selectedDokumen)}
                     className="shrink-0 px-3.5 py-2 rounded-xl bg-[#1B5299] text-white text-xs font-semibold cursor-pointer shadow-sm"
                   >
                     Unduh File
@@ -444,9 +442,6 @@ export const ProposalLaporanKegiatan: React.FC = () => {
 
                           <div className="flex flex-wrap gap-1.5">
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 text-gray-700">
-                              MPM: {versi.statusMPM}
-                            </span>
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 text-gray-700">
                               Biro: {versi.statusBiro}
                             </span>
                           </div>
@@ -456,15 +451,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
                           {versi.namaFile}
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
-                          <div>
-                            <p className="text-[10px] font-bold text-gray-500 mb-0.5">
-                              Catatan MPM
-                            </p>
-                            <p className="text-gray-600 leading-relaxed">
-                              {versi.catatanMPM || 'Belum ada catatan MPM.'}
-                            </p>
-                          </div>
+                        <div className="text-[11px]">
                           <div>
                             <p className="text-[10px] font-bold text-gray-500 mb-0.5">
                               Catatan Biro
@@ -481,10 +468,7 @@ export const ProposalLaporanKegiatan: React.FC = () => {
 
               <div className="flex justify-between items-center pt-4 mt-4 border-t border-gray-200/80">
                 {!selectedDokumen.terkunci &&
-                (selectedDokumen.statusBiro === 'Revisi' ||
-                  (selectedDokumen.dokumen === 'Proposal' &&
-                    selectedDokumen.statusBiro === 'Belum Dikirim' &&
-                    selectedDokumen.statusMPM === 'Revisi')) ? (
+                selectedDokumen.statusBiro === 'Revisi' ? (
                   <button
                     type="button"
                     onClick={() => {

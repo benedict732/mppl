@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { clearAccessToken } from '../services/backend/apiClient';
 
-export type ActiveRole = 'bem' | 'bpm' | 'mpm' | 'biro' | 'superadmin';
+export type ActiveRole = 'bem' | 'bpm' | 'mpm' | 'ukm' | 'biro' | 'superadmin';
 
 export interface ActiveSession {
   role: ActiveRole;
@@ -9,7 +9,15 @@ export interface ActiveSession {
 }
 
 const ACTIVE_SESSION_KEY = 'sibeo_active_session';
-const LEGACY_TOKEN_KEYS = ['bemToken', 'bpmToken', 'mpmToken', 'adminToken', 'superadminToken'] as const;
+const VALID_ROLES: readonly ActiveRole[] = ['bem', 'bpm', 'mpm', 'ukm', 'biro', 'superadmin'];
+const LEGACY_TOKEN_KEYS = [
+  'bemToken',
+  'bpmToken',
+  'mpmToken',
+  'ukmToken',
+  'adminToken',
+  'superadminToken',
+] as const;
 
 export function getActiveSession(): ActiveSession | null {
   try {
@@ -20,8 +28,7 @@ export function getActiveSession(): ActiveSession | null {
     if (!parsed || typeof parsed !== 'object') return null;
 
     const session = parsed as Partial<ActiveSession>;
-    const validRoles: ActiveRole[] = ['bem', 'bpm', 'mpm', 'biro', 'superadmin'];
-    if (!session.role || !validRoles.includes(session.role)) return null;
+    if (!session.role || !VALID_ROLES.includes(session.role)) return null;
     if (typeof session.issuedAt !== 'number') return null;
 
     const tokenKey = session.role === 'biro' ? 'adminToken' : `${session.role}Token`;

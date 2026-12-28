@@ -10,9 +10,11 @@ export const PengumumanOrmawa: React.FC = () => {
     ? 'MPM'
     : location.pathname.startsWith('/bpm')
       ? 'BPM'
-      : location.pathname.startsWith('/bem')
-        ? 'BEM'
-        : 'ORMAWA';
+      : location.pathname.startsWith('/ukm')
+        ? 'UKM'
+        : location.pathname.startsWith('/bem')
+          ? 'BEM'
+          : 'ORMAWA';
 
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 

@@ -13,7 +13,7 @@ export interface MemberInput {
   fakultas: string;
   prodi: string;
   jabatan: string;
-  ormawa: 'BEM' | 'BPM' | 'MPM';
+  ormawa: 'BEM' | 'BPM' | 'MPM' | 'UKM';
   periode: string;
 }
 

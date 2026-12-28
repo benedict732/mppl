@@ -6,7 +6,6 @@ import { listScholarshipRecipients } from './scholarshipService';
 type SupabaseClient = typeof supabase;
 
 const PERIODE_DEFAULT = '2026/2027';
-const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
 
 const normalisasiPeriode = (nilai?: string): string => {
   const bersih = String(nilai || '').trim();
@@ -47,7 +46,7 @@ export async function getBiroDashboardSummary(periode?: string, client: Supabase
     new Set(
       items
         .map((item) => String(item.nim || '').trim())
-        .filter((nim) => nim && !NIM_DUMMY.has(nim)),
+        .filter((nim) => nim),
     ).size;
 
   const hitungDokumen = (jenis: 'Proposal' | 'Laporan', status: 'Menunggu' | 'Disetujui') =>
@@ -69,13 +68,13 @@ export async function getBiroDashboardSummary(periode?: string, client: Supabase
 }
 
 export async function getOrmawaDashboardSummary(
-  role: 'BEM' | 'BPM' | 'MPM',
+  role: 'BEM' | 'BPM' | 'MPM' | 'UKM',
   periode?: string,
   client: SupabaseClient = supabase,
 ) {
   const periodeTarget = normalisasiPeriode(periode);
   const [semuaAnggota, semuaDokumen, semuaAgenda] = await Promise.all([
-    listMembers(role, client),
+    listMembers(role as 'BEM' | 'BPM' | 'MPM' | 'UKM' | undefined, client),
     listActivityDocuments(client),
     listActivityAgendas(client),
   ]);

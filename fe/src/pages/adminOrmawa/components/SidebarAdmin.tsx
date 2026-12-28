@@ -7,7 +7,6 @@ import {
   Calendar,
   FileText,
   Network,
-  ClipboardCheck,
   UserCog,
   LogOut,
   ShieldCheck,
@@ -31,8 +30,9 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogou
       ? 'bpm'
       : location.pathname.startsWith('/bem')
         ? 'bem'
-        : 'ormawa';
-  const isMpm = role === 'mpm';
+        : location.pathname.startsWith('/ukm')
+          ? 'ukm'
+          : 'ormawa';
   const prefix = `/${role}`;
 
   const namaRoleLabel =
@@ -42,7 +42,9 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogou
         ? 'Admin BPM'
         : role === 'mpm'
           ? 'Admin MPM'
-          : 'Admin Ormawa';
+          : role === 'ukm'
+            ? 'Admin UKM'
+            : 'Admin Ormawa';
 
   const handleLogout = () => {
     setIsLogoutModalOpen(false);
@@ -58,7 +60,9 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogou
         ? { key: 'data-anggota-bpm', label: 'Data Anggota BPM', path: `${prefix}/data-anggota-bpm`, icon: Users }
         : role === 'mpm'
           ? { key: 'data-anggota-mpm', label: 'Data Anggota MPM', path: `${prefix}/data-anggota-mpm`, icon: Users }
-          : { key: 'data-ormawa', label: 'Data Ormawa', path: `${prefix}/data-ormawa`, icon: Users };
+          : role === 'ukm'
+            ? { key: 'data-anggota-ukm', label: 'Data Anggota UKM', path: `${prefix}/data-anggota-ukm`, icon: Users }
+            : { key: 'data-ormawa', label: 'Data Ormawa', path: `${prefix}/data-ormawa`, icon: Users };
 
   const menuList = [
     { key: 'dashboard', label: 'Dasbor', path: `${prefix}/dashboard`, icon: LayoutDashboard },
@@ -67,23 +71,8 @@ export const SidebarAdmin: React.FC<SidebarAdminProps> = ({ currentMenu, onLogou
     { key: 'agenda-kegiatan', label: 'Kegiatan', path: `${prefix}/agenda-kegiatan`, icon: Calendar },
     { key: 'proposal', label: 'Proposal & Laporan', path: `${prefix}/proposal`, icon: FileText },
     { key: 'struktur', label: 'Struktur Kepengurusan', path: `${prefix}/struktur`, icon: Network },
+    { key: 'profil-organisasi', label: 'Profil Organisasi', path: `${prefix}/profil-organisasi`, icon: UserCog },
   ];
-
-  if (isMpm) {
-    menuList.push({
-      key: 'pengumpulan-laporan',
-      label: 'Pemeriksaan Proposal BEM/BPM',
-      path: '/mpm/pengumpulan-laporan',
-      icon: ClipboardCheck,
-    });
-  }
-
-  menuList.push({
-    key: 'profil-organisasi',
-    label: 'Profil Organisasi',
-    path: `${prefix}/profil-organisasi`,
-    icon: UserCog,
-  });
 
   const isItemActive = (item: { key: string; path: string }) => {
     if (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) {

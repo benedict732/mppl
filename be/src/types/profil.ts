@@ -1,6 +1,6 @@
 import type { ActiveRole } from './auth';
 
-export type RoleOrmawaProfil = Extract<ActiveRole, 'bem' | 'bpm' | 'mpm'>;
+export type RoleOrmawaProfil = Extract<ActiveRole, 'bem' | 'bpm' | 'mpm' | 'ukm'>;
 export type StatusPendaftaranBeasiswa = 'Belum Dibuka' | 'Dibuka' | 'Ditutup';
 
 interface ProfilDasar {

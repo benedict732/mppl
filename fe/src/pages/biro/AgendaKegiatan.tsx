@@ -72,29 +72,40 @@ const statusLaporanDokumen = (laporan?: DokumenItem): StatusLaporan => {
 
 const badgeStatusKegiatan = (status: string): string =>
   status === 'Selesai'
-    ? 'bg-emerald-100 text-emerald-700'
-    : 'bg-amber-100 text-amber-800';
+    ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+    : 'border border-amber-200 bg-amber-50 text-amber-800';
 
 const badgeStatusLaporan = (status: StatusLaporan): string => {
   switch (status) {
     case 'Disetujui':
-      return 'bg-emerald-100 text-emerald-700';
+      return 'border border-emerald-200 bg-emerald-50 text-emerald-800';
     case 'Menunggu':
-      return 'bg-amber-100 text-amber-800';
+      return 'border border-amber-200 bg-amber-50 text-amber-800';
     case 'Revisi':
-      return 'bg-orange-100 text-orange-700';
+      return 'border border-orange-200 bg-orange-50 text-orange-800';
     case 'Ditolak':
-      return 'bg-red-100 text-red-700'; // Kompatibilitas data laporan lama.
+      return 'border border-rose-200 bg-rose-50 text-rose-800'; // Kompatibilitas data laporan lama.
     default:
-      return 'bg-gray-100 text-gray-600';
+      return 'border border-slate-200 bg-slate-100 text-slate-600';
   }
 };
 
+const cardClass =
+  'rounded-lg border border-slate-300 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_3px_8px_-2px_rgba(15,23,42,0.05)]';
+
+const labelClass = 'mb-1.5 block text-[11px] font-semibold tracking-[0.01em] text-slate-700';
+
 const inputFieldClass =
-  'w-full pl-10 pr-3.5 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 transition-colors';
+  'w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 shadow-[0_1px_1px_rgba(15,23,42,0.03)] outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20';
 
 const selectFieldClass =
-  'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors';
+  'w-full appearance-none rounded-md border border-slate-300 bg-white pl-3 pr-9 py-2 text-xs font-medium text-slate-900 shadow-[0_1px_1px_rgba(15,23,42,0.03)] outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer';
+
+const aksenStatistik = [
+  'border-l-[#0B1E36]',
+  'border-l-amber-500',
+  'border-l-emerald-600',
+];
 
 const AgendaKegiatan: React.FC = () => {
   const [daftarAgenda, setDaftarAgenda] = useState<AgendaKegiatanData[]>([]);
@@ -188,17 +199,17 @@ const AgendaKegiatan: React.FC = () => {
     {
       label: 'Total Kegiatan',
       value: daftarAgenda.length,
-      icon: <CalendarDays className="w-5 h-5" />,
+      icon: <CalendarDays className="w-[18px] h-[18px]" />,
     },
     {
       label: 'Belum Selesai',
       value: daftarAgenda.filter((item) => item.statusKegiatan === 'Belum Selesai').length,
-      icon: <Clock className="w-5 h-5" />,
+      icon: <Clock className="w-[18px] h-[18px]" />,
     },
     {
       label: 'Selesai',
       value: daftarAgenda.filter((item) => item.statusKegiatan === 'Selesai').length,
-      icon: <CheckCircle2 className="w-5 h-5" />,
+      icon: <CheckCircle2 className="w-[18px] h-[18px]" />,
     },
   ];
 
@@ -218,28 +229,30 @@ const AgendaKegiatan: React.FC = () => {
   };
 
   const renderDokumen = (judul: string, dokumen?: DokumenItem) => (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+    <div className="rounded-md border border-slate-300 bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="min-w-0 flex items-start gap-3">
-          <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#1B5299] shrink-0 mt-0.5">
+          <div className="w-8 h-8 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-center text-[#0B1E36] shrink-0 mt-0.5">
             <FileText className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-xs font-bold text-gray-900">{judul}</h3>
+            <h3 className="text-xs font-bold text-slate-900">{judul}</h3>
             {dokumen ? (
               <>
-                <p className="text-xs text-gray-700 mt-1 break-all">{namaFileDokumen(dokumen)}</p>
-                <p className="text-[11px] text-gray-500 mt-1">
+                <p className="text-xs text-slate-700 mt-1 break-all font-medium">
+                  {namaFileDokumen(dokumen)}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
                   Versi {dokumen.versiAktif} · Status Biro: {dokumen.statusBiro}
                 </p>
                 {dokumen.catatanBiro && (
-                  <p className="text-[11px] text-gray-600 mt-2">
+                  <p className="text-[11px] text-slate-600 mt-2 pt-2 border-t border-slate-200/80 leading-relaxed">
                     Catatan Biro: {dokumen.catatanBiro}
                   </p>
                 )}
               </>
             ) : (
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 {judul === 'Laporan Kegiatan'
                   ? 'Laporan belum dikirim.'
                   : 'Data proposal tidak ditemukan.'}
@@ -251,7 +264,7 @@ const AgendaKegiatan: React.FC = () => {
           <button
             type="button"
             onClick={() => bukaFile(dokumen)}
-            className="shrink-0 px-3.5 py-2 rounded-xl bg-[#1B5299] text-white text-xs font-semibold cursor-pointer shadow-sm"
+            className="shrink-0 cursor-pointer rounded-md bg-[#0B1E36] hover:bg-[#13335C] px-3.5 py-2 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(11,30,54,0.22)] transition-colors"
           >
             Lihat file
           </button>
@@ -261,44 +274,52 @@ const AgendaKegiatan: React.FC = () => {
   );
 
   return (
-    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+    <div className="h-screen bg-[#EDF1F6] flex font-sans text-slate-800 relative overflow-hidden">
       <style>{`
         @keyframes sibeoCardEnter {
           0% {
             opacity: 0;
-            transform: translateY(18px) scale(0.985);
+            transform: translateY(8px);
           }
           100% {
             opacity: 1;
-            transform: translateY(0) scale(1);
+            transform: translateY(0);
           }
         }
         .animate-card-enter {
           opacity: 0;
-          animation: sibeoCardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: sibeoCardEnter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
         }
       `}</style>
 
       {/* SIDEBAR KIRI */}
       <SidebarBiro currentMenu="agenda-kegiatan" />
 
-      <main className="flex-1 min-w-0 h-full overflow-y-auto p-8 flex flex-col">
-        {/* Header Breadcrumb & Filter Tahun Akademik */}
-        <div
+      <main className="flex-1 min-w-0 h-full overflow-y-auto p-6 lg:p-8 flex flex-col">
+        {/* Header Terpadu & Filter Tahun Akademik */}
+        <header
           style={{ animationDelay: '0ms' }}
-          className="animate-card-enter flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6"
+          className={`animate-card-enter ${cardClass} px-5 py-4 mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shrink-0`}
         >
-          <div>
-            <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">
-              JADWAL &amp; ACARA
-            </p>
-            <h1 className="text-2xl font-bold text-gray-900 mt-0.5">Kegiatan Ormawa</h1>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Daftar kegiatan yang terbentuk dari proposal Ormawa yang telah disetujui Biro.
-            </p>
+          <div className="min-w-0 flex items-start gap-3">
+            <span
+              className="hidden sm:block w-1 h-11 rounded-sm bg-[#0B1E36] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-slate-400 tracking-[0.02em]">
+                JADWAL &amp; ACARA
+              </p>
+              <h1 className="text-lg sm:text-[21px] font-bold text-slate-900 tracking-[-0.02em] mt-0.5 leading-tight">
+                Kegiatan Ormawa
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Daftar kegiatan yang terbentuk dari proposal Ormawa yang telah disetujui Biro.
+              </p>
+            </div>
           </div>
 
-          <div className="shrink-0">
+          <div className="shrink-0 self-start sm:self-auto">
             <label htmlFor="filter-tahun-akademik" className="sr-only">
               Tahun Akademik
             </label>
@@ -307,7 +328,7 @@ const AgendaKegiatan: React.FC = () => {
                 id="filter-tahun-akademik"
                 value={filterTahunAkademik}
                 onChange={(event) => setFilterTahunAkademik(event.target.value)}
-                className="appearance-none pl-4 pr-10 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-gray-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer"
+                className="min-w-[196px] appearance-none rounded-md border border-slate-300 bg-white pl-3.5 pr-9 py-2 text-xs font-semibold text-slate-800 shadow-[0_1px_1px_rgba(15,23,42,0.03)] outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer"
               >
                 <option value="Semua">Semua Tahun Akademik</option>
                 {pilihanTahunAkademik.map((tahun) => (
@@ -316,24 +337,28 @@ const AgendaKegiatan: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
-        </div>
+        </header>
 
-        {/* Kartu Ringkasan Statistik (Konsisten dengan KPI Dashboard) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        {/* Kartu Ringkasan Statistik */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5 shrink-0">
           {kartuStatistik.map((item, idx) => (
             <div
               key={item.label}
-              style={{ animationDelay: `${80 + idx * 70}ms` }}
-              className="animate-card-enter bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-start justify-between gap-3"
+              style={{ animationDelay: `${45 + idx * 35}ms` }}
+              className={`animate-card-enter ${cardClass} border-l-[3px] ${aksenStatistik[idx]} px-5 py-4 flex items-center justify-between gap-3`}
             >
-              <div>
-                <p className="text-xs text-gray-500 font-semibold">{item.label}</p>
-                <p className="text-3xl font-extrabold mt-2 text-gray-900">{item.value}</p>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold tracking-[0.01em] text-slate-500">
+                  {item.label}
+                </p>
+                <p className="text-[26px] leading-tight font-bold mt-1 text-slate-900 tabular-nums tracking-[-0.02em]">
+                  {item.value}
+                </p>
               </div>
-              <div className="w-10 h-10 rounded-xl border border-gray-200 text-gray-500 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-md border border-slate-200 bg-slate-50 text-slate-600 flex items-center justify-center shrink-0">
                 {item.icon}
               </div>
             </div>
@@ -342,16 +367,14 @@ const AgendaKegiatan: React.FC = () => {
 
         {/* Kartu Filter & Tabel Daftar Kegiatan */}
         <section
-          style={{ animationDelay: '280ms' }}
-          className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm mb-24"
+          style={{ animationDelay: '150ms' }}
+          className={`animate-card-enter ${cardClass} overflow-hidden mb-12 shrink-0`}
         >
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6">
+          <div className="px-5 py-4 bg-slate-50/70 border-b border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-3.5">
             <div className="md:col-span-3">
-              <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
-                Cari kegiatan
-              </label>
+              <label className={labelClass}>Cari kegiatan</label>
               <div className="relative">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   value={pencarian}
                   onChange={(event) => setPencarian(event.target.value)}
@@ -361,9 +384,7 @@ const AgendaKegiatan: React.FC = () => {
               </div>
             </div>
             <div className="md:col-span-3">
-              <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
-                Ormawa
-              </label>
+              <label className={labelClass}>Ormawa</label>
               <div className="relative">
                 <select
                   value={filterOrmawa}
@@ -371,19 +392,17 @@ const AgendaKegiatan: React.FC = () => {
                   className={selectFieldClass}
                 >
                   <option value="Semua">Semua Ormawa</option>
-                  {(['BEM', 'BPM', 'MPM'] as RolePengirim[]).map((role) => (
+                 {(['BEM', 'BPM', 'MPM', 'UKM'] as RolePengirim[]).map((role) => (
                     <option key={role} value={role}>
                       {role}
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
             <div className="md:col-span-3">
-              <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
-                Status kegiatan
-              </label>
+              <label className={labelClass}>Status kegiatan</label>
               <div className="relative">
                 <select
                   value={filterStatusKegiatan}
@@ -394,13 +413,11 @@ const AgendaKegiatan: React.FC = () => {
                   <option value="Belum Selesai">Belum Selesai</option>
                   <option value="Selesai">Selesai</option>
                 </select>
-                <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
             <div className="md:col-span-3">
-              <label className="block text-[11px] font-bold text-gray-700 mb-1.5">
-                Status laporan
-              </label>
+              <label className={labelClass}>Status laporan</label>
               <div className="relative">
                 <select
                   value={filterLaporan}
@@ -416,79 +433,91 @@ const AgendaKegiatan: React.FC = () => {
                     (item) => item.statusLaporan === 'Ditolak'
                   ) && <option value="Ditolak">Ditolak (data lama)</option>}
                 </select>
-                <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-4">
+          <div className="px-5 py-4 bg-white border-b border-slate-200 flex flex-col sm:flex-row justify-between sm:items-center gap-2">
             <div>
-              <h2 className="text-sm font-bold text-gray-900">
+              <h2 className="text-[14px] font-bold text-slate-900 tracking-[-0.015em]">
                 Daftar Kegiatan &amp; Status Laporan
               </h2>
-              <p className="text-[11px] text-gray-400 mt-0.5">
+              <p className="text-[11px] text-slate-500 mt-0.5">
                 Menampilkan kegiatan ormawa beserta kelengkapan laporannya
               </p>
             </div>
-            <span className="text-xs border border-gray-200 text-gray-800 font-bold px-3.5 py-1.5 rounded-xl self-start sm:self-auto">
-              Total Kegiatan: <span className="text-[#1B5299]">{agendaTerfilter.length} Kegiatan</span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-600 self-start sm:self-auto tabular-nums">
+              Total Kegiatan:
+              <span className="text-[#0B1E36] font-bold">
+                {agendaTerfilter.length} Kegiatan
+              </span>
             </span>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-xs">
-              <thead className="bg-gray-50/90 text-gray-500 font-semibold uppercase text-[10px] tracking-wider">
+            <table className="w-full min-w-[860px] text-left text-xs">
+              <thead className="bg-slate-50/90 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] tracking-[0.06em]">
                 <tr>
-                  <th className="p-3.5 rounded-l-xl">KEGIATAN</th>
-                  <th className="p-3.5">TANGGAL &amp; WAKTU</th>
-                  <th className="p-3.5">LOKASI</th>
-                  <th className="p-3.5 text-center">STATUS KEGIATAN</th>
-                  <th className="p-3.5 text-center">STATUS LAPORAN</th>
-                  <th className="p-3.5 text-center rounded-r-xl">AKSI</th>
+                  <th className="px-5 py-3">KEGIATAN</th>
+                  <th className="px-5 py-3">TANGGAL &amp; WAKTU</th>
+                  <th className="px-5 py-3">LOKASI</th>
+                  <th className="px-5 py-3 text-center">STATUS KEGIATAN</th>
+                  <th className="px-5 py-3 text-center">STATUS LAPORAN</th>
+                  <th className="px-5 py-3 text-center">AKSI</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-slate-200/80">
                 {agendaTerfilter.length > 0 ? (
                   agendaTerfilter.map((item) => (
-                    <tr key={item.agenda.id} className="align-top">
-                      <td className="p-3.5">
-                        <p className="font-bold text-gray-900">{item.agenda.kegiatan}</p>
-                        <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-gray-200 text-gray-700">
+                    <tr
+                      key={item.agenda.id}
+                      className="align-top transition-colors hover:bg-slate-50/75"
+                    >
+                      <td className="px-5 py-4">
+                        <p className="font-bold text-slate-900 leading-snug">
+                          {item.agenda.kegiatan}
+                        </p>
+                        <span className="inline-flex items-center mt-1.5 px-2 py-0.5 rounded border border-slate-300 bg-slate-50 text-[10px] font-bold tracking-[0.04em] text-slate-700">
                           {item.agenda.pengirim}
                         </span>
                       </td>
-                      <td className="p-3.5 text-gray-700 whitespace-nowrap">
-                        <p className="font-medium">{formatTanggal(item.agenda.tanggalPelaksanaan)}</p>
-                        <p className="text-[11px] text-gray-500 mt-1">
+                      <td className="px-5 py-4 text-slate-700 whitespace-nowrap tabular-nums">
+                        <p className="font-semibold text-slate-800">
+                          {formatTanggal(item.agenda.tanggalPelaksanaan)}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
                           {item.agenda.waktuMulai && item.agenda.waktuSelesai
                             ? `${item.agenda.waktuMulai}–${item.agenda.waktuSelesai} WITA`
                             : 'Waktu belum tersedia'}
                         </p>
                       </td>
-                      <td className="p-3.5 text-gray-600">{item.agenda.lokasi || '-'}</td>
-                      <td className="p-3.5 text-center">
+                      <td className="px-5 py-4 text-slate-600 leading-snug">
+                        {item.agenda.lokasi || '-'}
+                      </td>
+                      <td className="px-5 py-4 text-center">
                         <span
-                          className={`inline-block px-3 py-1 rounded-full text-[10px] font-semibold whitespace-nowrap ${badgeStatusKegiatan(
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-semibold tracking-[0.01em] whitespace-nowrap ${badgeStatusKegiatan(
                             item.agenda.statusKegiatan
                           )}`}
                         >
                           {item.agenda.statusKegiatan}
                         </span>
                       </td>
-                      <td className="p-3.5 text-center">
+                      <td className="px-5 py-4 text-center">
                         <span
-                          className={`inline-block px-3 py-1 rounded-full text-[10px] font-semibold whitespace-nowrap ${badgeStatusLaporan(
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-semibold tracking-[0.01em] whitespace-nowrap ${badgeStatusLaporan(
                             item.statusLaporan
                           )}`}
                         >
                           {item.statusLaporan}
                         </span>
                       </td>
-                      <td className="p-3.5 text-center">
+                      <td className="px-5 py-4 text-center">
                         <button
                           type="button"
                           onClick={() => bukaDetail(item)}
-                          className="px-3 py-1.5 border border-gray-200 text-gray-700 rounded-lg font-semibold text-xs cursor-pointer"
+                          className="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors hover:border-[#0B1E36] hover:bg-[#0B1E36] hover:text-white"
                         >
                           Detail
                         </button>
@@ -497,13 +526,13 @@ const AgendaKegiatan: React.FC = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="p-10 text-center">
-                      <p className="text-xs font-semibold text-gray-500">
+                    <td colSpan={6} className="px-5 py-12 text-center">
+                      <p className="text-xs font-semibold text-slate-600">
                         {daftarAgenda.length === 0
                           ? 'Belum ada kegiatan'
                           : 'Tidak ada kegiatan yang sesuai dengan filter'}
                       </p>
-                      <p className="text-[11px] text-gray-400 mt-0.5">
+                      <p className="text-[11px] text-slate-500 mt-1">
                         {daftarAgenda.length === 0
                           ? 'Kegiatan akan muncul secara otomatis setelah proposal Ormawa disetujui Biro.'
                           : 'Coba ubah kata kunci pencarian atau kriteria filter di atas.'}
@@ -516,23 +545,23 @@ const AgendaKegiatan: React.FC = () => {
           </div>
         </section>
 
-        <footer className="mt-auto pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4">
+        <footer className="mt-auto pt-5 border-t border-slate-300 text-[11px] text-slate-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
           <div className="flex items-center gap-3">
             <img
               src="/logo sibeo.jpeg"
               alt="Logo SI-BEO"
-              className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
+              className="w-8 h-8 object-contain rounded-md bg-white p-0.5 border border-slate-300"
             />
             <div>
-              <span className="font-extrabold text-xs text-gray-900 tracking-tight block">
+              <span className="font-extrabold text-xs text-slate-900 tracking-tight block">
                 SI-BEO
               </span>
-              <span className="text-[10px] text-gray-400">
+              <span className="text-[10px] text-slate-500">
                 Sistem Informasi Beasiswa &amp; Ormawa
               </span>
             </div>
           </div>
-          <div className="text-center md:text-right text-xs text-gray-400">
+          <div className="text-center md:text-right text-xs text-slate-500">
             <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
           </div>
         </footer>
@@ -541,23 +570,23 @@ const AgendaKegiatan: React.FC = () => {
       {/* MODAL DETAIL KEGIATAN */}
       {agendaTerpilih && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0B1E36]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={() => setAgendaTerpilih(null)}
         >
           <div
-            className="animate-card-enter bg-white w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl border border-gray-200/80"
+            className="animate-card-enter bg-white w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden rounded-lg border border-slate-300 shadow-[0_12px_36px_-8px_rgba(11,30,54,0.28)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-4 px-6 py-4 bg-slate-50/70 border-b border-gray-200/80">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-[#1B5299] text-white flex items-center justify-center shadow-sm shrink-0">
+            <div className="flex items-center justify-between gap-4 px-6 py-4 bg-white border-b border-slate-200 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-md bg-[#0B1E36] text-white flex items-center justify-center shadow-[0_1px_2px_rgba(11,30,54,0.22)] shrink-0">
                   <CalendarDays className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">
+                  <p className="text-[10px] uppercase tracking-[0.07em] text-slate-400 font-bold">
                     Detail Kegiatan
                   </p>
-                  <h2 className="text-sm font-bold text-gray-900 truncate">
+                  <h2 className="text-sm font-bold text-slate-900 truncate tracking-[-0.01em]">
                     {agendaTerpilih.agenda.kegiatan}
                   </h2>
                 </div>
@@ -565,55 +594,73 @@ const AgendaKegiatan: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAgendaTerpilih(null)}
-                className="w-7 h-7 rounded-lg text-gray-400 flex items-center justify-center cursor-pointer shrink-0"
+                className="w-8 h-8 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center cursor-pointer transition-colors shrink-0"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs mb-6">
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase mb-0.5">Penyelenggara</p>
-                  <p className="font-bold text-gray-800">{agendaTerpilih.agenda.pengirim}</p>
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-200/80">
+              <div className="px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-xs">
+                <div className="pb-3 border-b border-slate-200/70">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400 mb-1">
+                    Penyelenggara
+                  </p>
+                  <p className="font-semibold text-slate-900">{agendaTerpilih.agenda.pengirim}</p>
                 </div>
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase mb-0.5">Tahun Akademik</p>
-                  <p className="font-bold text-gray-800">{agendaTerpilih.agenda.tahunAkademik}</p>
+                <div className="pb-3 border-b border-slate-200/70">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400 mb-1">
+                    Tahun Akademik
+                  </p>
+                  <p className="font-semibold text-slate-900 tabular-nums">
+                    {agendaTerpilih.agenda.tahunAkademik}
+                  </p>
                 </div>
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase mb-0.5">Tanggal Pelaksanaan</p>
-                  <p className="font-bold text-gray-800">
+                <div className="pb-3 border-b border-slate-200/70">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400 mb-1">
+                    Tanggal Pelaksanaan
+                  </p>
+                  <p className="font-semibold text-slate-900 tabular-nums">
                     {formatTanggal(agendaTerpilih.agenda.tanggalPelaksanaan)}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase mb-0.5">Waktu Pelaksanaan</p>
-                  <p className="font-bold text-gray-800">
+                <div className="pb-3 border-b border-slate-200/70">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400 mb-1">
+                    Waktu Pelaksanaan
+                  </p>
+                  <p className="font-semibold text-slate-900 tabular-nums">
                     {agendaTerpilih.agenda.waktuMulai && agendaTerpilih.agenda.waktuSelesai
                       ? `${agendaTerpilih.agenda.waktuMulai}–${agendaTerpilih.agenda.waktuSelesai} WITA`
                       : 'Belum tersedia'}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 sm:col-span-2">
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase mb-0.5">Lokasi</p>
-                  <p className="font-bold text-gray-800">{agendaTerpilih.agenda.lokasi || '-'}</p>
+                <div className="pb-3 border-b border-slate-200/70 sm:col-span-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400 mb-1">
+                    Lokasi
+                  </p>
+                  <p className="font-semibold text-slate-900">
+                    {agendaTerpilih.agenda.lokasi || '-'}
+                  </p>
                 </div>
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase mb-1">Status Kegiatan</p>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400 mb-1.5">
+                    Status Kegiatan
+                  </p>
                   <span
-                    className={`inline-block px-3 py-1 rounded-full text-[10px] font-semibold ${badgeStatusKegiatan(
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-semibold tracking-[0.01em] ${badgeStatusKegiatan(
                       agendaTerpilih.agenda.statusKegiatan
                     )}`}
                   >
                     {agendaTerpilih.agenda.statusKegiatan}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase mb-1">Status Laporan</p>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400 mb-1.5">
+                    Status Laporan
+                  </p>
                   <span
-                    className={`inline-block px-3 py-1 rounded-full text-[10px] font-semibold ${badgeStatusLaporan(
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-semibold tracking-[0.01em] ${badgeStatusLaporan(
                       agendaTerpilih.statusLaporan
                     )}`}
                   >
@@ -622,20 +669,20 @@ const AgendaKegiatan: React.FC = () => {
                 </div>
               </div>
 
-              <div className="border-t border-gray-200/80 pt-5 space-y-3">
+              <div className="px-6 py-5 bg-slate-50/45 space-y-3">
                 {renderDokumen('Proposal yang Disetujui Biro', agendaTerpilih.proposal)}
                 {renderDokumen('Laporan Kegiatan', agendaTerpilih.laporan)}
               </div>
+            </div>
 
-              <div className="flex justify-end pt-4 mt-6 border-t border-gray-200/80">
-                <button
-                  type="button"
-                  onClick={() => setAgendaTerpilih(null)}
-                  className="px-5 py-2.5 rounded-xl bg-[#1B5299] text-white text-xs font-semibold cursor-pointer shadow-sm"
-                >
-                  Tutup
-                </button>
-              </div>
+            <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200 flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setAgendaTerpilih(null)}
+                className="cursor-pointer rounded-md bg-[#0B1E36] hover:bg-[#13335C] px-5 py-2 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(11,30,54,0.22)] transition-colors"
+              >
+                Tutup
+              </button>
             </div>
           </div>
         </div>

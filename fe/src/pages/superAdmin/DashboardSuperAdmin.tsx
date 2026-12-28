@@ -1,35 +1,65 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
+  ChevronDown,
   LogOut,
-  ShieldAlert,
+  RefreshCw,
+  Search,
   ShieldCheck,
   UserCheck,
-  Users,
   X,
 } from 'lucide-react';
 import { endSession } from '../../utils/authStorage';
-import { listAccounts, setAccountStatus, deleteAccount } from '../../services/backend/accountService';
-import { getRegistrationSettings, updateRegistrationSettings, type RegistrationSettings } from '../../services/backend/settingsService';
+import {
+  listAccounts,
+  setAccountStatus,
+  deleteAccount,
+} from '../../services/backend/accountService';
+import {
+  getRegistrationSettings,
+  updateRegistrationSettings,
+  type RegistrationSettings,
+} from '../../services/backend/settingsService';
 import type { AccountStatus, OperationalRole } from '../../services/backend/authService';
 
 type RoleAkun = OperationalRole;
 type StatusAkun = AccountStatus;
-type AkunPengguna = { id: string; email: string; role: RoleAkun; status: StatusAkun; tanggalDaftar: string };
+type AkunPengguna = {
+  id: string;
+  email: string;
+  role: RoleAkun;
+  status: StatusAkun;
+  tanggalDaftar: string;
+};
 type PengaturanRegistrasi = RegistrationSettings;
+type NoticeState = { jenis: 'sukses' | 'error'; pesan: string } | null;
+
+const URUTAN_STATUS: Record<StatusAkun, number> = {
+  pending: 0,
+  aktif: 1,
+  nonaktif: 2,
+};
 
 const labelRole = (role: RoleAkun): string => {
   if (role === 'biro') return 'Biro Kemahasiswaan';
   return role.toUpperCase();
 };
 
-const badgeStatus = (status: StatusAkun): string => {
-  if (status === 'aktif') return 'bg-emerald-100 text-emerald-700';
-  if (status === 'pending') return 'bg-amber-100 text-amber-800';
-  return 'bg-red-100 text-red-700';
+const badgeRoleClass = (role: RoleAkun): string => {
+  if (role === 'biro') return 'bg-[#0B1E36]/[0.05] border-[#0B1E36]/20 text-[#0B1E36]';
+  return 'bg-slate-50 border-slate-300 text-slate-700';
+};
+
+const badgeStatusClass = (status: StatusAkun): string => {
+  if (status === 'aktif') return 'bg-emerald-50 border-emerald-200 text-emerald-800';
+  if (status === 'pending') return 'bg-amber-50 border-amber-200 text-amber-800';
+  return 'bg-rose-50 border-rose-200 text-rose-800';
+};
+
+const dotStatusClass = (status: StatusAkun): string => {
+  if (status === 'aktif') return 'bg-emerald-600';
+  if (status === 'pending') return 'bg-amber-500';
+  return 'bg-rose-600';
 };
 
 const labelStatus = (status: StatusAkun): string => {
@@ -38,67 +68,177 @@ const labelStatus = (status: StatusAkun): string => {
   return 'Nonaktif';
 };
 
+const formatTanggalID = (value?: string): string => {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const cardClass =
+  'rounded-lg border border-slate-300 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_3px_8px_-2px_rgba(15,23,42,0.04)]';
+
+const selectFieldClass =
+  'appearance-none rounded-md border border-slate-300 bg-white pl-2.5 pr-7 py-1 text-xs font-medium text-slate-800 outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer';
+
 export const DashboardSuperAdmin: React.FC = () => {
   const [daftarAkun, setDaftarAkun] = useState<AkunPengguna[]>([]);
   const [filterRole, setFilterRole] = useState<'semua' | RoleAkun>('semua');
+  const [filterStatus, setFilterStatus] = useState<'semua' | StatusAkun>('semua');
+  const [kataKunci, setKataKunci] = useState('');
   const [pengaturan, setPengaturan] = useState<PengaturanRegistrasi>({
     bukaOrmawa: true,
     bukaBiro: true,
   });
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [busySetting, setBusySetting] = useState<'bukaOrmawa' | 'bukaBiro' | null>(null);
+  const [busyAccountId, setBusyAccountId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [notice, setNotice] = useState<NoticeState>(null);
+
   const [akunToDelete, setAkunToDelete] = useState<AkunPengguna | null>(null);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
-  const muatData = useCallback(async () => {
+  const muatData = useCallback(async (mode: 'awal' | 'segarkan' = 'segarkan') => {
+    if (mode === 'segarkan') setIsRefreshing(true);
     try {
-      const [accounts, settings] = await Promise.all([listAccounts(), getRegistrationSettings()]);
-      const normalized = (accounts as Array<{ id: string; email: string; role: string; status: string; created_at: string }>)
+      const [accounts, settings] = await Promise.all([
+        listAccounts(),
+        getRegistrationSettings(),
+      ]);
+      const normalized = (
+        accounts as Array<{
+          id: string;
+          email: string;
+          role: string;
+          status: string;
+          created_at: string;
+        }>
+      )
         .filter((account) => account.role !== 'superadmin')
-        .map((account) => ({ id: account.id, email: account.email, role: account.role as RoleAkun, status: account.status as StatusAkun, tanggalDaftar: account.created_at }));
+        .map((account) => ({
+          id: account.id,
+          email: account.email,
+          role: account.role as RoleAkun,
+          status: account.status as StatusAkun,
+          tanggalDaftar: account.created_at,
+        }));
       setDaftarAkun(normalized);
       setPengaturan(settings);
     } catch (error) {
       console.error('Gagal memuat akun dan pengaturan:', error);
-      alert(error instanceof Error ? error.message : 'Gagal memuat data akun.');
+      setNotice({
+        jenis: 'error',
+        pesan: error instanceof Error ? error.message : 'Gagal memuat data akun.',
+      });
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    muatData();
-    window.addEventListener('storage', muatData);
-    window.addEventListener('focus', muatData);
+    void muatData('awal');
+    const sinkronkan = () => {
+      void muatData('segarkan');
+    };
+    window.addEventListener('storage', sinkronkan);
+    window.addEventListener('focus', sinkronkan);
     return () => {
-      window.removeEventListener('storage', muatData);
-      window.removeEventListener('focus', muatData);
+      window.removeEventListener('storage', sinkronkan);
+      window.removeEventListener('focus', sinkronkan);
     };
   }, [muatData]);
 
+  useEffect(() => {
+    if (!akunToDelete && !isLogoutModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!isDeleting) setAkunToDelete(null);
+        setIsLogoutModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [akunToDelete, isLogoutModalOpen, isDeleting]);
+
   const handleToggleRegistrasi = async (target: 'bukaOrmawa' | 'bukaBiro') => {
+    if (busySetting) return;
     const baru = { ...pengaturan, [target]: !pengaturan[target] };
+    setBusySetting(target);
+    setNotice(null);
     try {
       await updateRegistrationSettings(baru);
       setPengaturan(baru);
+      const label =
+        target === 'bukaOrmawa' ? 'Organisasi Mahasiswa' : 'Biro Kemahasiswaan';
+      setNotice({
+        jenis: 'sukses',
+        pesan: `Registrasi akun ${label} ${baru[target] ? 'dibuka' : 'ditutup'}.`,
+      });
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Pengaturan gagal disimpan.');
+      setNotice({
+        jenis: 'error',
+        pesan: error instanceof Error ? error.message : 'Pengaturan gagal disimpan.',
+      });
+    } finally {
+      setBusySetting(null);
     }
   };
 
-  const handleUbahStatus = async (id: string, status: StatusAkun) => {
+  const handleUbahStatus = async (akun: AkunPengguna, status: StatusAkun) => {
+    if (busyAccountId) return;
+    setBusyAccountId(akun.id);
+    setNotice(null);
     try {
-      await setAccountStatus(id, status);
-      await muatData();
+      await setAccountStatus(akun.id, status);
+      await muatData('segarkan');
+      const aksi =
+        status === 'aktif'
+          ? akun.status === 'pending'
+            ? 'disetujui'
+            : 'diaktifkan kembali'
+          : 'dinonaktifkan';
+      setNotice({
+        jenis: 'sukses',
+        pesan: `Akun ${akun.email} berhasil ${aksi}.`,
+      });
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Status akun gagal diperbarui.');
+      setNotice({
+        jenis: 'error',
+        pesan: error instanceof Error ? error.message : 'Status akun gagal diperbarui.',
+      });
+    } finally {
+      setBusyAccountId(null);
     }
   };
 
   const handleConfirmDelete = async () => {
-    if (!akunToDelete) return;
+    if (!akunToDelete || isDeleting) return;
+    const targetEmail = akunToDelete.email;
+    setIsDeleting(true);
+    setNotice(null);
     try {
       await deleteAccount(akunToDelete.id);
       setAkunToDelete(null);
-      await muatData();
+      await muatData('segarkan');
+      setNotice({
+        jenis: 'sukses',
+        pesan: `Akun ${targetEmail} berhasil dihapus.`,
+      });
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Akun gagal dihapus.');
+      setNotice({
+        jenis: 'error',
+        pesan: error instanceof Error ? error.message : 'Akun gagal dihapus.',
+      });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -108,79 +248,112 @@ export const DashboardSuperAdmin: React.FC = () => {
     window.location.href = '/superadmin/login';
   };
 
-  const akunTersaring =
-    filterRole === 'semua' ? daftarAkun : daftarAkun.filter((a) => a.role === filterRole);
+  const resetFilter = () => {
+    setFilterRole('semua');
+    setFilterStatus('semua');
+    setKataKunci('');
+  };
+
+  const akunTersaring = useMemo(() => {
+    const q = kataKunci.trim().toLowerCase();
+    return daftarAkun
+      .filter((a) => {
+        if (filterRole !== 'semua' && a.role !== filterRole) return false;
+        if (filterStatus !== 'semua' && a.status !== filterStatus) return false;
+        if (!q) return true;
+        return (
+          a.email.toLowerCase().includes(q) ||
+          labelRole(a.role).toLowerCase().includes(q) ||
+          a.role.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const diffStatus = URUTAN_STATUS[a.status] - URUTAN_STATUS[b.status];
+        if (diffStatus !== 0) return diffStatus;
+        const tA = new Date(a.tanggalDaftar).getTime();
+        const tB = new Date(b.tanggalDaftar).getTime();
+        return (Number.isNaN(tB) ? 0 : tB) - (Number.isNaN(tA) ? 0 : tA);
+      });
+  }, [daftarAkun, filterRole, filterStatus, kataKunci]);
 
   const totalAkun = daftarAkun.length;
   const totalPending = daftarAkun.filter((a) => a.status === 'pending').length;
   const totalAktif = daftarAkun.filter((a) => a.status === 'aktif').length;
   const totalNonaktif = daftarAkun.filter((a) => a.status === 'nonaktif').length;
+  const adaFilterAktif =
+    filterRole !== 'semua' || filterStatus !== 'semua' || kataKunci.trim() !== '';
 
   return (
-    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+    <div className="h-screen bg-[#EDF1F6] flex font-sans text-slate-800 relative overflow-hidden">
       <style>{`
         @keyframes sibeoCardEnter {
           0% {
             opacity: 0;
-            transform: translateY(18px) scale(0.985);
+            transform: translateY(6px);
           }
           100% {
             opacity: 1;
-            transform: translateY(0) scale(1);
+            transform: translateY(0);
           }
         }
         .animate-card-enter {
           opacity: 0;
-          animation: sibeoCardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: sibeoCardEnter 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
         }
       `}</style>
 
-      {/* SIDEBAR KIRI (GAYA BIRO) */}
-      <aside className="sticky top-0 h-screen w-64 bg-linear-to-b from-[#0B1E36] via-[#0F294A] to-[#12365F] text-white flex flex-col justify-between p-4 shrink-0 border-r border-white/10 shadow-[4px_0_24px_rgba(11,30,54,0.18)] overflow-y-auto">
+      {/* SIDEBAR KIRI */}
+      <aside className="sticky top-0 h-screen w-60 bg-[#0B1E36] text-white flex flex-col justify-between p-4 shrink-0 border-r border-slate-800 overflow-y-auto">
         <div>
-          <div className="flex items-center gap-3 mb-6 p-2.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
+          <div className="flex items-center gap-3 pb-4 mb-4 border-b border-white/10">
             <img
               src="/logo.jpg"
               alt="Logo Kampus"
-              className="w-9 h-9 object-contain rounded-xl shrink-0 bg-white p-1 shadow-sm"
+              className="w-8 h-8 object-contain rounded-md shrink-0 bg-white p-0.5"
             />
             <div className="min-w-0">
-              <span className="text-[10px] font-extrabold text-amber-300 tracking-wider uppercase block truncate">
-                SUPER ADMIN
+              <span className="text-[10.5px] font-bold text-white tracking-[0.06em] uppercase block truncate">
+                Super Admin
               </span>
-              <span className="text-[11px] text-blue-100/80 block truncate">
+              <span className="text-[11px] text-slate-300/80 block truncate">
                 Kendali Sistem SI-BEO
               </span>
             </div>
           </div>
 
+          <p className="px-2.5 mb-1.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            Administrasi
+          </p>
           <nav className="space-y-1 text-xs">
             <Link
               to="/superadmin/dashboard"
-              className="group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 bg-white/12 text-white font-semibold border border-white/15 shadow-sm"
+              className="relative flex items-center gap-2.5 px-3 py-2 rounded-md bg-white/10 text-white font-semibold border border-white/10"
             >
-              <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-amber-400 rounded-r-full" />
-              <UserCheck className="w-4 h-4 shrink-0 text-amber-300" />
-              <span>Manajemen Akun &amp; Akses</span>
+              <span
+                className="absolute left-0 top-1.5 bottom-1.5 w-0.5 bg-white rounded-r"
+                aria-hidden="true"
+              />
+              <UserCheck className="w-4 h-4 shrink-0 text-slate-200" />
+              <span className="truncate">Manajemen Akun</span>
             </Link>
           </nav>
         </div>
 
         <div className="pt-4 mt-4 border-t border-white/10 space-y-2.5">
-          <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/5 border border-white/10">
-            <div className="w-8 h-8 rounded-lg bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-amber-300 shrink-0">
-              <ShieldCheck className="w-4 h-4" />
+          <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-md bg-white/[0.04] border border-white/10">
+            <div className="w-7 h-7 rounded bg-white/10 flex items-center justify-center text-slate-200 shrink-0">
+              <ShieldCheck className="w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-bold text-white truncate">Super Admin</p>
-              <p className="text-[10px] text-blue-200/70 truncate">Sesi Aktif</p>
+              <p className="text-[11px] font-semibold text-white truncate">Super Admin</p>
+              <p className="text-[10px] text-slate-400 truncate">Sesi aktif</p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => setIsLogoutModalOpen(true)}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 bg-rose-500/15 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-400/25 hover:border-rose-500 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-transparent hover:bg-rose-600/90 text-slate-200 hover:text-white border border-white/15 hover:border-rose-600 rounded-md text-xs font-medium transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Keluar</span>
@@ -189,257 +362,483 @@ export const DashboardSuperAdmin: React.FC = () => {
       </aside>
 
       {/* AREA KONTEN UTAMA */}
-      <main className="flex-1 min-w-0 h-full overflow-y-auto p-6 md:p-8 flex flex-col">
-        <div
+      <main className="flex-1 min-w-0 h-full overflow-y-auto px-5 py-4 lg:px-7 lg:py-5 flex flex-col">
+        {/* Header Terpadu */}
+        <header
           style={{ animationDelay: '0ms' }}
-          className="animate-card-enter flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 shrink-0"
+          className={`animate-card-enter ${cardClass} px-5 py-3.5 mb-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0`}
         >
-          <div>
-            <p className="text-[10px] text-[#1B437C] uppercase font-bold tracking-widest">
-              SUPER ADMIN / KONTROL AKSES
-            </p>
-            <h1 className="text-2xl font-bold text-gray-900 mt-0.5">
-              Manajemen Akun &amp; Registrasi
-            </h1>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Setujui pendaftaran akun Biro Kemahasiswaan maupun Organisasi Mahasiswa serta atur pembukaan registrasi.
-            </p>
+          <div className="min-w-0 flex items-start gap-3">
+            <span
+              className="hidden sm:block w-1 h-10 rounded-sm bg-[#0B1E36] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-medium text-slate-400 tracking-[0.04em]">
+                SUPER ADMIN / KONTROL AKSES
+              </p>
+              <h1 className="text-lg sm:text-[20px] font-bold text-slate-900 tracking-[-0.02em] leading-tight mt-0.5">
+                Manajemen Akun &amp; Registrasi
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Verifikasi akun Biro Kemahasiswaan maupun Organisasi Mahasiswa (termasuk 1 akun bersama UKM) serta kelola pembukaan registrasi mandiri.
+              </p>
+            </div>
           </div>
-        </div>
 
-        {/* KARTU RINGKASAN AKUN */}
+          <div className="flex items-center gap-2 border-t sm:border-t-0 border-slate-200 pt-2.5 sm:pt-0 shrink-0">
+            {totalPending > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterStatus('pending');
+                  setFilterRole('semua');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 transition-colors cursor-pointer tabular-nums"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                {totalPending} menunggu verifikasi
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void muatData('segarkan')}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span>Muat ulang</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Notifikasi Inline */}
+        {notice && (
+          <div
+            role="status"
+            className={`mb-3.5 px-3.5 py-2 rounded-md border border-l-[3px] flex items-center justify-between gap-3 text-xs font-medium shrink-0 ${
+              notice.jenis === 'error'
+                ? 'border-rose-200 border-l-rose-600 bg-rose-50/90 text-rose-800'
+                : 'border-emerald-200 border-l-emerald-600 bg-emerald-50/90 text-emerald-800'
+            }`}
+          >
+            <span>{notice.pesan}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Tutup pemberitahuan"
+              className="p-0.5 rounded hover:bg-black/5 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Strip Metrik Satu Baris */}
         <div
-          style={{ animationDelay: '80ms' }}
-          className="animate-card-enter grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 shrink-0"
+          style={{ animationDelay: '40ms' }}
+          className={`animate-card-enter ${cardClass} grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 mb-3.5 shrink-0 tabular-nums`}
         >
-          <div className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-blue-50 text-[#1B5299] flex items-center justify-center shrink-0">
-              <Users className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={() => setFilterStatus('semua')}
+            className="px-4 py-3 text-left hover:bg-slate-50/80 transition-colors cursor-pointer"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-[0.04em] text-slate-400">
+              Total Akun
+            </p>
+            <div className="flex items-baseline gap-2 mt-0.5">
+              <span className="text-xl font-bold text-slate-900">{totalAkun}</span>
+              <span className="text-[11px] text-slate-500">terdaftar</span>
             </div>
-            <div>
-              <span className="text-[11px] text-gray-500 font-medium block">Total Akun</span>
-              <span className="text-2xl font-extrabold text-gray-900">{totalAkun}</span>
-              <span className="text-[10px] text-gray-400 block">Seluruh akun terdaftar</span>
-            </div>
-          </div>
+          </button>
 
-          <div className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={() => setFilterStatus('pending')}
+            className="px-4 py-3 text-left border-l lg:border-l-0 border-slate-200 hover:bg-slate-50/80 transition-colors cursor-pointer"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-[0.04em] text-amber-700/90">
+              Menunggu Persetujuan
+            </p>
+            <div className="flex items-baseline gap-2 mt-0.5">
+              <span
+                className={`text-xl font-bold ${
+                  totalPending > 0 ? 'text-amber-700' : 'text-slate-400'
+                }`}
+              >
+                {totalPending}
+              </span>
+              <span className="text-[11px] text-slate-500">perlu verifikasi</span>
             </div>
-            <div>
-              <span className="text-[11px] text-gray-500 font-medium block">Menunggu Persetujuan</span>
-              <span className="text-2xl font-extrabold text-amber-600">{totalPending}</span>
-              <span className="text-[10px] text-gray-400 block">Perlu verifikasi Super Admin</span>
-            </div>
-          </div>
+          </button>
 
-          <div className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={() => setFilterStatus('aktif')}
+            className="px-4 py-3 text-left hover:bg-slate-50/80 transition-colors cursor-pointer"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-[0.04em] text-emerald-700/90">
+              Akun Aktif
+            </p>
+            <div className="flex items-baseline gap-2 mt-0.5">
+              <span className="text-xl font-bold text-emerald-700">{totalAktif}</span>
+              <span className="text-[11px] text-slate-500">akses diizinkan</span>
             </div>
-            <div>
-              <span className="text-[11px] text-gray-500 font-medium block">Akun Aktif</span>
-              <span className="text-2xl font-extrabold text-emerald-600">{totalAktif}</span>
-              <span className="text-[10px] text-gray-400 block">Dapat masuk ke sistem</span>
-            </div>
-          </div>
+          </button>
 
-          <div className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={() => setFilterStatus('nonaktif')}
+            className="px-4 py-3 text-left border-l lg:border-l-0 border-slate-200 hover:bg-slate-50/80 transition-colors cursor-pointer"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-[0.04em] text-slate-400">
+              Akun Nonaktif
+            </p>
+            <div className="flex items-baseline gap-2 mt-0.5">
+              <span
+                className={`text-xl font-bold ${
+                  totalNonaktif > 0 ? 'text-rose-700' : 'text-slate-400'
+                }`}
+              >
+                {totalNonaktif}
+              </span>
+              <span className="text-[11px] text-slate-500">akses ditangguhkan</span>
             </div>
-            <div>
-              <span className="text-[11px] text-gray-500 font-medium block">Akun Nonaktif</span>
-              <span className="text-2xl font-extrabold text-rose-600">{totalNonaktif}</span>
-              <span className="text-[10px] text-gray-400 block">Akses ditangguhkan</span>
-            </div>
-          </div>
+          </button>
         </div>
 
-        {/* PENGATURAN AKSES PENDAFTARAN */}
+        {/* Pengaturan Akses Registrasi */}
         <section
-          style={{ animationDelay: '160ms' }}
-          className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-6 shrink-0"
+          style={{ animationDelay: '80ms' }}
+          className={`animate-card-enter ${cardClass} overflow-hidden mb-3.5 shrink-0`}
         >
-          <div className="border-b border-gray-100 pb-3.5 mb-4">
-            <h2 className="text-sm font-bold text-gray-900">Pengaturan Akses Registrasi</h2>
-            <p className="text-[11px] text-gray-400 mt-0.5">
-              Buka atau tutup formulir pembuatan akun baru pada halaman login Ormawa dan Biro Kemahasiswaan.
-            </p>
+          <div className="px-4 py-2.5 bg-slate-50/75 border-b border-slate-200 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-xs font-bold text-slate-900">Pengaturan Akses Registrasi</h2>
+            <span className="text-[11px] text-slate-500">
+              Kontrol pembukaan formulir pendaftaran akun baru pada halaman login
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="flex items-center justify-between gap-3 p-4 bg-slate-50/70 rounded-xl border border-slate-200/80">
-              <div>
-                <p className="text-xs font-bold text-gray-900">
-                  Registrasi Akun Organisasi Mahasiswa
+          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+            <div className="px-4 py-3 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-900">
+                  Organisasi Mahasiswa (BEM, BPM, MPM &amp; UKM)
                 </p>
-                <p className="text-[11px] text-gray-500 mt-0.5">
-                  Status: {pengaturan.bukaOrmawa ? 'Dibuka untuk pendaftaran baru' : 'Ditutup sementara'}
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Formulir pendaftaran akun di halaman login Ormawa — seluruh UKM menggunakan 1 akun bersama
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => handleToggleRegistrasi('bukaOrmawa')}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold text-white transition cursor-pointer shrink-0 shadow-sm ${
-                  pengaturan.bukaOrmawa
-                    ? 'bg-emerald-600 hover:bg-emerald-700'
-                    : 'bg-slate-600 hover:bg-slate-700'
-                }`}
-              >
-                {pengaturan.bukaOrmawa ? 'Aktif (Tutup)' : 'Nonaktif (Buka)'}
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[10.5px] font-semibold ${
+                    pengaturan.bukaOrmawa
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-slate-100 border-slate-300 text-slate-600'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      pengaturan.bukaOrmawa ? 'bg-emerald-600' : 'bg-slate-400'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {pengaturan.bukaOrmawa ? 'Dibuka' : 'Ditutup'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={pengaturan.bukaOrmawa}
+                  aria-label="Ubah akses registrasi Organisasi Mahasiswa"
+                  disabled={busySetting !== null}
+                  onClick={() => void handleToggleRegistrasi('bukaOrmawa')}
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1E36]/30 disabled:opacity-60 disabled:cursor-not-allowed ${
+                    pengaturan.bukaOrmawa
+                      ? 'bg-[#0B1E36] border-[#0B1E36]'
+                      : 'bg-slate-300 border-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
+                      pengaturan.bukaOrmawa ? 'translate-x-4' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 p-4 bg-slate-50/70 rounded-xl border border-slate-200/80">
-              <div>
-                <p className="text-xs font-bold text-gray-900">
-                  Registrasi Akun Biro Kemahasiswaan
-                </p>
-                <p className="text-[11px] text-gray-500 mt-0.5">
-                  Status: {pengaturan.bukaBiro ? 'Dibuka untuk pendaftaran baru' : 'Ditutup sementara'}
+            <div className="px-4 py-3 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-900">Biro Kemahasiswaan</p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Formulir pendaftaran akun pada halaman login Biro
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => handleToggleRegistrasi('bukaBiro')}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold text-white transition cursor-pointer shrink-0 shadow-sm ${
-                  pengaturan.bukaBiro
-                    ? 'bg-emerald-600 hover:bg-emerald-700'
-                    : 'bg-slate-600 hover:bg-slate-700'
-                }`}
-              >
-                {pengaturan.bukaBiro ? 'Aktif (Tutup)' : 'Nonaktif (Buka)'}
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[10.5px] font-semibold ${
+                    pengaturan.bukaBiro
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-slate-100 border-slate-300 text-slate-600'
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      pengaturan.bukaBiro ? 'bg-emerald-600' : 'bg-slate-400'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {pengaturan.bukaBiro ? 'Dibuka' : 'Ditutup'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={pengaturan.bukaBiro}
+                  aria-label="Ubah akses registrasi Biro Kemahasiswaan"
+                  disabled={busySetting !== null}
+                  onClick={() => void handleToggleRegistrasi('bukaBiro')}
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1E36]/30 disabled:opacity-60 disabled:cursor-not-allowed ${
+                    pengaturan.bukaBiro
+                      ? 'bg-[#0B1E36] border-[#0B1E36]'
+                      : 'bg-slate-300 border-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform ${
+                      pengaturan.bukaBiro ? 'translate-x-4' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* TABEL DAFTAR AKUN TERDAFTAR */}
+        {/* Tabel Daftar Akun Terdaftar */}
         <section
-          style={{ animationDelay: '220ms' }}
-          className="animate-card-enter bg-white p-6 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] mb-24 shrink-0"
+          style={{ animationDelay: '120ms' }}
+          className={`animate-card-enter ${cardClass} overflow-hidden mb-6 shrink-0`}
         >
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
-            <div>
-              <h2 className="text-sm font-bold text-gray-900">Daftar Akun Terdaftar</h2>
-              <p className="text-[11px] text-gray-400 mt-0.5">
-                Kelola persetujuan pendaftaran dan status akses pengguna SI-BEO.
-              </p>
+          <div className="px-4 py-2.5 bg-slate-50/75 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <h2 className="text-xs font-bold text-slate-900">Daftar Akun Terdaftar</h2>
+              <span className="text-[11px] text-slate-500 tabular-nums">
+                {akunTersaring.length} dari {totalAkun} akun
+              </span>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 text-xs">
-              {(['semua', 'biro', 'bem', 'bpm', 'mpm'] as const).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setFilterRole(item)}
-                  className={`px-3.5 py-1.5 rounded-xl font-semibold transition cursor-pointer ${
-                    filterRole === item
-                      ? 'bg-[#1B5299] text-white shadow-sm'
-                      : 'bg-slate-50/90 text-gray-700 border border-slate-200 hover:bg-slate-100'
-                  }`}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-52">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={kataKunci}
+                  onChange={(e) => setKataKunci(e.target.value)}
+                  placeholder="Cari email atau role..."
+                  className="w-full rounded-md border border-slate-300 bg-white pl-8 pr-3 py-1 text-xs font-medium text-slate-800 placeholder:text-slate-400 outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20"
+                />
+              </div>
+
+              <div className="relative">
+                <select
+                  aria-label="Filter status akun"
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value as 'semua' | StatusAkun)}
+                  className={selectFieldClass}
                 >
-                  {item === 'semua' ? 'Semua' : item === 'biro' ? 'Biro' : item.toUpperCase()}
-                </button>
-              ))}
+                  <option value="semua">Semua status</option>
+                  <option value="pending">Menunggu</option>
+                  <option value="aktif">Aktif</option>
+                  <option value="nonaktif">Nonaktif</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Filter hak akses"
+                className="inline-flex rounded-md border border-slate-300 bg-slate-100 p-0.5"
+              >
+               {(['semua', 'biro', 'bem', 'bpm', 'mpm', 'ukm'] as const).map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    role="tab"
+                    aria-selected={filterRole === item}
+                    onClick={() => setFilterRole(item)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
+                      filterRole === item
+                        ? 'bg-[#0B1E36] text-white shadow-[0_1px_1px_rgba(11,30,54,0.18)]'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {item === 'semua' ? 'Semua' : item === 'biro' ? 'Biro' : item.toUpperCase()}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-gray-50/90 text-gray-500 font-semibold uppercase text-[10px] tracking-wider">
+              <thead className="bg-slate-50 text-slate-500 font-semibold uppercase text-[10px] tracking-[0.05em] border-b border-slate-200">
                 <tr>
-                  <th className="p-3.5 rounded-l-xl">HAK AKSES</th>
-                  <th className="p-3.5">EMAIL</th>
-                  <th className="p-3.5">TANGGAL DAFTAR</th>
-                  <th className="p-3.5">STATUS AKUN</th>
-                  <th className="p-3.5 text-center rounded-r-xl">AKSI</th>
+                  <th className="py-2 px-4">Akun (Email)</th>
+                  <th className="py-2 px-4">Hak Akses</th>
+                  <th className="py-2 px-4">Tanggal Daftar</th>
+                  <th className="py-2 px-4">Status</th>
+                  <th className="py-2 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
-                {akunTersaring.length === 0 ? (
+              <tbody className="divide-y divide-slate-200/80">
+                {isLoading ? (
                   <tr>
-                    <td colSpan={5} className="p-10 text-center text-gray-400 font-medium">
-                      Belum ada akun terdaftar pada kategori ini.
+                    <td colSpan={5} className="py-10 px-4 text-center text-xs text-slate-500">
+                      Memuat daftar akun...
+                    </td>
+                  </tr>
+                ) : akunTersaring.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-10 px-4 text-center">
+                      <p className="text-xs font-semibold text-slate-600">
+                        {adaFilterAktif
+                          ? 'Tidak ada akun yang cocok dengan filter'
+                          : 'Belum ada akun terdaftar'}
+                      </p>
+                      {adaFilterAktif ? (
+                        <button
+                          type="button"
+                          onClick={resetFilter}
+                          className="mt-2 inline-flex items-center px-3 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                        >
+                          Reset filter
+                        </button>
+                      ) : (
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          Akun baru dari halaman registrasi Biro maupun Ormawa akan muncul di sini.
+                        </p>
+                      )}
                     </td>
                   </tr>
                 ) : (
-                  akunTersaring.map((akun) => (
-                    <tr key={akun.id} className="hover:bg-slate-50/60 transition">
-                      <td className="p-3.5 font-bold text-gray-900">{labelRole(akun.role)}</td>
-                      <td className="p-3.5 text-gray-600">{akun.email}</td>
-                      <td className="p-3.5 text-gray-500">
-                        {new Date(akun.tanggalDaftar).toLocaleDateString('id-ID', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                        })}
-                      </td>
-                      <td className="p-3.5">
-                        <span
-                          className={`inline-block px-3 py-1 rounded-full text-[10px] font-semibold ${badgeStatus(akun.status)}`}
+                  akunTersaring.map((akun) => {
+                    const isBusy = busyAccountId === akun.id;
+                    const isPending = akun.status === 'pending';
+                    return (
+                      <tr
+                        key={akun.id}
+                        className={`transition-colors ${
+                          isPending
+                            ? 'bg-amber-50/35 hover:bg-amber-50/60'
+                            : 'hover:bg-slate-50/80'
+                        }`}
+                      >
+                        <td
+                          className={`py-2.5 px-4 font-semibold text-slate-900 border-l-[3px] ${
+                            isPending ? 'border-l-amber-500' : 'border-l-transparent'
+                          }`}
                         >
-                          {labelStatus(akun.status)}
-                        </span>
-                      </td>
-                      <td className="p-3.5 text-center">
-                        <div className="flex justify-center items-center gap-1.5">
-                          {akun.status !== 'aktif' && (
-                            <button
-                              type="button"
-                              onClick={() => handleUbahStatus(akun.id, 'aktif')}
-                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold transition cursor-pointer shadow-sm"
-                            >
-                              Setujui
-                            </button>
-                          )}
-                          {akun.status === 'aktif' && (
-                            <button
-                              type="button"
-                              onClick={() => handleUbahStatus(akun.id, 'nonaktif')}
-                              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-semibold transition cursor-pointer shadow-sm"
-                            >
-                              Nonaktifkan
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setAkunToDelete(akun)}
-                            className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-semibold transition cursor-pointer"
+                          {akun.email}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded border text-[10.5px] font-bold tracking-[0.02em] ${badgeRoleClass(
+                              akun.role
+                            )}`}
                           >
-                            Hapus
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                            {labelRole(akun.role)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-600 tabular-nums">
+                          {formatTanggalID(akun.tanggalDaftar)}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border text-[10.5px] font-semibold ${badgeStatusClass(
+                              akun.status
+                            )}`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${dotStatusClass(
+                                akun.status
+                              )}`}
+                              aria-hidden="true"
+                            />
+                            {labelStatus(akun.status)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {akun.status === 'pending' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleUbahStatus(akun, 'aktif')}
+                                className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                              >
+                                Setujui
+                              </button>
+                            )}
+                            {akun.status === 'nonaktif' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleUbahStatus(akun, 'aktif')}
+                                className="px-2.5 py-1 border border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-800 rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                              >
+                                Aktifkan
+                              </button>
+                            )}
+                            {akun.status === 'aktif' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleUbahStatus(akun, 'nonaktif')}
+                                className="px-2.5 py-1 border border-slate-300 bg-white hover:border-amber-400 hover:bg-amber-50 text-slate-700 hover:text-amber-900 rounded-md text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                              >
+                                Nonaktifkan
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setAkunToDelete(akun)}
+                              className="px-2.5 py-1 border border-slate-200 bg-white hover:border-rose-300 hover:bg-rose-50 text-slate-500 hover:text-rose-700 rounded-md text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
         </section>
 
-        {/* FOOTER BAWAH */}
-        <footer className="mt-auto pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
-          <div className="flex items-center gap-3">
+        {/* Footer Bawah */}
+        <footer className="mt-auto pt-4 border-t border-slate-300 text-[11px] text-slate-500 flex flex-col md:flex-row justify-between items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5">
             <img
               src="/logo sibeo.jpeg"
               alt="Logo SI-BEO"
-              className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
+              className="w-7 h-7 object-contain rounded-md bg-white p-0.5 border border-slate-300"
             />
             <div>
-              <span className="font-extrabold text-xs text-gray-900 tracking-tight block">
+              <span className="font-extrabold text-xs text-slate-900 tracking-tight block">
                 SI-BEO
               </span>
-              <span className="text-[10px] text-gray-400">
+              <span className="text-[10px] text-slate-500">
                 Sistem Informasi Beasiswa &amp; Ormawa
               </span>
             </div>
           </div>
 
-          <div className="text-center md:text-right text-xs text-gray-400">
+          <div className="text-center md:text-right text-xs text-slate-500">
             <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
           </div>
         </footer>
@@ -448,47 +847,60 @@ export const DashboardSuperAdmin: React.FC = () => {
       {/* MODAL KONFIRMASI HAPUS AKUN */}
       {akunToDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
-          onClick={() => setAkunToDelete(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          onClick={() => {
+            if (!isDeleting) setAkunToDelete(null);
+          }}
         >
           <div
-            className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-200/80 overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-hapus-title"
+            className="animate-card-enter bg-white w-full max-w-md rounded-lg shadow-xl border border-slate-300 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 px-6 py-4 bg-slate-50/70 border-b border-gray-200/80">
-              <h3 className="text-sm font-bold text-gray-900">Hapus Akun Ini?</h3>
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+              <h3 id="modal-hapus-title" className="text-sm font-bold text-slate-900">
+                Hapus Akun Pengguna
+              </h3>
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={() => setAkunToDelete(null)}
-                className="w-7 h-7 rounded-lg text-gray-400 flex items-center justify-center cursor-pointer"
+                className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer disabled:opacity-50"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 text-center">
-              <p className="text-xs text-gray-500 mb-5 px-2 leading-relaxed">
-                Apakah Anda yakin ingin menghapus akun{' '}
-                <span className="font-bold text-gray-800">
-                  &ldquo;{labelRole(akunToDelete.role)} ({akunToDelete.email})&rdquo;
+            <div className="p-5">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Anda akan menghapus akun{' '}
+                <span className="font-semibold text-slate-900">{akunToDelete.email}</span>{' '}
+                dengan hak akses{' '}
+                <span className="font-semibold text-slate-900">
+                  {labelRole(akunToDelete.role)}
                 </span>
-                ? Tindakan ini tidak dapat dibatalkan.
+                . Tindakan ini permanen dan tidak dapat dibatalkan.
               </p>
-              <div className="grid grid-cols-2 gap-3">
+
+              <div className="mt-5 flex justify-end gap-2">
                 <button
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => setAkunToDelete(null)}
-                  className="py-2.5 border border-slate-300 bg-white text-gray-700 text-xs font-semibold rounded-xl cursor-pointer"
+                  className="px-3.5 py-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-60"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
-                  onClick={handleConfirmDelete}
-                  className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer"
+                  disabled={isDeleting}
+                  onClick={() => void handleConfirmDelete()}
+                  className="px-3.5 py-1.5 bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Ya, Hapus
+                  {isDeleting ? 'Menghapus...' : 'Hapus Akun'}
                 </button>
               </div>
             </div>
@@ -499,49 +911,51 @@ export const DashboardSuperAdmin: React.FC = () => {
       {/* MODAL KONFIRMASI LOGOUT */}
       {isLogoutModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
           onClick={() => setIsLogoutModalOpen(false)}
         >
           <div
-            className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl border border-gray-200/80 overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-logout-title"
+            className="animate-card-enter bg-white w-full max-w-md rounded-lg shadow-xl border border-slate-300 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 px-6 py-4 bg-slate-50/70 border-b border-gray-200/80">
-              <h3 className="text-sm font-bold text-gray-900">Konfirmasi Keluar</h3>
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+              <h3 id="modal-logout-title" className="text-sm font-bold text-slate-900">
+                Keluar dari Sesi
+              </h3>
               <button
                 type="button"
                 onClick={() => setIsLogoutModalOpen(false)}
-                className="w-7 h-7 rounded-lg text-gray-400 flex items-center justify-center cursor-pointer"
+                className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 text-center">
-              <div className="my-3 flex justify-center">
-                <div className="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-400/25 flex items-center justify-center text-rose-600">
-                  <AlertTriangle className="w-7 h-7" />
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 mb-5 px-2 leading-relaxed">
-                Apakah Anda yakin ingin keluar dari sesi{' '}
-                <span className="font-bold text-gray-800">Super Admin SI-BEO</span>?
+            <div className="p-5">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Apakah Anda yakin ingin mengakhiri sesi{' '}
+                <span className="font-semibold text-slate-900">Super Admin SI-BEO</span>?
+                Anda perlu masuk kembali untuk mengakses panel kontrol ini.
               </p>
-              <div className="grid grid-cols-2 gap-3">
+
+              <div className="mt-5 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsLogoutModalOpen(false)}
-                  className="py-2.5 border border-slate-300 bg-white text-gray-700 text-xs font-semibold rounded-xl cursor-pointer"
+                  className="px-3.5 py-1.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer"
+                  className="px-3.5 py-1.5 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-md transition-colors cursor-pointer"
                 >
-                  Ya, Keluar
+                  Keluar
                 </button>
               </div>
             </div>

@@ -31,7 +31,7 @@ const buatDaftarPeriode = (sekarang: Date = new Date()): string[] => {
 
 const getRoleAktif = (): RolePengirim => {
   const prefix = window.location.pathname.split('/')[1];
-  return prefix === 'bpm' ? 'BPM' : prefix === 'mpm' ? 'MPM' : 'BEM';
+  return prefix === 'bpm' ? 'BPM' : prefix === 'mpm' ? 'MPM' : prefix === 'ukm' ? 'UKM' : 'BEM';
 };
 
 const formatTanggal = (tanggal: string): string => {

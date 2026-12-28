@@ -18,11 +18,11 @@ export interface StructureItem {
   bisaDihapus?: boolean;
 }
 
-export const getOrganizationStructure = (ormawa: 'BEM' | 'BPM' | 'MPM', periode: string) =>
+export const getOrganizationStructure = (ormawa: 'BEM' | 'BPM' | 'MPM' | 'UKM', periode: string) =>
   apiRequest<StructureItem[]>(`/structures/${ormawa}?periode=${encodeURIComponent(periode)}`);
 
 export async function saveOrganizationStructure(
-  ormawa: 'BEM' | 'BPM' | 'MPM',
+  ormawa: 'BEM' | 'BPM' | 'MPM' | 'UKM',
   periode: string,
   items: StructureItem[],
 ): Promise<void> {

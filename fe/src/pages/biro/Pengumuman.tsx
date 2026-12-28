@@ -10,14 +10,12 @@ const Pengumuman: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex flex-col font-sans text-gray-800">
-      <div className="flex flex-1">
-        {/* SIDEBAR KIRI */}
-        <SidebarBiro currentMenu="pengumuman" onLogout={handleLogout} />
+    <div className="h-screen bg-[#EDF1F6] flex font-sans text-slate-800 relative overflow-hidden">
+      {/* SIDEBAR KIRI */}
+      <SidebarBiro currentMenu="pengumuman" onLogout={handleLogout} />
 
-        <div className="flex-1 min-w-0">
-          <PengelolaPengumuman isBiro />
-        </div>
+      <div className="flex-1 min-w-0 h-full overflow-y-auto">
+        <PengelolaPengumuman isBiro />
       </div>
     </div>
   );

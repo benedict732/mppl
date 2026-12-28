@@ -2,16 +2,31 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, GraduationCap, Users } from 'lucide-react';
 import { SidebarBiro } from './components/SidebarBiro';
 import { endSession } from '../../utils/authStorage';
-import { listScholarshipProfiles, listOrganizationProfiles, updateScholarshipProfile, updateOrganizationProfile, uploadOrganizationLogo } from '../../services/backend/profileService';
-import type { ProfilBeasiswaItem, ProfilOrmawaItem, StatusPendaftaranBeasiswa } from '../../types/profil';
+import {
+  listScholarshipProfiles,
+  listOrganizationProfiles,
+  updateScholarshipProfile,
+  updateOrganizationProfile,
+  uploadOrganizationLogo,
+} from '../../services/backend/profileService';
+import type {
+  ProfilBeasiswaItem,
+  ProfilOrmawaItem,
+  StatusPendaftaranBeasiswa,
+} from '../../types/profil';
 
 type JenisTab = 'beasiswa' | 'ormawa';
 
+const cardClass =
+  'rounded-lg border border-slate-300 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_3px_8px_-2px_rgba(15,23,42,0.05)]';
 const inputClass =
-  'w-full rounded-xl border border-slate-300 bg-slate-50/90 px-3.5 py-2.5 text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none transition-colors focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15';
+  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 shadow-[0_1px_1px_rgba(15,23,42,0.03)] outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20';
+const textareaClass = `${inputClass} leading-relaxed resize-y`;
 const selectClass =
-  'w-full appearance-none rounded-xl border border-slate-300 bg-slate-50/90 pl-3.5 pr-9 py-2.5 text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none transition-colors focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer';
-const labelClass = 'mb-1.5 block text-[11px] font-bold text-gray-700';
+  'w-full appearance-none rounded-md border border-slate-300 bg-white pl-3 pr-9 py-2 text-xs font-medium text-slate-900 shadow-[0_1px_1px_rgba(15,23,42,0.03)] outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer';
+const fileInputClass =
+  'w-full h-[34px] rounded-md border border-slate-300 bg-white px-1.5 py-1 text-[11px] font-medium text-slate-600 shadow-[0_1px_1px_rgba(15,23,42,0.03)] outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer file:mr-2.5 file:h-[24px] file:py-0 file:leading-[22px] file:rounded file:border file:border-slate-300 file:bg-slate-100 file:px-3 file:text-[11px] file:font-semibold file:text-slate-700 file:cursor-pointer hover:file:bg-slate-200';
+const labelClass = 'mb-1.5 block text-[11px] font-semibold tracking-[0.01em] text-slate-700';
 
 const normalisasiNamaBeasiswa = (nama: string): string => {
   const bersih = nama.trim();
@@ -57,8 +72,10 @@ const urutkanOrmawa = (items: ProfilOrmawaItem[]): ProfilOrmawaItem[] => {
     const nama = item.nama.trim().toUpperCase();
     const role = item.pemilikRole.trim().toUpperCase();
     if (nama.includes('MPM') || role === 'MPM') return 0;
-    if (nama.includes('BEM') || role === 'BEM') return 1;
-    return 2;
+    if (nama.includes('BPM') || role === 'BPM') return 1;
+    if (nama.includes('BEM') || role === 'BEM') return 2;
+    if (nama.includes('UKM') || role === 'UKM') return 3;
+    return 4;
   };
   return [...items].sort((a, b) => prioritas(a) - prioritas(b));
 };
@@ -77,7 +94,10 @@ const KelolaProfil: React.FC = () => {
   const [pesan, setPesan] = useState('');
   const [error, setError] = useState('');
 
-  const daftarAktif = useMemo(() => tab === 'beasiswa' ? beasiswa : ormawa, [tab, beasiswa, ormawa]);
+  const daftarAktif = useMemo(
+    () => (tab === 'beasiswa' ? beasiswa : ormawa),
+    [tab, beasiswa, ormawa]
+  );
 
   const [loading, setLoading] = useState(true);
 
@@ -85,7 +105,10 @@ const KelolaProfil: React.FC = () => {
     let aktif = true;
     const muatData = async () => {
       try {
-        const [beasiswaData, ormawaData] = await Promise.all([listScholarshipProfiles(), listOrganizationProfiles()]);
+        const [beasiswaData, ormawaData] = await Promise.all([
+          listScholarshipProfiles(),
+          listOrganizationProfiles(),
+        ]);
         if (!aktif) return;
         const daftarBeasiswa = beasiswaData.map(normalisasiItemBeasiswa);
         const daftarOrmawa = urutkanOrmawa(ormawaData);
@@ -113,7 +136,16 @@ const KelolaProfil: React.FC = () => {
           : null
       );
     } else {
-      setFormOrmawa(item?.jenis === 'ormawa' ? { ...item, misi: [...item.misi], mediaSosial: [...item.mediaSosial], struktur: { ...item.struktur, koordinator: [...item.struktur.koordinator] } } : null);
+      setFormOrmawa(
+        item?.jenis === 'ormawa'
+          ? {
+              ...item,
+              misi: [...item.misi],
+              mediaSosial: [...item.mediaSosial],
+              struktur: { ...item.struktur, koordinator: [...item.struktur.koordinator] },
+            }
+          : null
+      );
     }
     setPesan('');
     setError('');
@@ -173,7 +205,7 @@ const KelolaProfil: React.FC = () => {
         statusPendaftaran: formBeasiswa.statusPendaftaran,
       });
       const updatedNorm = normalisasiItemBeasiswa(updated);
-      setBeasiswa((current) => current.map((item) => item.id === updatedNorm.id ? updatedNorm : item));
+      setBeasiswa((current) => current.map((item) => (item.id === updatedNorm.id ? updatedNorm : item)));
       setFormBeasiswa(updatedNorm);
       setPesan('Profil beasiswa berhasil diperbarui.');
       setError('');
@@ -205,7 +237,7 @@ const KelolaProfil: React.FC = () => {
         mediaSosial: formOrmawa.mediaSosial.map((item) => item.trim()).filter(Boolean),
       });
       setOrmawa((current) =>
-        urutkanOrmawa(current.map((item) => item.id === updated.id ? updated : item))
+        urutkanOrmawa(current.map((item) => (item.id === updated.id ? updated : item)))
       );
       setFormOrmawa(updated);
       setPesan('Profil Ormawa berhasil diperbarui.');
@@ -217,28 +249,43 @@ const KelolaProfil: React.FC = () => {
   };
 
   const updateBeasiswa = <K extends keyof ProfilBeasiswaItem>(key: K, value: ProfilBeasiswaItem[K]) => {
-    setFormBeasiswa((current) => current ? { ...current, [key]: value } : current);
+    setFormBeasiswa((current) => (current ? { ...current, [key]: value } : current));
   };
   const updateOrmawa = <K extends keyof ProfilOrmawaItem>(key: K, value: ProfilOrmawaItem[K]) => {
-    setFormOrmawa((current) => current ? { ...current, [key]: value } : current);
+    setFormOrmawa((current) => (current ? { ...current, [key]: value } : current));
   };
 
+  const isProfilUkm = formOrmawa ? formOrmawa.pemilikRole.trim().toLowerCase() === 'ukm' : false;
+
   return (
-    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+    <div className="h-screen bg-[#EDF1F6] flex font-sans text-slate-800 relative overflow-hidden">
       <style>{`
         @keyframes sibeoCardEnter {
           0% {
             opacity: 0;
-            transform: translateY(18px) scale(0.985);
+            transform: translateY(8px);
           }
           100% {
             opacity: 1;
-            transform: translateY(0) scale(1);
+            transform: translateY(0);
+          }
+        }
+        @keyframes sibeoPanelSwap {
+          0% {
+            opacity: 0.45;
+            transform: translateY(4px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0);
           }
         }
         .animate-card-enter {
           opacity: 0;
-          animation: sibeoCardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: sibeoCardEnter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+        .animate-panel-switch {
+          animation: sibeoPanelSwap 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
         }
       `}</style>
 
@@ -246,357 +293,445 @@ const KelolaProfil: React.FC = () => {
       <SidebarBiro currentMenu="kelola-profil" onLogout={handleLogout} />
 
       {/* AREA KONTEN UTAMA (HANYA BAGIAN INI YANG SCROLL VERTIKAL) */}
-      <main className="min-w-0 flex-1 h-full overflow-y-auto p-6 md:p-8 flex flex-col">
-        <div
+      <main className="min-w-0 flex-1 h-full overflow-y-auto p-6 lg:p-8 flex flex-col">
+        <header
           style={{ animationDelay: '0ms' }}
-          className="animate-card-enter mb-6"
+          className={`animate-card-enter ${cardClass} px-5 py-4 mb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shrink-0`}
         >
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-            MANAJEMEN KONTEN / PROFIL
-          </p>
-          <h1 className="mt-0.5 text-2xl font-bold text-gray-900">Kelola Profil</h1>
-          <p className="mt-0.5 text-xs text-gray-500">
-            Perbarui profil Beasiswa dan Ormawa yang ditampilkan kepada Visitor. Profil tidak dapat dihapus.
-          </p>
-        </div>
-
-        {loading && <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-700">Memuat profil dari Supabase...</div>}
-
-        <div
-          style={{ animationDelay: '80ms' }}
-          className="animate-card-enter mb-5 flex flex-wrap gap-2.5"
-        >
-          <button
-            type="button"
-            onClick={() => pilihTab('beasiswa')}
-            className={`cursor-pointer rounded-xl px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
-              tab === 'beasiswa'
-                ? 'bg-[#1B5299] text-white shadow-sm'
-                : 'border border-gray-200/80 bg-white text-gray-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
-            }`}
-          >
-            <GraduationCap className="w-4 h-4" />
-            <span>Profil Beasiswa</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => pilihTab('ormawa')}
-            className={`cursor-pointer rounded-xl px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
-              tab === 'ormawa'
-                ? 'bg-[#1B5299] text-white shadow-sm'
-                : 'border border-gray-200/80 bg-white text-gray-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Profil Ormawa</span>
-          </button>
-        </div>
-
-        <div
-          style={{ animationDelay: '160ms' }}
-          className="animate-card-enter mb-24 grid grid-cols-1 items-start gap-6 xl:grid-cols-[290px_minmax(0,1fr)]"
-        >
-          <section className="rounded-2xl border border-gray-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
-            <h2 className="mb-3 text-sm font-bold text-gray-900">
-              Daftar {tab === 'beasiswa' ? 'Program Beasiswa' : 'Organisasi'}
-            </h2>
-            <div className="space-y-2">
-              {daftarAktif.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSelectedId(item.id)}
-                  className={`w-full cursor-pointer rounded-xl border p-3.5 text-left text-xs transition-colors ${
-                    selectedId === item.id
-                      ? 'border-[#1B5299] bg-blue-50/70 text-[#1B5299]'
-                      : 'border-slate-200/80 bg-slate-50/70 text-gray-800'
-                  }`}
-                >
-                  <span className="block font-bold">{item.nama}</span>
-                  <span className="mt-1 block text-[11px] font-medium text-gray-500">
-                    {item.jenis === 'beasiswa' ? item.statusPendaftaran : item.pemilikRole.toUpperCase()}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <p className="mt-4 text-[11px] leading-relaxed text-gray-400">
-              Pilih profil untuk mengubah informasi. Identitas profil dan riwayat pembuatannya tetap dipertahankan.
-            </p>
-          </section>
-
-          <section className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
-            {pesan && (
-              <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-700">
-                {pesan}
-              </div>
-            )}
-            {error && (
-              <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
-                {error}
-              </div>
-            )}
-
-            {tab === 'beasiswa' && formBeasiswa && (
-              <form onSubmit={simpanBeasiswa} className="space-y-5">
-                <div className="border-b border-gray-100 pb-4">
-                  <h2 className="text-base font-bold text-gray-900">Informasi Profil Beasiswa</h2>
-                  <p className="text-[11px] text-gray-400 mt-0.5">
-                    Perubahan akan memperbarui profil program yang sama.
-                  </p>
-                </div>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Field label="Nama Beasiswa">
-                    <input
-                      className={inputClass}
-                      value={formBeasiswa.nama}
-                      onChange={(e) => updateBeasiswa('nama', e.target.value)}
-                      required
-                    />
-                  </Field>
-                  <Field label="Penyelenggara">
-                    <input
-                      className={inputClass}
-                      value={formBeasiswa.penyelenggara}
-                      onChange={(e) => updateBeasiswa('penyelenggara', e.target.value)}
-                      required
-                    />
-                  </Field>
-                  <Field label="Status Pendaftaran">
-                    <div className="relative">
-                      <select
-                        className={selectClass}
-                        value={formBeasiswa.statusPendaftaran}
-                        onChange={(e) =>
-                          updateBeasiswa('statusPendaftaran', e.target.value as StatusPendaftaranBeasiswa)
-                        }
-                      >
-                        <option>Belum Dibuka</option>
-                        <option>Dibuka</option>
-                        <option>Ditutup</option>
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
-                  </Field>
-                  <Field label="Tautan Resmi">
-                    <input
-                      type="url"
-                      className={inputClass}
-                      value={formBeasiswa.tautanResmi}
-                      onChange={(e) => updateBeasiswa('tautanResmi', e.target.value)}
-                      placeholder="https://..."
-                    />
-                  </Field>
-                </div>
-                <Field label="Tentang Beasiswa">
-                  <textarea
-                    rows={5}
-                    className={inputClass}
-                    value={formBeasiswa.tentang}
-                    onChange={(e) => updateBeasiswa('tentang', e.target.value)}
-                  />
-                </Field>
-                <Field label="Persyaratan Umum (satu persyaratan per baris)">
-                  <textarea
-                    rows={5}
-                    className={inputClass}
-                    value={formBeasiswa.persyaratan.join('\n')}
-                    onChange={(e) => updateBeasiswa('persyaratan', e.target.value.split('\n'))}
-                    placeholder={'Mahasiswa aktif...\nIPK minimal...'}
-                  />
-                </Field>
-                <Field label="Benefit">
-                  <textarea
-                    rows={4}
-                    className={inputClass}
-                    value={formBeasiswa.benefit}
-                    onChange={(e) => updateBeasiswa('benefit', e.target.value)}
-                  />
-                </Field>
-                <div className="flex justify-end border-t border-gray-200/80 pt-4">
-                  <button
-                    type="submit"
-                    className="cursor-pointer rounded-xl bg-[#1B5299] px-5 py-2.5 text-xs font-semibold text-white shadow-sm"
-                  >
-                    Simpan Perubahan
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {tab === 'ormawa' && formOrmawa && (
-              <form onSubmit={simpanOrmawa} className="space-y-5">
-                <div className="border-b border-gray-100 pb-4">
-                  <h2 className="text-base font-bold text-gray-900">Informasi Profil Ormawa</h2>
-                  <p className="text-[11px] text-gray-400 mt-0.5">
-                    Profil {formOrmawa.nama} · Pemilik: {formOrmawa.pemilikRole.toUpperCase()}
-                  </p>
-                </div>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Field label="Nama Organisasi">
-                    <input
-                      className={inputClass}
-                      value={formOrmawa.nama}
-                      onChange={(e) => updateOrmawa('nama', e.target.value)}
-                      required
-                    />
-                  </Field>
-                  <Field label="Logo Organisasi (JPG / JPEG)">
-                    <input
-                      type="file"
-                      accept=".jpg,.jpeg,image/jpeg"
-                      onChange={handleUploadLogoOrmawa}
-                      className={`${inputClass} file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-white file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-gray-800`}
-                    />
-                  </Field>
-                </div>
-                <Field label="Deskripsi Singkat">
-                  <textarea
-                    rows={3}
-                    className={inputClass}
-                    value={formOrmawa.deskripsi}
-                    onChange={(e) => updateOrmawa('deskripsi', e.target.value)}
-                  />
-                </Field>
-                <Field label="Visi">
-                  <textarea
-                    rows={3}
-                    className={inputClass}
-                    value={formOrmawa.visi}
-                    onChange={(e) => updateOrmawa('visi', e.target.value)}
-                  />
-                </Field>
-                <Field label="Misi (satu poin per baris)">
-                  <textarea
-                    rows={4}
-                    className={inputClass}
-                    value={formOrmawa.misi.join('\n')}
-                    onChange={(e) => updateOrmawa('misi', e.target.value.split('\n'))}
-                  />
-                </Field>
-                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-                  <h3 className="mb-3 text-xs font-bold text-gray-900">Struktur Organisasi</h3>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <Field label="Ketua">
-                      <input
-                        className={inputClass}
-                        value={formOrmawa.struktur.ketua}
-                        onChange={(e) =>
-                          updateOrmawa('struktur', { ...formOrmawa.struktur, ketua: e.target.value })
-                        }
-                      />
-                    </Field>
-                    <Field label="Wakil Ketua">
-                      <input
-                        className={inputClass}
-                        value={formOrmawa.struktur.wakilKetua}
-                        onChange={(e) =>
-                          updateOrmawa('struktur', {
-                            ...formOrmawa.struktur,
-                            wakilKetua: e.target.value,
-                          })
-                        }
-                      />
-                    </Field>
-                    <Field label="Sekretaris">
-                      <input
-                        className={inputClass}
-                        value={formOrmawa.struktur.sekretaris}
-                        onChange={(e) =>
-                          updateOrmawa('struktur', {
-                            ...formOrmawa.struktur,
-                            sekretaris: e.target.value,
-                          })
-                        }
-                      />
-                    </Field>
-                    <Field label="Bendahara">
-                      <input
-                        className={inputClass}
-                        value={formOrmawa.struktur.bendahara}
-                        onChange={(e) =>
-                          updateOrmawa('struktur', {
-                            ...formOrmawa.struktur,
-                            bendahara: e.target.value,
-                          })
-                        }
-                      />
-                    </Field>
-                  </div>
-                  <div className="mt-4">
-                    <Field label="Koordinator (satu nama/jabatan per baris)">
-                      <textarea
-                        rows={4}
-                        className={inputClass}
-                        value={formOrmawa.struktur.koordinator.join('\n')}
-                        onChange={(e) =>
-                          updateOrmawa('struktur', {
-                            ...formOrmawa.struktur,
-                            koordinator: e.target.value.split('\n'),
-                          })
-                        }
-                        placeholder={'Koordinator Internal - Nama\nKoordinator Eksternal - Nama'}
-                      />
-                    </Field>
-                  </div>
-                </div>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Field label="Email">
-                    <input
-                      type="email"
-                      className={inputClass}
-                      value={formOrmawa.email}
-                      onChange={(e) => updateOrmawa('email', e.target.value)}
-                    />
-                  </Field>
-                  <Field label="Nomor Kontak">
-                    <input
-                      className={inputClass}
-                      value={formOrmawa.nomorKontak}
-                      onChange={(e) => updateOrmawa('nomorKontak', e.target.value)}
-                    />
-                  </Field>
-                </div>
-                <Field label="Media Sosial (satu tautan per baris)">
-                  <textarea
-                    rows={3}
-                    className={inputClass}
-                    value={formOrmawa.mediaSosial.join('\n')}
-                    onChange={(e) => updateOrmawa('mediaSosial', e.target.value.split('\n'))}
-                    placeholder="https://instagram.com/..."
-                  />
-                </Field>
-                <div className="flex justify-end border-t border-gray-200/80 pt-4">
-                  <button
-                    type="submit"
-                    className="cursor-pointer rounded-xl bg-[#1B5299] px-5 py-2.5 text-xs font-semibold text-white shadow-sm"
-                  >
-                    Simpan Perubahan
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {((tab === 'beasiswa' && !formBeasiswa) || (tab === 'ormawa' && !formOrmawa)) && (
-              <p className="py-10 text-center text-xs text-gray-500">
-                Belum ada profil yang dapat ditampilkan.
+          <div className="min-w-0 flex items-start gap-3">
+            <span
+              className="hidden sm:block w-1 h-11 rounded-sm bg-[#0B1E36] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-slate-400 tracking-[0.02em]">
+                MANAJEMEN KONTEN / PROFIL
               </p>
+              <h1 className="text-lg sm:text-[21px] font-bold text-slate-900 tracking-[-0.02em] mt-0.5 leading-tight">
+                Kelola Profil
+              </h1>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Perbarui profil Beasiswa dan Ormawa yang ditampilkan kepada Visitor. Profil tidak dapat dihapus.
+              </p>
+            </div>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Kategori profil"
+            className="inline-flex items-center p-1 bg-slate-100 border border-slate-200 rounded-md gap-1 self-start lg:self-auto shrink-0"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'beasiswa'}
+              onClick={() => pilihTab('beasiswa')}
+              className={`cursor-pointer rounded px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-2 transition-all ${
+                tab === 'beasiswa'
+                  ? 'bg-[#0B1E36] text-white shadow-[0_1px_2px_rgba(11,30,54,0.22)]'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+              }`}
+            >
+              <GraduationCap className="w-3.5 h-3.5" />
+              <span>Profil Beasiswa</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'ormawa'}
+              onClick={() => pilihTab('ormawa')}
+              className={`cursor-pointer rounded px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-2 transition-all ${
+                tab === 'ormawa'
+                  ? 'bg-[#0B1E36] text-white shadow-[0_1px_2px_rgba(11,30,54,0.22)]'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Profil Ormawa</span>
+            </button>
+          </div>
+        </header>
+
+        {loading && (
+          <div className="mb-5 rounded-md border border-slate-300 border-l-[3px] border-l-[#0B1E36] bg-white px-4 py-3 text-xs font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] shrink-0">
+            Memuat profil dari Supabase...
+          </div>
+        )}
+
+        <div
+          style={{ animationDelay: '70ms' }}
+          className="animate-card-enter mb-12 grid grid-cols-1 items-start gap-5 xl:grid-cols-[276px_minmax(0,1fr)] shrink-0"
+        >
+          <section className={`${cardClass} overflow-hidden xl:sticky xl:top-0`}>
+            <div className="px-4 py-3.5 bg-slate-50/70 border-b border-slate-200">
+              <h2 className="text-xs font-bold text-slate-900 tracking-[-0.01em]">
+                Daftar {tab === 'beasiswa' ? 'Program Beasiswa' : 'Organisasi'}
+              </h2>
+            </div>
+
+            <div className="divide-y divide-slate-200/80">
+              {daftarAktif.map((item) => {
+                const aktif = selectedId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSelectedId(item.id)}
+                    className={`w-full cursor-pointer border-l-[3px] px-4 py-3.5 text-left transition-colors ${
+                      aktif
+                        ? 'border-l-[#0B1E36] bg-[#0B1E36]/[0.045]'
+                        : 'border-l-transparent bg-white hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      className={`block text-xs leading-snug ${
+                        aktif ? 'font-bold text-[#0B1E36]' : 'font-semibold text-slate-800'
+                      }`}
+                    >
+                      {item.nama}
+                    </span>
+                    <span
+                      className={`mt-1 block text-[10px] font-semibold uppercase tracking-[0.06em] ${
+                        aktif ? 'text-[#0B1E36]/70' : 'text-slate-400'
+                      }`}
+                    >
+                      {item.jenis === 'beasiswa' ? item.statusPendaftaran : item.pemilikRole.toUpperCase()}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="px-4 py-3 bg-slate-50/60 border-t border-slate-200">
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                Pilih profil untuk mengubah informasi. Identitas profil dan riwayat pembuatannya tetap dipertahankan.
+              </p>
+            </div>
+          </section>
+
+          <section className={`${cardClass} overflow-hidden`}>
+            {(pesan || error) && (
+              <div className="px-6 pt-5 space-y-2.5">
+                {pesan && (
+                  <div className="rounded-md border border-emerald-200 border-l-[3px] border-l-emerald-600 bg-emerald-50/70 px-4 py-2.5 text-xs font-medium text-emerald-800">
+                    {pesan}
+                  </div>
+                )}
+                {error && (
+                  <div className="rounded-md border border-rose-200 border-l-[3px] border-l-rose-600 bg-rose-50/70 px-4 py-2.5 text-xs font-medium text-rose-800">
+                    {error}
+                  </div>
+                )}
+              </div>
             )}
+
+            <div key={`${tab}-${selectedId}`} className="animate-panel-switch">
+              {tab === 'beasiswa' && formBeasiswa && (
+                <form onSubmit={simpanBeasiswa}>
+                  <div className="px-6 py-4 border-b border-slate-200 bg-white">
+                    <h2 className="text-[15px] font-bold text-slate-900 tracking-[-0.015em]">
+                      Informasi Profil Beasiswa
+                    </h2>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Perubahan akan memperbarui profil program yang sama.
+                    </p>
+                  </div>
+
+                  <div className="divide-y divide-slate-200/80">
+                    <div className="px-6 py-5 grid gap-4 md:grid-cols-2">
+                      <Field label="Nama Beasiswa">
+                        <input
+                          className={inputClass}
+                          value={formBeasiswa.nama}
+                          onChange={(e) => updateBeasiswa('nama', e.target.value)}
+                          required
+                        />
+                      </Field>
+                      <Field label="Penyelenggara">
+                        <input
+                          className={inputClass}
+                          value={formBeasiswa.penyelenggara}
+                          onChange={(e) => updateBeasiswa('penyelenggara', e.target.value)}
+                          required
+                        />
+                      </Field>
+                      <Field label="Status Pendaftaran">
+                        <div className="relative">
+                          <select
+                            className={selectClass}
+                            value={formBeasiswa.statusPendaftaran}
+                            onChange={(e) =>
+                              updateBeasiswa(
+                                'statusPendaftaran',
+                                e.target.value as StatusPendaftaranBeasiswa
+                              )
+                            }
+                          >
+                            <option>Belum Dibuka</option>
+                            <option>Dibuka</option>
+                            <option>Ditutup</option>
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </Field>
+                      <Field label="Tautan Resmi">
+                        <input
+                          type="url"
+                          className={inputClass}
+                          value={formBeasiswa.tautanResmi}
+                          onChange={(e) => updateBeasiswa('tautanResmi', e.target.value)}
+                          placeholder="https://..."
+                        />
+                      </Field>
+                    </div>
+
+                    <div className="px-6 py-5 space-y-4 bg-slate-50/35">
+                      <Field label="Tentang Beasiswa">
+                        <textarea
+                          rows={4}
+                          className={textareaClass}
+                          value={formBeasiswa.tentang}
+                          onChange={(e) => updateBeasiswa('tentang', e.target.value)}
+                        />
+                      </Field>
+                      <div className="grid gap-4 lg:grid-cols-2">
+                        <Field label="Persyaratan Umum (satu persyaratan per baris)">
+                          <textarea
+                            rows={5}
+                            className={textareaClass}
+                            value={formBeasiswa.persyaratan.join('\n')}
+                            onChange={(e) => updateBeasiswa('persyaratan', e.target.value.split('\n'))}
+                            placeholder={'Mahasiswa aktif...\nIPK minimal...'}
+                          />
+                        </Field>
+                        <Field label="Benefit">
+                          <textarea
+                            rows={5}
+                            className={textareaClass}
+                            value={formBeasiswa.benefit}
+                            onChange={(e) => updateBeasiswa('benefit', e.target.value)}
+                          />
+                        </Field>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200 flex justify-end">
+                    <button
+                      type="submit"
+                      className="cursor-pointer rounded-md bg-[#0B1E36] hover:bg-[#13335C] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(11,30,54,0.22)] transition-colors"
+                    >
+                      Simpan Perubahan
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {tab === 'ormawa' && formOrmawa && (
+                <form onSubmit={simpanOrmawa}>
+                  <div className="px-6 py-4 border-b border-slate-200 bg-white">
+                    <h2 className="text-[15px] font-bold text-slate-900 tracking-[-0.015em]">
+                      Informasi Profil Ormawa
+                    </h2>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Profil {formOrmawa.nama} · Pemilik: {formOrmawa.pemilikRole.toUpperCase()}
+                    </p>
+                  </div>
+
+                  <div className="divide-y divide-slate-200/80">
+                    <div className="px-6 py-5 grid gap-4 md:grid-cols-2 items-start">
+                      <Field label="Nama Organisasi">
+                        <input
+                          className={inputClass}
+                          value={formOrmawa.nama}
+                          onChange={(e) => updateOrmawa('nama', e.target.value)}
+                          required
+                        />
+                      </Field>
+                      <Field label="Logo Organisasi (JPG / JPEG)">
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,image/jpeg"
+                          onChange={handleUploadLogoOrmawa}
+                          className={fileInputClass}
+                        />
+                      </Field>
+                    </div>
+
+                    <div className="px-6 py-5 space-y-4 bg-slate-50/35">
+                      <Field label="Deskripsi Singkat">
+                        <textarea
+                          rows={3}
+                          className={textareaClass}
+                          value={formOrmawa.deskripsi}
+                          onChange={(e) => updateOrmawa('deskripsi', e.target.value)}
+                        />
+                      </Field>
+                      <div className="grid gap-4 lg:grid-cols-2">
+                        <Field label="Visi">
+                          <textarea
+                            rows={4}
+                            className={textareaClass}
+                            value={formOrmawa.visi}
+                            onChange={(e) => updateOrmawa('visi', e.target.value)}
+                          />
+                        </Field>
+                        <Field label="Misi (satu poin per baris)">
+                          <textarea
+                            rows={4}
+                            className={textareaClass}
+                            value={formOrmawa.misi.join('\n')}
+                            onChange={(e) => updateOrmawa('misi', e.target.value.split('\n'))}
+                          />
+                        </Field>
+                      </div>
+                    </div>
+
+                    <div className="px-6 py-5">
+                      <h3 className="mb-4 pb-2 border-b border-slate-200 text-[11px] font-bold uppercase tracking-[0.07em] text-slate-600">
+                        Struktur Organisasi
+                      </h3>
+                      {!isProfilUkm && (
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <Field label="Ketua">
+                            <input
+                              className={inputClass}
+                              value={formOrmawa.struktur.ketua}
+                              onChange={(e) =>
+                                updateOrmawa('struktur', {
+                                  ...formOrmawa.struktur,
+                                  ketua: e.target.value,
+                                })
+                              }
+                            />
+                          </Field>
+                          <Field label="Wakil Ketua">
+                            <input
+                              className={inputClass}
+                              value={formOrmawa.struktur.wakilKetua}
+                              onChange={(e) =>
+                                updateOrmawa('struktur', {
+                                  ...formOrmawa.struktur,
+                                  wakilKetua: e.target.value,
+                                })
+                              }
+                            />
+                          </Field>
+                          <Field label="Sekretaris">
+                            <input
+                              className={inputClass}
+                              value={formOrmawa.struktur.sekretaris}
+                              onChange={(e) =>
+                                updateOrmawa('struktur', {
+                                  ...formOrmawa.struktur,
+                                  sekretaris: e.target.value,
+                                })
+                              }
+                            />
+                          </Field>
+                          <Field label="Bendahara">
+                            <input
+                              className={inputClass}
+                              value={formOrmawa.struktur.bendahara}
+                              onChange={(e) =>
+                                updateOrmawa('struktur', {
+                                  ...formOrmawa.struktur,
+                                  bendahara: e.target.value,
+                                })
+                              }
+                            />
+                          </Field>
+                        </div>
+                      )}
+                      <div className={!isProfilUkm ? 'mt-4' : ''}>
+                        <Field label="Koordinator (satu nama/jabatan per baris)">
+                          <textarea
+                            rows={4}
+                            className={textareaClass}
+                            value={formOrmawa.struktur.koordinator.join('\n')}
+                            onChange={(e) =>
+                              updateOrmawa('struktur', {
+                                ...formOrmawa.struktur,
+                                koordinator: e.target.value.split('\n'),
+                              })
+                            }
+                            placeholder={
+                              isProfilUkm
+                                ? 'UKM Olahraga - Nama Koordinator\nUKM Seni - Nama Koordinator'
+                                : 'Koordinator Internal - Nama\nKoordinator Eksternal - Nama'
+                            }
+                          />
+                        </Field>
+                      </div>
+                    </div>
+
+                    <div className="px-6 py-5 space-y-4 bg-slate-50/35">
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <Field label="Email">
+                          <input
+                            type="email"
+                            className={inputClass}
+                            value={formOrmawa.email}
+                            onChange={(e) => updateOrmawa('email', e.target.value)}
+                          />
+                        </Field>
+                        <Field label="Nomor Kontak">
+                          <input
+                            className={inputClass}
+                            value={formOrmawa.nomorKontak}
+                            onChange={(e) => updateOrmawa('nomorKontak', e.target.value)}
+                          />
+                        </Field>
+                      </div>
+                      <Field label="Media Sosial (satu tautan per baris)">
+                        <textarea
+                          rows={3}
+                          className={textareaClass}
+                          value={formOrmawa.mediaSosial.join('\n')}
+                          onChange={(e) => updateOrmawa('mediaSosial', e.target.value.split('\n'))}
+                          placeholder="https://instagram.com/..."
+                        />
+                      </Field>
+                    </div>
+                  </div>
+
+                  <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200 flex justify-end">
+                    <button
+                      type="submit"
+                      className="cursor-pointer rounded-md bg-[#0B1E36] hover:bg-[#13335C] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(11,30,54,0.22)] transition-colors"
+                    >
+                      Simpan Perubahan
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {((tab === 'beasiswa' && !formBeasiswa) || (tab === 'ormawa' && !formOrmawa)) && (
+                <p className="py-12 px-6 text-center text-xs text-slate-500">
+                  Belum ada profil yang dapat ditampilkan.
+                </p>
+              )}
+            </div>
           </section>
         </div>
 
-        <footer className="mt-auto pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4">
+        <footer className="mt-auto pt-5 border-t border-slate-300 text-[11px] text-slate-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
           <div className="flex items-center gap-3">
             <img
               src="/logo sibeo.jpeg"
               alt="Logo SI-BEO"
-              className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
+              className="w-8 h-8 object-contain rounded-md bg-white p-0.5 border border-slate-300"
             />
             <div>
-              <span className="font-extrabold text-xs text-gray-900 tracking-tight block">SI-BEO</span>
-              <span className="text-[10px] text-gray-400">Sistem Informasi Beasiswa &amp; Ormawa</span>
+              <span className="font-extrabold text-xs text-slate-900 tracking-tight block">
+                SI-BEO
+              </span>
+              <span className="text-[10px] text-slate-500">
+                Sistem Informasi Beasiswa &amp; Ormawa
+              </span>
             </div>
           </div>
-          <div className="text-center md:text-right text-xs text-gray-400">
+          <div className="text-center md:text-right text-xs text-slate-500">
             <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
           </div>
         </footer>

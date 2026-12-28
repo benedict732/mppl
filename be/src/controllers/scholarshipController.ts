@@ -14,15 +14,28 @@ const getErrorStatus = (err: unknown, fallback = 400): number => {
 const getErrorMessage = (err: unknown): string =>
   err instanceof Error ? err.message : 'Terjadi kesalahan pada server.';
 
+export async function lookupStudent(req: Request, res: Response) {
+  try {
+    const nim = getQuery(req.query.nim) ?? '';
+    const client = createScopedSupabase(req.headers.authorization);
+    const data = await scholarshipService.lookupStudentByNim(nim, client);
+    res.json(data);
+  } catch (err: unknown) {
+    res.status(getErrorStatus(err, 500)).json({ message: getErrorMessage(err) });
+  }
+}
+
 export async function getApplicants(req: Request, res: Response) {
   try {
     const periode = getQuery(req.query.periode);
     const semesterPeriode = getQuery(req.query.semesterPeriode ?? req.query.semester_periode);
+    const nim = getQuery(req.query.nim);
     const client = createScopedSupabase(req.headers.authorization);
     const data = await scholarshipService.listScholarshipApplicants(
       periode,
       client,
       semesterPeriode,
+      nim,
     );
     res.json(data);
   } catch (err: unknown) {
@@ -77,11 +90,13 @@ export async function getRecipients(req: Request, res: Response) {
   try {
     const periode = getQuery(req.query.periode);
     const semesterPeriode = getQuery(req.query.semesterPeriode ?? req.query.semester_periode);
+    const nim = getQuery(req.query.nim);
     const client = createScopedSupabase(req.headers.authorization);
     const data = await scholarshipService.listScholarshipRecipients(
       periode,
       client,
       semesterPeriode,
+      nim,
     );
     res.json(data);
   } catch (err: unknown) {

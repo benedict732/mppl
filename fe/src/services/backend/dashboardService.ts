@@ -6,7 +6,7 @@ export const getBiroDashboardSummary = (periode?: string) =>
     periode ? `/dashboard/biro?periode=${encodeURIComponent(periode)}` : '/dashboard/biro',
   );
 
-export const getOrmawaDashboardSummary = (role: 'BEM' | 'BPM' | 'MPM', periode?: string) =>
+export const getOrmawaDashboardSummary = (role: 'BEM' | 'BPM' | 'MPM' | 'UKM', periode?: string) =>
   apiRequest<RingkasanOrmawaDashboard>(
     periode
       ? `/dashboard/ormawa/${role}?periode=${encodeURIComponent(periode)}`

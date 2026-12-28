@@ -5,7 +5,7 @@ type SupabaseClient = typeof supabase;
 
 export type { ActiveRole };
 
-export type OperationalRole = 'biro' | 'bem' | 'bpm' | 'mpm';
+export type OperationalRole = 'biro' | 'bem' | 'bpm' | 'mpm' | 'ukm';
 export type AccountStatus = 'pending' | 'aktif' | 'nonaktif';
 
 export interface UserProfile {

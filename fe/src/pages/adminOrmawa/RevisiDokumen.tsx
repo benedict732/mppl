@@ -53,15 +53,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
       return false;
     }
 
-    // Laporan hanya dapat direvisi oleh permintaan Biro, tidak melalui MPM.
-    if (item.dokumen === 'Laporan') {
-      return item.statusBiro === 'Revisi';
-    }
-
-    return (
-      item.statusBiro === 'Revisi' ||
-      (item.statusBiro === 'Belum Dikirim' && item.statusMPM === 'Revisi')
-    );
+    return item.statusBiro === 'Revisi';
   };
 
   const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
@@ -179,37 +171,33 @@ export const RevisiDokumenOrmawa: React.FC = () => {
       return;
     }
 
-    const revisiDariBiro = dokumenDipilih.statusBiro === 'Revisi';
-    const isLaporan = dokumenDipilih.dokumen === 'Laporan';
     const versiBaru = dokumenDipilih.versiAktif + 1;
-    const statusMPMBaru = isLaporan ? 'Tidak Diperlukan' : revisiDariBiro ? dokumenDipilih.statusMPM : 'Menunggu';
-    const statusBiroBaru = revisiDariBiro ? 'Menunggu' : 'Belum Dikirim';
+    const statusMPMBaru = dokumenDipilih.statusMPM;
+    const statusBiroBaru = 'Menunggu';
     const dokumenDiperbarui: DokumenItem = {
       ...dokumenDipilih,
-      jalurPengajuan: isLaporan || revisiDariBiro ? 'LANGSUNG_BIRO' : 'MELALUI_MPM',
+      jalurPengajuan: 'LANGSUNG_BIRO',
       statusMPM: statusMPMBaru,
       statusBiro: statusBiroBaru,
       tanggalPengajuan: new Date().toISOString(),
       fileUrl: uploadedFileName,
       versiAktif: versiBaru,
       // Catatan pemeriksaan versi lama tetap berada pada riwayat pemeriksaan;
-      // versi baru dimulai tanpa catatan MPM/Biro.
+      // versi baru dimulai tanpa catatan Biro.
       catatanMPM: undefined,
       catatanBiro: undefined,
       keteranganRevisi: keterangan.trim() || undefined,
       riwayatVersi: [...dokumenDipilih.riwayatVersi, {
         versi: versiBaru, tanggalKirim: new Date().toISOString(), namaFile: uploadedFileName,
         statusMPM: statusMPMBaru, statusBiro: statusBiroBaru,
-        catatanMPM: isLaporan || revisiDariBiro ? dokumenDipilih.catatanMPM : undefined,
+        catatanMPM: dokumenDipilih.catatanMPM,
       }],
     };
     try {
       await reviseActivityDocument(dokumenDiperbarui, selectedFile!);
       const semuaDokumen = await listActivityDocuments();
       setDaftarDokumen(semuaDokumen.filter((item) => item.pengirim.toLowerCase() === prefix));
-      alert(isLaporan || revisiDariBiro
-        ? `Dokumen berhasil dikirim langsung ke Biro sebagai versi ${versiBaru}.`
-        : `Dokumen berhasil dikirim kembali ke MPM sebagai versi ${versiBaru}.`);
+      alert(`Dokumen berhasil dikirim langsung ke Biro sebagai versi ${versiBaru}.`);
       navigate(`/${prefix}/proposal`);
     } catch (error) {
       console.error('Gagal menyimpan revisi:', error);
@@ -439,9 +427,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
 
                 <p className="text-[10px] text-gray-500 mt-1">
                   Asal revisi:{' '}
-                  <strong>
-                    {dokumenDipilih.statusBiro === 'Revisi' ? 'Biro' : 'MPM'}
-                  </strong>
+                  <strong>Biro</strong>
                 </p>
 
                 <div className="bg-amber-50/70 border border-amber-100 rounded-xl p-4 space-y-2">
@@ -450,9 +436,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
                   </p>
 
                   <p className="text-[11px] text-gray-700 leading-relaxed">
-                    {dokumenDipilih.statusBiro === 'Revisi'
-                      ? dokumenDipilih.catatanBiro || 'Belum ada catatan dari Biro.'
-                      : dokumenDipilih.catatanMPM || 'Belum ada catatan dari MPM.'}
+                    {dokumenDipilih.catatanBiro || 'Belum ada catatan dari Biro.'}
                   </p>
                 </div>
 

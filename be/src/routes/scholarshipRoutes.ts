@@ -2,6 +2,7 @@ import { Router } from 'express';
 import * as scholarshipController from '../controllers/scholarshipController';
 
 const router = Router();
+router.get('/lookup', scholarshipController.lookupStudent);
 router.get('/applicants', scholarshipController.getApplicants);
 router.post('/applicants', scholarshipController.upsertApplicant);
 router.patch('/applicants/:id', scholarshipController.editApplicant);

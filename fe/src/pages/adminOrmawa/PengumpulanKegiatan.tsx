@@ -50,16 +50,17 @@ export const PengumpulanKegiatan: React.FC = () => {
       ? 'BPM'
       : prefix === 'mpm'
         ? 'MPM'
-        : prefix === 'bem'
-          ? 'BEM'
+        : prefix === 'ukm'
+          ? 'UKM'
           : 'BEM';
-
   const namaOrmawa =
     rolePengirim === 'BEM'
       ? 'Badan Eksekutif Mahasiswa'
       : rolePengirim === 'BPM'
         ? 'Badan Perwakilan Mahasiswa'
-        : 'Majelis Perwakilan Mahasiswa';
+        : rolePengirim === 'UKM'
+          ? 'Unit Kegiatan Mahasiswa'
+          : 'Majelis Perwakilan Mahasiswa';
 
   const jenisDariURL = searchParams.get('jenis');
 
@@ -129,7 +130,6 @@ export const PengumpulanKegiatan: React.FC = () => {
       return;
     }
 
-    const isMPM = rolePengirim === 'MPM';
     const dokumenBaru: DokumenItem = {
       id: Date.now(),
       pengirim: rolePengirim,
@@ -141,9 +141,9 @@ export const PengumpulanKegiatan: React.FC = () => {
       waktuMulai: agendaTerpilih?.waktuMulai ?? waktuMulai,
       waktuSelesai: agendaTerpilih?.waktuSelesai ?? waktuSelesai,
       tanggalPengajuan: new Date().toISOString(),
-      jalurPengajuan: isLaporan || isMPM ? 'LANGSUNG_BIRO' : 'MELALUI_MPM',
-      statusMPM: isLaporan || isMPM ? 'Tidak Diperlukan' : 'Menunggu',
-      statusBiro: isLaporan || isMPM ? 'Menunggu' : 'Belum Dikirim',
+      jalurPengajuan: 'LANGSUNG_BIRO',
+      statusMPM: 'Tidak Diperlukan',
+      statusBiro: 'Menunggu',
       fileUrl: uploadedFileName,
       versiAktif: 1,
       riwayatVersi: [],

@@ -2,7 +2,7 @@ import { apiRequest, clearAccessToken, setAccessToken } from './apiClient';
 import { endSession, startSession, type ActiveRole } from '../../utils/authStorage';
 
 export type { ActiveRole };
-export type OperationalRole = 'biro' | 'bem' | 'bpm' | 'mpm';
+export type OperationalRole = 'biro' | 'bem' | 'bpm' | 'mpm' | 'ukm';
 export type AccountStatus = 'pending' | 'aktif' | 'nonaktif';
 
 export interface UserProfile {

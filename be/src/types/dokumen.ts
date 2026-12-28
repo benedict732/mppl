@@ -1,4 +1,4 @@
-export type RolePengirim = 'BEM' | 'BPM' | 'MPM';
+export type RolePengirim = 'BEM' | 'BPM' | 'MPM' | 'UKM';
 
 export type JalurPengajuan = 'MELALUI_MPM' | 'LANGSUNG_BIRO';
 

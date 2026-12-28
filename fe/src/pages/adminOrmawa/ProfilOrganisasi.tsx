@@ -26,7 +26,7 @@ const ProfilOrganisasi: React.FC = () => {
   useEffect(() => {
     let aktif = true;
     const muat = async () => {
-      if (role !== 'bem' && role !== 'bpm' && role !== 'mpm') { setLoading(false); return; }
+      if (role !== 'bem' && role !== 'bpm' && role !== 'mpm' && role !== 'ukm') { setLoading(false); return; }
       try {
         const profiles = await listOrganizationProfiles();
         if (aktif) setProfil(profiles.find((item) => item.pemilikRole === role) ?? null);
@@ -74,7 +74,7 @@ const ProfilOrganisasi: React.FC = () => {
     }
   };
 
-  if (role !== 'bem' && role !== 'bpm' && role !== 'mpm') {
+  if (role !== 'bem' && role !== 'bpm' && role !== 'mpm' && role !== 'ukm') {
     return (
       <div className="min-h-screen p-8 text-xs font-medium text-red-700">
         Sesi Ormawa tidak valid. Silakan masuk kembali.

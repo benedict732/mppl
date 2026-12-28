@@ -13,7 +13,7 @@ export const listManagedAnnouncements = () =>
 
 export async function uploadAnnouncementImage(
   file: File,
-  ownerRole: 'biro' | 'bem' | 'bpm' | 'mpm',
+ ownerRole: 'biro' | 'bem' | 'bpm' | 'mpm' | 'ukm',
 ): Promise<{ path: string; url: string }> {
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const path = `${ownerRole}/${crypto.randomUUID()}-${safeName}`;

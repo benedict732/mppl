@@ -54,7 +54,7 @@ const mapMemberToItem = (row: MemberRecord): AnggotaItem => ({
   fakultas: row.fakultas || '',
   prodi: row.prodi || '',
   jabatan: row.jabatan || 'Anggota',
-  ormawa: row.ormawa === 'BPM' || row.ormawa === 'MPM' ? row.ormawa : 'BEM',
+  ormawa: row.ormawa === 'BPM' || row.ormawa === 'MPM' || row.ormawa === 'UKM' ? row.ormawa : 'BEM',
   periode: row.periode || '2026/2027',
 });
 
@@ -91,6 +91,8 @@ export const DataAnggotaOrmawa: React.FC = () => {
     ? '/bpm'
     : location.pathname.startsWith('/bem')
     ? '/bem'
+    : location.pathname.startsWith('/ukm')
+    ? '/ukm'
     : '/ormawa';
 
   const role = location.pathname.startsWith('/bem')
@@ -99,10 +101,12 @@ export const DataAnggotaOrmawa: React.FC = () => {
     ? 'BPM'
     : location.pathname.startsWith('/mpm')
     ? 'MPM'
+    : location.pathname.startsWith('/ukm')
+    ? 'UKM'
     : 'ORMAWA';
 
   const roleStorage =
-    role === 'BEM' || role === 'BPM' || role === 'MPM' ? role : undefined;
+    role === 'BEM' || role === 'BPM' || role === 'MPM' || role === 'UKM' ? role : undefined;
 
   const [daftarAnggota, setDaftarAnggota] = useState<AnggotaItem[]>([]);
 
@@ -211,7 +215,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const targetOrmawa: 'BEM' | 'BPM' | 'MPM' = roleStorage || 'BEM';
+    const targetOrmawa: 'BEM' | 'BPM' | 'MPM' | 'UKM' = roleStorage || 'BEM';
     const nimBersih = newAnggota.nim.trim();
     const namaBersih = newAnggota.nama.trim();
     if (!nimBersih || !namaBersih) return;

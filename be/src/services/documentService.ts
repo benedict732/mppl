@@ -77,7 +77,9 @@ export async function listActivityDocuments(client: SupabaseClient = supabase): 
   ]);
   if (error) throw new Error(error.message);
   if (agendaError) throw new Error(agendaError.message);
-  const agendaByProposal = new Map((agendas ?? []).map((agenda: DbDocument) => [agenda.proposal_document_id, agenda.id]));
+  const agendaByProposal = new Map(
+    (agendas ?? []).map((agenda: DbDocument) => [agenda.proposal_document_id, agenda.id] as const),
+  );
   return Promise.all((data ?? []).map((row: DbDocument) => mapDocument({
     ...(row as DbDocument),
     agenda_id: (row as DbDocument).agenda_id ?? agendaByProposal.get((row as DbDocument).id) ?? null,
@@ -116,7 +118,7 @@ export async function listActivityAgendas(client: SupabaseClient = supabase): Pr
 
 export async function uploadActivityDocument(
   file: File,
-  ownerRole: 'bem' | 'bpm' | 'mpm',
+  ownerRole: 'bem' | 'bpm' | 'mpm' | 'ukm',
   documentId: string,
   client: SupabaseClient = supabase,
 ): Promise<string> {
@@ -191,7 +193,7 @@ async function uuidForLegacyId(legacyId: number, client: SupabaseClient = supaba
 
 export async function createProposalDocument(doc: DokumenItem, file: File, client: SupabaseClient = supabase): Promise<void> {
   const documentId = String(doc.id);
-  const path = await uploadActivityDocument(file, doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm', documentId, client);
+  const path = await uploadActivityDocument(file, doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm' | 'ukm', documentId, client);
   await createActivityDocument({
     legacy_id: doc.id, pengirim: doc.pengirim, kegiatan: doc.kegiatan, lokasi: doc.lokasi,
     tanggal_pelaksanaan: doc.tanggalPelaksanaan || null, waktu_mulai: doc.waktuMulai || null,
@@ -204,7 +206,7 @@ export async function createProposalDocument(doc: DokumenItem, file: File, clien
 
 export async function reviseActivityDocument(doc: DokumenItem, file: File, client: SupabaseClient = supabase): Promise<void> {
   const uuid = await uuidForLegacyId(doc.id, client);
-  const path = await uploadActivityDocument(file, doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm', `${doc.id}-v${doc.versiAktif}`, client);
+  const path = await uploadActivityDocument(file, doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm' | 'ukm', `${doc.id}-v${doc.versiAktif}`, client);
   const { error } = await client.from('activity_documents').update({
     file_path: path, versi_aktif: doc.versiAktif, tanggal_pengajuan: new Date().toISOString(),
     jalur_pengajuan: doc.jalurPengajuan, status_mpm: doc.statusMPM, status_biro: doc.statusBiro,
@@ -219,7 +221,7 @@ export async function reviseActivityDocument(doc: DokumenItem, file: File, clien
 export async function submitProposalOrReport(doc: DokumenItem, file: File, agendaId?: string, client: SupabaseClient = supabase): Promise<void> {
   if (doc.dokumen === 'Proposal') return createProposalDocument(doc, file, client);
   if (!agendaId) throw new Error('Agenda untuk laporan belum dipilih.');
-  const path = await uploadActivityDocument(file, doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm', String(doc.id), client);
+  const path = await uploadActivityDocument(file, doc.pengirim.toLowerCase() as 'bem' | 'bpm' | 'mpm' | 'ukm', String(doc.id), client);
   await submitActivityReport({ agendaId, legacyId: doc.id, kegiatan: doc.kegiatan, lokasi: doc.lokasi, tahunAkademik: doc.tahunAkademik, filePath: path, catatanTambahan: doc.catatanTambahan }, client);
 }
 

@@ -5,7 +5,7 @@ import { getParam, getQuery } from '../utils/params';
 
 export async function getOrmawaStructure(req: Request, res: Response) {
   try {
-    const ormawa = getParam(req.params.ormawa).toUpperCase() as 'BEM' | 'BPM' | 'MPM';
+   const ormawa = getParam(req.params.ormawa).toUpperCase() as 'BEM' | 'BPM' | 'MPM' | 'UKM';
     const periode = getQuery(req.query.periode) ?? '';
     const client = createScopedSupabase(req.headers.authorization);
     const items = await structureService.getOrganizationStructure(ormawa, periode, client);
@@ -17,7 +17,7 @@ export async function getOrmawaStructure(req: Request, res: Response) {
 
 export async function saveOrmawaStructure(req: Request, res: Response) {
   try {
-    const ormawa = getParam(req.params.ormawa).toUpperCase() as 'BEM' | 'BPM' | 'MPM';
+   const ormawa = getParam(req.params.ormawa).toUpperCase() as 'BEM' | 'BPM' | 'MPM' | 'UKM';
     const { periode, items } = req.body;
     const client = createScopedSupabase(req.headers.authorization);
     await structureService.saveOrganizationStructure(ormawa, periode, items, client);

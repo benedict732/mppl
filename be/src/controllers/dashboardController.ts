@@ -17,14 +17,14 @@ export async function getBiroSummary(req: Request, res: Response) {
 export async function getOrmawaSummary(req: Request, res: Response) {
   try {
     const roleRaw = getParam(req.params.role).toUpperCase();
-    if (!['BEM', 'BPM', 'MPM'].includes(roleRaw)) {
-      res.status(400).json({ message: 'Role Ormawa harus BEM, BPM, atau MPM.' });
+    if (!['BEM', 'BPM', 'MPM', 'UKM'].includes(roleRaw)) {
+  res.status(400).json({ message: 'Role Ormawa harus BEM, BPM, MPM, atau UKM.' });
       return;
     }
     const periode = getQuery(req.query.periode);
     const client = createScopedSupabase(req.headers.authorization);
     const data = await dashboardService.getOrmawaDashboardSummary(
-      roleRaw as 'BEM' | 'BPM' | 'MPM',
+    roleRaw as 'BEM' | 'BPM' | 'MPM' | 'UKM',
       periode,
       client,
     );

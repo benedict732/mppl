@@ -1,9 +1,33 @@
-import { ambilSemuaDokumen, ambilSemuaAgenda } from './dokumenStorage';
-import { ambilSemuaAnggota, type RoleOrmawaAnggota } from './anggotaStorage';
 import type { AgendaKegiatan, DokumenItem } from '../types/dokumen';
 
 const PERIODE_DEFAULT = '2026/2027';
-const NIM_DUMMY = new Set(['22041001', '23021005', '23051007', '21011012']);
+
+const BULAN_ID: Record<string, number> = {
+  januari: 0,
+  jan: 0,
+  februari: 1,
+  feb: 1,
+  maret: 2,
+  mar: 2,
+  april: 3,
+  apr: 3,
+  mei: 4,
+  juni: 5,
+  jun: 5,
+  juli: 6,
+  jul: 6,
+  agustus: 7,
+  agu: 7,
+  agt: 7,
+  september: 8,
+  sep: 8,
+  oktober: 9,
+  okt: 9,
+  november: 10,
+  nov: 10,
+  desember: 11,
+  des: 11,
+};
 
 const normalisasiPeriode = (nilai?: string): string => {
   const bersih = String(nilai || '').trim();
@@ -15,11 +39,30 @@ const normalisasiPeriode = (nilai?: string): string => {
   return bersih;
 };
 
+const parseTanggalMs = (nilai?: string): number => {
+  const bersih = String(nilai || '').trim();
+  if (!bersih) return 0;
+  const matchId = bersih.match(/^(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})$/);
+  if (matchId) {
+    const hari = matchId[1];
+    const namaBulan = matchId[2];
+    const tahun = matchId[3];
+    if (hari && namaBulan && tahun) {
+      const bulan = BULAN_ID[namaBulan.toLowerCase()];
+      if (bulan !== undefined) {
+        return new Date(Number(tahun), bulan, Number(hari)).getTime();
+      }
+    }
+  }
+  const parsed = Date.parse(bersih);
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
 const nimUnik = (items: { nim: string }[]): number =>
   new Set(
     items
       .map((item) => String(item.nim || '').trim())
-      .filter((nim) => nim && !NIM_DUMMY.has(nim)),
+      .filter((nim) => nim !== ''),
   ).size;
 
 const cocokProgram = (nama: string, program: 'KIP Kuliah' | 'VDMI' | 'Kebanksentralan'): boolean => {
@@ -80,7 +123,9 @@ export const ambilRingkasanBiroDashboard = (
     proposalDisetujui: hitungDokumen('Proposal', 'Disetujui'),
     laporanMenunggu: hitungDokumen('Laporan', 'Menunggu'),
     laporanDisetujui: hitungDokumen('Laporan', 'Disetujui'),
-    dokumenTerbaru: [...dokumen].sort((a, b) => b.tanggalPengajuan.localeCompare(a.tanggalPengajuan)).slice(0, 6),
+    dokumenTerbaru: [...dokumen]
+      .sort((a, b) => parseTanggalMs(b.tanggalPengajuan) - parseTanggalMs(a.tanggalPengajuan))
+      .slice(0, 6),
   };
 };
 
@@ -96,31 +141,3 @@ export interface RingkasanOrmawaDashboard {
   dokumenRevisi: number;
   dokumenDitolak: number;
 }
-
-export const ambilRingkasanOrmawaDashboard = (
-  role: RoleOrmawaAnggota,
-  tahunAkademik: string,
-): RingkasanOrmawaDashboard => {
-  const periodeTarget = normalisasiPeriode(tahunAkademik);
-  const anggota = ambilSemuaAnggota().filter(
-    (item) => item.ormawa === role && normalisasiPeriode(item.periode) === periodeTarget,
-  );
-  const dokumen = ambilSemuaDokumen().filter(
-    (item) => item.pengirim === role && normalisasiPeriode(item.tahunAkademik) === periodeTarget,
-  );
-  const agenda = ambilSemuaAgenda().filter(
-    (item) => item.pengirim === role && normalisasiPeriode(item.tahunAkademik) === periodeTarget,
-  );
-  return {
-    totalAnggota: anggota.length,
-    anggotaAktif: anggota.filter((item) => item.status === 'AKTIF').length,
-    anggotaTidakAktif: anggota.filter((item) => item.status === 'TIDAK AKTIF').length,
-    totalAgenda: agenda.length,
-    kegiatanSelesai: agenda.filter((item) => item.statusKegiatan === 'Selesai').length,
-    totalProposalLaporan: dokumen.length,
-    dokumenDisetujui: dokumen.filter((item) => item.statusBiro === 'Disetujui').length,
-    dokumenMenunggu: dokumen.filter((item) => item.statusBiro === 'Menunggu').length,
-    dokumenRevisi: dokumen.filter((item) => item.statusBiro === 'Revisi').length,
-    dokumenDitolak: dokumen.filter((item) => item.statusBiro === 'Ditolak').length,
-  };
-};

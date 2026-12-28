@@ -16,7 +16,7 @@ export interface StructureItem {
 }
 
 export async function getOrganizationStructure(
-  ormawa: 'BEM' | 'BPM' | 'MPM',
+  ormawa: 'BEM' | 'BPM' | 'MPM' | 'UKM',
   periode: string,
   client: SupabaseClient = supabase,
 ): Promise<StructureItem[]> {
@@ -27,7 +27,7 @@ export async function getOrganizationStructure(
 }
 
 export async function saveOrganizationStructure(
-  ormawa: 'BEM' | 'BPM' | 'MPM',
+  ormawa: 'BEM' | 'BPM' | 'MPM' | 'UKM',
   periode: string,
   items: StructureItem[],
   client: SupabaseClient = supabase,

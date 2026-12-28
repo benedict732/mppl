@@ -15,6 +15,7 @@ export const NAMA_ORMAWA: Record<RoleOrmawa, string> = {
   bem: 'BEM',
   bpm: 'BPM',
   mpm: 'MPM',
+  ukm: 'UKM',
 };
 
 export const DAFTAR_BEASISWA_PENGUMUMAN = [
@@ -35,6 +36,7 @@ const namaPenerbit = (role: ActiveRole): string => {
     case 'bem': return 'BEM';
     case 'bpm': return 'BPM';
     case 'mpm': return 'MPM';
+    case 'ukm': return 'UKM';
     default: return 'Pengguna';
   }
 };
@@ -108,6 +110,7 @@ const validasiLengkap = (item: {
   tanggalSelesaiPendaftaran?: string;
   persyaratan?: string[];
   tanggalKegiatan?: string;
+  tanggalSelesaiKegiatan?: string;
   waktuMulai?: string;
   waktuSelesai?: string;
   lokasi?: string;
@@ -132,16 +135,43 @@ const validasiLengkap = (item: {
     if (!item.persyaratan?.some((syarat) => syarat.trim())) {
       throw new Error('Persyaratan beasiswa wajib diisi.');
     }
-  } else {
+  } else if (item.kategori === 'Kegiatan Ormawa') {
     if (!item.namaOrmawa?.trim()) throw new Error('Nama Ormawa wajib ditentukan.');
-    if (!item.tanggalKegiatan) throw new Error('Tanggal kegiatan wajib diisi.');
+    if (!item.tanggalKegiatan || !item.tanggalSelesaiKegiatan) {
+      throw new Error('Tanggal mulai dan tanggal berakhir kegiatan wajib diisi.');
+    }
+    if (item.tanggalSelesaiKegiatan < item.tanggalKegiatan) {
+      throw new Error('Tanggal berakhir kegiatan tidak boleh sebelum tanggal mulai.');
+    }
     if (!item.waktuMulai?.trim() || !item.waktuSelesai?.trim()) {
       throw new Error('Waktu mulai dan waktu selesai kegiatan wajib diisi.');
     }
-    if (item.waktuSelesai <= item.waktuMulai) {
+    if (
+      item.tanggalSelesaiKegiatan === item.tanggalKegiatan &&
+      item.waktuSelesai <= item.waktuMulai
+    ) {
       throw new Error('Waktu selesai harus setelah waktu mulai.');
     }
     if (!item.lokasi?.trim()) throw new Error('Lokasi kegiatan wajib diisi.');
+  } else if (item.kategori === 'Umum') {
+    const tglMulai = item.tanggalKegiatan?.trim() || '';
+    const tglSelesai = item.tanggalSelesaiKegiatan?.trim() || '';
+    const wktMulai = item.waktuMulai?.trim() || '';
+    const wktSelesai = item.waktuSelesai?.trim() || '';
+
+    if (tglSelesai && !tglMulai) {
+      throw new Error('Tanggal mulai wajib diisi jika tanggal berakhir diisi.');
+    }
+    if (tglMulai && tglSelesai && tglSelesai < tglMulai) {
+      throw new Error('Tanggal berakhir tidak boleh sebelum tanggal mulai.');
+    }
+    if (wktSelesai && !wktMulai) {
+      throw new Error('Waktu mulai wajib diisi jika waktu selesai diisi.');
+    }
+    const lintasHari = Boolean(tglMulai && tglSelesai && tglSelesai > tglMulai);
+    if (wktMulai && wktSelesai && !lintasHari && wktSelesai <= wktMulai) {
+      throw new Error('Waktu selesai harus setelah waktu mulai.');
+    }
   }
 
   if (item.tautanInformasi?.trim()) validasiUrl(item.tautanInformasi, 'Tautan informasi');
@@ -170,12 +200,15 @@ export const buatPengumuman = (input: BuatPengumumanInput): PengumumanItem => {
     throw new Error('Akun Ormawa hanya dapat menerbitkan pengumuman Kegiatan Ormawa.');
   }
   const pemilikOrmawa: RoleOrmawa | undefined =
-    role === 'bem' || role === 'bpm' || role === 'mpm' ? role : undefined;
+   role === 'bem' || role === 'bpm' || role === 'mpm' || role === 'ukm' ? role : undefined;
   const namaOrmawaOtomatis =
     role === 'bem' ? NAMA_ORMAWA.bem
       : role === 'bpm' ? NAMA_ORMAWA.bpm
         : role === 'mpm' ? NAMA_ORMAWA.mpm
-          : input.namaOrmawa;
+          : role === 'ukm' ? NAMA_ORMAWA.ukm
+            : input.kategori === 'Kegiatan Ormawa'
+            ? input.namaOrmawa
+            : undefined;
   const inputAman: BuatPengumumanInput = {
     ...input,
     namaOrmawa: namaOrmawaOtomatis,
@@ -212,7 +245,9 @@ export const perbaruiPengumuman = (id: string, perubahan: PerbaruiPengumumanInpu
     ...lama,
     ...perubahan,
     namaOrmawa: role === 'biro'
-      ? (perubahan.namaOrmawa ?? lama.namaOrmawa)
+      ? (perubahan.kategori && perubahan.kategori !== 'Kegiatan Ormawa'
+        ? undefined
+        : (perubahan.namaOrmawa ?? lama.namaOrmawa))
       : NAMA_ORMAWA[role as RoleOrmawa],
     id: lama.id,
     penerbitRole: lama.penerbitRole,
@@ -236,4 +271,4 @@ export const hapusPengumuman = (id: string): void => {
   simpanSemua(items.filter((item) => item.id !== id));
 };
 
-export const KATEGORI_PENGUMUMAN: readonly KategoriPengumuman[] = ['Beasiswa', 'Kegiatan Ormawa'];
+export const KATEGORI_PENGUMUMAN: readonly KategoriPengumuman[] = ['Beasiswa', 'Kegiatan Ormawa', 'Umum'];
