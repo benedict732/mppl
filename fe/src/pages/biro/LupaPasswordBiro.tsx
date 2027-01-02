@@ -600,7 +600,7 @@ export const LupaPasswordBiro: React.FC = () => {
                       htmlFor="email-reset-biro"
                       className="block text-xs font-bold text-slate-700 mb-1.5"
                     >
-                      Email Institusi Terdaftar
+                      Email
                     </label>
                     <div className="relative">
                       <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />

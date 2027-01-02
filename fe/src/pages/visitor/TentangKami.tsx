@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Layers,
   Megaphone,
+  Palette,
   PenTool,
   Rocket,
   Search,
@@ -73,6 +74,7 @@ const TIM_PENGEMBANG: AnggotaPengembang[] = [
     instagramUrl: 'https://www.instagram.com/ericksugianto__/',
     instagramHandle: '@ericksugianto__',
     badges: [
+      { label: 'Designer', ikon: Palette },
       { label: 'Frontend', ikon: Code2 },
       { label: 'Backend', ikon: Database },
     ],
