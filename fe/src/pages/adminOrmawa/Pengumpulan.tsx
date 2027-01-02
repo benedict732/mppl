@@ -1,5 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  ambilStatePeriodeModul,
+  berlanggananUpdatePeriode,
+  fetchPeriodeDariServer,
+  gabungDanUrutkanTahunPeriode,
+} from '../../utils/periodeStorage';
 
 interface PengumpulanData {
   id: number;
@@ -13,25 +19,45 @@ interface PengumpulanData {
   verifikator?: string;
 }
 
-const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
-
 export const Pengumpulan: React.FC = () => {
   const navigate = useNavigate();
-  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
-  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
+  const userPickedPeriodeRef = useRef(false);
+  const periodeAwal = useMemo(() => ambilStatePeriodeModul('ormawa'), []);
+  const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(periodeAwal.daftar);
+  const [tahunAkademik, setTahunAkademik] = useState(periodeAwal.aktif);
+
+  const terapkanPeriodeDariCache = useCallback(() => {
+    const { daftar, aktif } = ambilStatePeriodeModul('ormawa');
+    setDaftarPeriodeMaster(daftar);
+    setTahunAkademik((prev) => {
+      if (userPickedPeriodeRef.current && prev && daftar.includes(prev)) {
+        return prev;
+      }
+      userPickedPeriodeRef.current = false;
+      return aktif;
+    });
+  }, []);
+
+  useEffect(() => {
+    void fetchPeriodeDariServer('ormawa')
+      .then(() => terapkanPeriodeDariCache())
+      .catch((err) => console.error('Gagal memuat periode pengumpulan:', err));
+
+    const refreshPeriode = () => {
+      void fetchPeriodeDariServer('ormawa')
+        .then(() => terapkanPeriodeDariCache())
+        .catch(() => {});
+    };
+
+    const berhentiUpdatePeriode = berlanggananUpdatePeriode(terapkanPeriodeDariCache);
+    window.addEventListener('focus', refreshPeriode);
+    window.addEventListener('storage', refreshPeriode);
+    return () => {
+      berhentiUpdatePeriode();
+      window.removeEventListener('focus', refreshPeriode);
+      window.removeEventListener('storage', refreshPeriode);
+    };
+  }, [terapkanPeriodeDariCache]);
 
   const handleLogout = () => {
     localStorage.removeItem('ormawaToken');
@@ -120,6 +146,15 @@ export const Pengumpulan: React.FC = () => {
     setShowUploadModal(false);
     setNewFormData({ namaDokumen: '', kategori: 'Proposal', fileNama: '', keterangan: '' });
   };
+
+  const pilihanTahunAkademik = useMemo(
+    () =>
+      gabungDanUrutkanTahunPeriode(
+        daftarPeriodeMaster,
+        daftarPengumpulan.map((item) => item.tahunAkademik)
+      ),
+    [daftarPeriodeMaster, daftarPengumpulan]
+  );
 
   const pengumpulanPeriode = daftarPengumpulan.filter(
     (item) => (item.tahunAkademik || '').replace(/\s/g, '') === tahunAkademik
@@ -271,7 +306,10 @@ export const Pengumpulan: React.FC = () => {
               <div className="flex items-center gap-3">
                 <select
                   value={tahunAkademik}
-                  onChange={(e) => setTahunAkademik(e.target.value)}
+                  onChange={(e) => {
+                    userPickedPeriodeRef.current = true;
+                    setTahunAkademik(e.target.value);
+                  }}
                   className="px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 shadow-sm outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
                   {pilihanTahunAkademik.map((tahun) => (

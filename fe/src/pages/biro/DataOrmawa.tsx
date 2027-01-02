@@ -3,22 +3,28 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
-  Search,
-  SlidersHorizontal,
+  AlertTriangle,
+  Building2,
   Calendar,
-  Upload,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   FileText,
-  UserPlus,
-  UserPen,
-  X,
-  ChevronDown,
-  AlertTriangle,
+  Network,
+  RefreshCw,
+  RotateCcw,
+  Search,
   SquarePen,
   Trash2,
-  Network,
-  CheckCircle2,
+  Upload,
+  UserPen,
+  UserPlus,
+  UserX,
+  Users,
+  X,
 } from 'lucide-react';
 import { SidebarBiro } from './components/SidebarBiro';
 import {
@@ -33,8 +39,10 @@ import {
   type MemberRecord,
 } from '../../services/backend/memberService';
 import {
-  EVENT_PERIODE_UPDATED,
+  ambilDaftarTahunPeriode,
   ambilPeriodeAktif,
+  berlanggananUpdatePeriode,
+  fetchPeriodeDariServer,
   normalisasiTahunPeriode,
 } from '../../utils/periodeStorage';
 
@@ -177,19 +185,29 @@ const prodiMapping: Record<string, string[]> = {
 
 const semuaProdiTersedia = Array.from(new Set(Object.values(prodiMapping).flat()));
 
-const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
+const ambilStatePeriodeBiro = (): { daftar: string[]; aktif: string } => {
+  const daftar = ambilDaftarTahunPeriode('biro');
+  const aktifServer = ambilPeriodeAktif('biro');
+  const aktif = daftar.includes(aktifServer)
+    ? aktifServer
+    : daftar[0] ?? aktifServer ?? '';
+  return { daftar, aktif };
+};
 
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
+const buatDaftarNomorHalaman = (
+  totalHalaman: number,
+  halamanAman: number
+): (number | '...')[] => {
+  if (totalHalaman <= 5) {
+    return Array.from({ length: totalHalaman }, (_, idx) => idx + 1);
   }
-  return hasil;
+  if (halamanAman <= 3) {
+    return [1, 2, 3, 4, '...', totalHalaman];
+  }
+  if (halamanAman >= totalHalaman - 2) {
+    return [1, '...', totalHalaman - 3, totalHalaman - 2, totalHalaman - 1, totalHalaman];
+  }
+  return [1, '...', halamanAman - 1, halamanAman, halamanAman + 1, '...', totalHalaman];
 };
 
 const normalisasiOrmawa = (ormawa?: string): OrmawaType => {
@@ -224,7 +242,9 @@ const mapMemberToBiroItem = (row: MemberRecord): AnggotaOrmawa => {
     prodi: row.prodi || '',
     jabatan: row.jabatan || 'Anggota',
     ormawa: normalisasiOrmawa(row.ormawa),
-    periode: normalisasiTahunPeriode(row.periode || '2026/2027'),
+    periode: row.periode
+      ? normalisasiTahunPeriode(row.periode)
+      : ambilPeriodeAktif('biro'),
   };
 };
 
@@ -328,14 +348,22 @@ const filterKosong = {
   statusKeanggotaan: '',
 };
 
-const inputFieldClass =
-  'w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 transition-colors';
+const badgeOrmawaClass = (ormawa: string): string =>
+  ormawa === 'UKM'
+    ? 'border-[#0B1E36]/30 bg-[#0B1E36]/[0.06] text-[#0B1E36]'
+    : 'border-slate-300 bg-slate-50 text-[#0B1E36]';
 
-const selectFieldClass =
-  'w-full appearance-none pl-3 pr-8 py-2 bg-white border border-slate-300 rounded-md text-xs font-medium text-slate-900 outline-none focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer transition-colors disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed';
+const filterLabelClass =
+  'mb-1.5 block text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500';
 
-const cardClass =
-  'bg-white rounded-lg border border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_3px_8px_-2px_rgba(15,23,42,0.05)]';
+const selectFilterClass =
+  'w-full h-10 appearance-none rounded-[2px] border border-slate-300 bg-white pl-3.5 pr-9 text-xs font-medium text-slate-800 outline-none transition-all duration-150 hover:border-[#0B1E36] hover:shadow-[0_2px_8px_rgba(11,30,54,0.08)] focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/15 cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:shadow-none disabled:cursor-not-allowed';
+
+const inputModalClass =
+  'w-full h-10 px-3.5 bg-white border border-slate-300 rounded-[2px] text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all duration-150 hover:border-[#0B1E36] focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/15';
+
+const selectModalClass =
+  'w-full h-10 appearance-none pl-3.5 pr-9 bg-white border border-slate-300 rounded-[2px] text-xs font-medium text-slate-900 outline-none transition-all duration-150 hover:border-[#0B1E36] focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/15 cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:cursor-not-allowed';
 
 type JsPdfWithAutoTable = jsPDF & {
   lastAutoTable?: { finalY: number };
@@ -384,21 +412,20 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const downloadMenuRef = useRef<HTMLDivElement | null>(null);
   const isBatchBusyRef = useRef(false);
+  const userPickedPeriodeRef = useRef(false);
+
+  const periodeAwal = useMemo(() => ambilStatePeriodeBiro(), []);
 
   const [search, setSearch] = useState('');
-  const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(() =>
-    buatPeriodeDasarTahunAkademik()
+  const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(
+    periodeAwal.daftar
   );
-  const [periode, setPeriode] = useState<string>(() => {
-    const dasar = buatPeriodeDasarTahunAkademik();
-    const aktif = ambilPeriodeAktif();
-    return dasar.includes(aktif) ? aktif : dasar[0];
-  });
+  const [periode, setPeriode] = useState<string>(periodeAwal.aktif);
   const [selectedOrmawaTab, setSelectedOrmawaTab] = useState<string>('Semua');
   const [currentPage, setCurrentPage] = useState(1);
 
   const [activeModal, setActiveModal] = useState<
-    'tambah' | 'edit' | 'filter' | 'hapus' | 'exportPdf' | 'exportExcel' | null
+    'tambah' | 'edit' | 'hapus' | 'exportPdf' | 'exportExcel' | null
   >(null);
   const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState(false);
   const [tabTambah, setTabTambah] = useState<TabTambahAnggota>('manual');
@@ -406,6 +433,8 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
   const [pesanSukses, setPesanSukses] = useState('');
   const [errorMuat, setErrorMuat] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [manualError, setManualError] = useState('');
@@ -413,26 +442,18 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
   // State tab Unggah Excel
   const [uploadOrmawa, setUploadOrmawa] = useState<OrmawaType | ''>('');
-  const [uploadPeriode, setUploadPeriode] = useState<string>(() => {
-    const dasar = buatPeriodeDasarTahunAkademik();
-    const aktif = ambilPeriodeAktif();
-    return dasar.includes(aktif) ? aktif : dasar[0];
-  });
+  const [uploadPeriode, setUploadPeriode] = useState<string>(periodeAwal.aktif);
   const [uploadFileName, setUploadFileName] = useState('');
   const [parsedUploadRows, setParsedUploadRows] = useState<ParsedExcelRow[]>([]);
   const [uploadError, setUploadError] = useState('');
 
   // State modal pilihan Unduh PDF & Unduh Excel
-  const [exportFilter, setExportFilter] = useState<ExportFilterState>(() => {
-    const dasar = buatPeriodeDasarTahunAkademik();
-    const aktif = ambilPeriodeAktif();
-    return {
-      ormawa: '',
-      periode: dasar.includes(aktif) ? aktif : dasar[0],
-      fakultas: '',
-      prodi: '',
-      statusKeanggotaan: '',
-    };
+  const [exportFilter, setExportFilter] = useState<ExportFilterState>({
+    ormawa: '',
+    periode: periodeAwal.aktif,
+    fakultas: '',
+    prodi: '',
+    statusKeanggotaan: '',
   });
 
   const [formData, setFormData] = useState({
@@ -444,55 +465,95 @@ export const DataAnggotaOrmawa: React.FC = () => {
     ormawa: 'BEM',
     statusKeanggotaan: 'AKTIF',
     jabatan: 'Anggota',
-    periode: buatPeriodeDasarTahunAkademik()[0],
+    periode: periodeAwal.aktif,
   });
 
   const [filterState, setFilterState] = useState(filterKosong);
   const [dataAnggota, setDataAnggota] = useState<AnggotaOrmawa[]>([]);
 
-  const muatAnggota = useCallback(async () => {
-    try {
-      const rows = await listMembers();
-      setErrorMuat('');
-      setDataAnggota(rows.map(mapMemberToBiroItem));
-    } catch (error) {
-      console.error('Gagal memuat data anggota ormawa:', error);
-      setErrorMuat(
-        error instanceof Error ? error.message : 'Gagal memuat data anggota ormawa.'
-      );
-    }
+  const terapkanPeriodeDariCache = useCallback(() => {
+    const { daftar, aktif } = ambilStatePeriodeBiro();
+    setDaftarPeriodeMaster(daftar);
+    setPeriode((prev) => {
+      if (userPickedPeriodeRef.current && prev && daftar.includes(prev)) {
+        return prev;
+      }
+      userPickedPeriodeRef.current = false;
+      return aktif;
+    });
+    setUploadPeriode((prev) => (prev && daftar.includes(prev) ? prev : aktif));
+    setFormData((prev) =>
+      prev.periode && daftar.includes(prev.periode)
+        ? prev
+        : { ...prev, periode: aktif }
+    );
   }, []);
 
-  useEffect(() => {
-    const muatPeriode = () => {
-      const opsiBaru = buatPeriodeDasarTahunAkademik();
-      setDaftarPeriodeMaster(opsiBaru);
-      setPeriode((prev) => {
-        if (opsiBaru.includes(prev)) return prev;
-        const aktif = ambilPeriodeAktif();
-        return opsiBaru.includes(aktif) ? aktif : opsiBaru[0];
-      });
-    };
+  const muatAnggota = useCallback(
+    async (mode: 'initial' | 'refresh' = 'refresh') => {
+      if (mode === 'initial') {
+        setIsLoading(true);
+      } else {
+        setIsRefreshing(true);
+      }
 
-    void muatAnggota();
-    muatPeriode();
+      try {
+        const [hasilPeriode, hasilAnggota] = await Promise.allSettled([
+          fetchPeriodeDariServer('biro'),
+          listMembers(),
+        ]);
+
+        if (hasilPeriode.status === 'rejected') {
+          console.error(
+            'Gagal memuat daftar periode akademik:',
+            hasilPeriode.reason
+          );
+        }
+        terapkanPeriodeDariCache();
+
+        if (hasilAnggota.status === 'fulfilled') {
+          setErrorMuat('');
+          setDataAnggota(hasilAnggota.value.map(mapMemberToBiroItem));
+        } else {
+          throw hasilAnggota.reason;
+        }
+      } catch (error) {
+        console.error('Gagal memuat data anggota ormawa:', error);
+        setErrorMuat(
+          error instanceof Error
+            ? error.message
+            : 'Gagal memuat data anggota ormawa.'
+        );
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [terapkanPeriodeDariCache]
+  );
+
+  useEffect(() => {
+    void muatAnggota('initial');
 
     const refreshAnggota = () => {
       if (isBatchBusyRef.current) return;
-      void muatAnggota();
+      void muatAnggota('refresh');
     };
 
+    const berhentiUpdatePeriode = berlanggananUpdatePeriode(() => {
+      terapkanPeriodeDariCache();
+    });
+
     window.addEventListener(EVENT_ANGGOTA_UPDATED, refreshAnggota);
-    window.addEventListener(EVENT_PERIODE_UPDATED, muatPeriode);
     window.addEventListener('focus', refreshAnggota);
-    window.addEventListener('storage', muatPeriode);
+    window.addEventListener('storage', terapkanPeriodeDariCache);
     return () => {
+      berhentiUpdatePeriode();
       window.removeEventListener(EVENT_ANGGOTA_UPDATED, refreshAnggota);
-      window.removeEventListener(EVENT_PERIODE_UPDATED, muatPeriode);
       window.removeEventListener('focus', refreshAnggota);
-      window.removeEventListener('storage', muatPeriode);
+      window.removeEventListener('storage', terapkanPeriodeDariCache);
     };
-  }, [muatAnggota]);
+  }, [muatAnggota, terapkanPeriodeDariCache]);
 
   useEffect(() => {
     if (!isDownloadMenuOpen) return;
@@ -520,35 +581,62 @@ export const DataAnggotaOrmawa: React.FC = () => {
     };
   }, [isDownloadMenuOpen]);
 
+  useEffect(() => {
+    if (!activeModal) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting && !isExportingPdf) {
+        setActiveModal(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [activeModal, isSubmitting, isExportingPdf]);
+
   const opsiPeriodeTersedia = useMemo(
     () =>
       Array.from(
         new Set(
-          [
-            ...buatPeriodeDasarTahunAkademik(),
-            ...daftarPeriodeMaster,
-            periode,
-            uploadPeriode,
-            exportFilter.periode,
-            formData.periode,
-            ...dataAnggota.map((item) => normalisasiTahunPeriode(item.periode)),
-          ].filter((p) => p && p !== '2024/2025' && p !== '2025/2026')
+          daftarPeriodeMaster
+            .map((p) => normalisasiTahunPeriode(p))
+            .filter(Boolean)
         )
       ),
-    [
-      daftarPeriodeMaster,
-      periode,
-      uploadPeriode,
-      exportFilter.periode,
-      formData.periode,
-      dataAnggota,
-    ]
+    [daftarPeriodeMaster]
   );
+
+  const opsiPeriodeEdit = useMemo(() => {
+    const nilaiSaatIni = formData.periode
+      ? normalisasiTahunPeriode(formData.periode)
+      : '';
+    if (nilaiSaatIni && !opsiPeriodeTersedia.includes(nilaiSaatIni)) {
+      return [nilaiSaatIni, ...opsiPeriodeTersedia];
+    }
+    return opsiPeriodeTersedia;
+  }, [formData.periode, opsiPeriodeTersedia]);
 
   const resetFileInput = () => {
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+  };
+
+  const pilihOrmawaTab = (tab: string) => {
+    setSelectedOrmawaTab(tab);
+    setFilterState((prev) => ({
+      ...prev,
+      ormawa: tab === 'Semua' ? '' : tab,
+    }));
+    setCurrentPage(1);
+  };
+
+  const toggleStatusFilter = (status: 'AKTIF' | 'TIDAK AKTIF') => {
+    setFilterState((prev) => ({
+      ...prev,
+      statusKeanggotaan: prev.statusKeanggotaan === status ? '' : status,
+    }));
+    setCurrentPage(1);
   };
 
   const handleOpenEdit = (item: AnggotaOrmawa) => {
@@ -570,7 +658,11 @@ export const DataAnggotaOrmawa: React.FC = () => {
       ormawa: item.ormawa,
       statusKeanggotaan: item.statusKeanggotaan,
       jabatan: item.jabatan,
-      periode: normalisasiTahunPeriode(item.periode || periode),
+      periode: item.periode
+        ? normalisasiTahunPeriode(item.periode)
+        : periode
+        ? normalisasiTahunPeriode(periode)
+        : '',
     });
     setActiveModal('edit');
   };
@@ -620,7 +712,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
     setExportFilter({
       ormawa: ormawaAwal,
-      periode: normalisasiTahunPeriode(periode),
+      periode: periode ? normalisasiTahunPeriode(periode) : '',
       fakultas: filterState.fakultas,
       prodi: filterState.prodi,
       statusKeanggotaan: statusAwal,
@@ -634,6 +726,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
   };
 
   const handleResetFilter = () => {
+    setSearch('');
     setFilterState(filterKosong);
     setSelectedOrmawaTab('Semua');
     setCurrentPage(1);
@@ -795,7 +888,8 @@ export const DataAnggotaOrmawa: React.FC = () => {
   };
 
   const evaluasiUploadRows: EvaluatedExcelRow[] = useMemo(() => {
-    const periodeKey = normalisasiTahunPeriode(uploadPeriode || periode);
+    const periodeRaw = uploadPeriode || periode;
+    const periodeKey = periodeRaw ? normalisasiTahunPeriode(periodeRaw) : '';
     const ormawaKey = uploadOrmawa;
 
     // Mengikuti constraint database: UNIQUE (nim, ormawa, periode)
@@ -883,7 +977,16 @@ export const DataAnggotaOrmawa: React.FC = () => {
       return;
     }
 
-    const periodeDipilih = normalisasiTahunPeriode(uploadPeriode || periode);
+    const periodeDipilih = uploadPeriode
+      ? normalisasiTahunPeriode(uploadPeriode)
+      : periode
+      ? normalisasiTahunPeriode(periode)
+      : '';
+    if (!periodeDipilih) {
+      setUploadError('Pilih periode kepengurusan terlebih dahulu.');
+      return;
+    }
+
     setIsSubmitting(true);
     isBatchBusyRef.current = true;
 
@@ -940,6 +1043,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
         );
       }
 
+      userPickedPeriodeRef.current = true;
       setPeriode(periodeDipilih);
       setSelectedOrmawaTab(uploadOrmawa);
       setFilterState((prev) => ({ ...prev, ormawa: uploadOrmawa }));
@@ -959,7 +1063,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
       );
     } finally {
       isBatchBusyRef.current = false;
-      await muatAnggota();
+      await muatAnggota('refresh');
       setIsSubmitting(false);
     }
   };
@@ -975,7 +1079,13 @@ export const DataAnggotaOrmawa: React.FC = () => {
     }
 
     const ormawaFinal = normalisasiOrmawa(formData.ormawa);
-    const periodeFinal = normalisasiTahunPeriode(formData.periode || periode);
+    const periodeRaw = formData.periode || periode;
+    const periodeFinal = periodeRaw ? normalisasiTahunPeriode(periodeRaw) : '';
+    if (!periodeFinal) {
+      setManualError('Pilih periode akademik terlebih dahulu.');
+      return;
+    }
+
     const sudahAda = dataAnggota.some(
       (item) =>
         item.nim.trim().toLowerCase() === nimBersih.toLowerCase() &&
@@ -1007,7 +1117,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
         jabatan: formData.jabatan,
         periode: periodeFinal,
       });
-      await muatAnggota();
+      await muatAnggota('refresh');
       setPesanSukses(
         `Anggota ${namaBersih} (${nimBersih}) berhasil ditambahkan ke ${ormawaFinal} periode ${periodeFinal}.`
       );
@@ -1033,7 +1143,13 @@ export const DataAnggotaOrmawa: React.FC = () => {
     }
 
     const ormawaFinal = normalisasiOrmawa(formData.ormawa);
-    const periodeFinal = normalisasiTahunPeriode(formData.periode || periode);
+    const periodeRaw = formData.periode || periode;
+    const periodeFinal = periodeRaw ? normalisasiTahunPeriode(periodeRaw) : '';
+    if (!periodeFinal) {
+      setEditError('Pilih periode akademik terlebih dahulu.');
+      return;
+    }
+
     const sudahAda = dataAnggota.some(
       (item) =>
         item.id !== target.id &&
@@ -1066,7 +1182,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
         jabatan: formData.jabatan,
         periode: periodeFinal,
       });
-      await muatAnggota();
+      await muatAnggota('refresh');
       setPesanSukses(`Data anggota ${namaBersih} (${nimBersih}) berhasil diperbarui.`);
       setActiveModal(null);
     } catch (error) {
@@ -1081,7 +1197,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
     setIsSubmitting(true);
     try {
       await deleteMember(String(selectedAnggota.id));
-      await muatAnggota();
+      await muatAnggota('refresh');
       setPesanSukses(
         `Data anggota ${selectedAnggota.nama} (${selectedAnggota.nim}) berhasil dihapus.`
       );
@@ -1105,43 +1221,63 @@ export const DataAnggotaOrmawa: React.FC = () => {
     ? daftarProdiUntukFakultas(exportFilter.fakultas)
     : [];
 
-  const ringkasanFilter = [
-    filterState.ormawa,
-    filterState.fakultas,
-    filterState.prodi,
-    filterState.statusKeanggotaan,
-  ].filter(Boolean);
-
-  const filteredAnggota = useMemo(
+  const anggotaPeriodeIni = useMemo(
     () =>
-      dataAnggota.filter((item) => {
-        const matchSearch =
-          item.nama.toLowerCase().includes(search.toLowerCase()) ||
-          item.nim.includes(search);
-        const matchOrmawa =
-          selectedOrmawaTab === 'Semua' || item.ormawa === selectedOrmawaTab;
-        const matchFakultasFilter =
-          !filterState.fakultas ||
-          normalisasiFakultas(item.fakultas) === normalisasiFakultas(filterState.fakultas);
-        const matchProdiFilter =
-          !filterState.prodi || item.prodi === filterState.prodi;
-        const matchStatusFilter =
-          !filterState.statusKeanggotaan ||
-          item.statusKeanggotaan === filterState.statusKeanggotaan;
-        const matchPeriode =
-          normalisasiTahunPeriode(item.periode) === normalisasiTahunPeriode(periode);
-
-        return (
-          matchSearch &&
-          matchOrmawa &&
-          matchFakultasFilter &&
-          matchProdiFilter &&
-          matchStatusFilter &&
-          matchPeriode
-        );
-      }),
-    [dataAnggota, search, selectedOrmawaTab, filterState, periode]
+      periode
+        ? dataAnggota.filter(
+            (item) =>
+              normalisasiTahunPeriode(item.periode) ===
+              normalisasiTahunPeriode(periode)
+          )
+        : [],
+    [dataAnggota, periode]
   );
+
+  const statistikPeriode = useMemo(() => {
+    const total = anggotaPeriodeIni.length;
+    const aktif = anggotaPeriodeIni.filter(
+      (item) => item.statusKeanggotaan === 'AKTIF'
+    ).length;
+    const tidakAktif = total - aktif;
+    const perOrmawa = ORMAWA_OPTIONS.reduce<Record<OrmawaType, number>>(
+      (acc, orm) => {
+        acc[orm] = anggotaPeriodeIni.filter((item) => item.ormawa === orm).length;
+        return acc;
+      },
+      { BEM: 0, BPM: 0, MPM: 0, UKM: 0 }
+    );
+    const ormawaTerdata = ORMAWA_OPTIONS.filter((orm) => perOrmawa[orm] > 0);
+    return { total, aktif, tidakAktif, perOrmawa, ormawaTerdata };
+  }, [anggotaPeriodeIni]);
+
+  const filteredAnggota = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return anggotaPeriodeIni.filter((item) => {
+      const matchSearch =
+        !q ||
+        item.nama.toLowerCase().includes(q) ||
+        item.nim.toLowerCase().includes(q);
+      const matchOrmawa =
+        selectedOrmawaTab === 'Semua' || item.ormawa === selectedOrmawaTab;
+      const matchFakultasFilter =
+        !filterState.fakultas ||
+        normalisasiFakultas(item.fakultas) ===
+          normalisasiFakultas(filterState.fakultas);
+      const matchProdiFilter =
+        !filterState.prodi || item.prodi === filterState.prodi;
+      const matchStatusFilter =
+        !filterState.statusKeanggotaan ||
+        item.statusKeanggotaan === filterState.statusKeanggotaan;
+
+      return (
+        matchSearch &&
+        matchOrmawa &&
+        matchFakultasFilter &&
+        matchProdiFilter &&
+        matchStatusFilter
+      );
+    });
+  }, [anggotaPeriodeIni, search, selectedOrmawaTab, filterState]);
 
   const dataSiapUnduh = useMemo(
     () =>
@@ -1608,15 +1744,37 @@ export const DataAnggotaOrmawa: React.FC = () => {
   const totalAnggotaUnik = filteredAnggota.length;
   const totalPages = Math.max(1, Math.ceil(totalAnggotaUnik / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
-  const dataHalaman = filteredAnggota.slice(
-    (safePage - 1) * ITEMS_PER_PAGE,
-    safePage * ITEMS_PER_PAGE
+  const indeksMulai = (safePage - 1) * ITEMS_PER_PAGE;
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const dataHalaman = useMemo(
+    () => filteredAnggota.slice(indeksMulai, indeksMulai + ITEMS_PER_PAGE),
+    [filteredAnggota, indeksMulai]
   );
 
+  const daftarNomorHalaman = useMemo(
+    () => buatDaftarNomorHalaman(totalPages, safePage),
+    [totalPages, safePage]
+  );
+
+  const adaFilterAktif =
+    search.trim() !== '' ||
+    selectedOrmawaTab !== 'Semua' ||
+    filterState.fakultas !== '' ||
+    filterState.prodi !== '' ||
+    filterState.statusKeanggotaan !== '';
+
+  const labelPeriode = periode ? `TA ${normalisasiTahunPeriode(periode)}` : '—';
+
   return (
-    <div className="h-screen bg-[#EDF1F6] flex font-sans text-slate-800 relative overflow-hidden">
+    <div className="h-screen bg-[#EEF2F6] flex font-sans text-slate-800 relative overflow-hidden">
       <style>{`
-        @keyframes sibeoCardEnter {
+        @keyframes sibeoFadeUp {
           0% {
             opacity: 0;
             transform: translateY(8px);
@@ -1626,565 +1784,524 @@ export const DataAnggotaOrmawa: React.FC = () => {
             transform: translateY(0);
           }
         }
-        .animate-card-enter {
+        @keyframes sibeoModalIn {
+          0% {
+            opacity: 0;
+            transform: translateY(10px) scale(0.985);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
+        .animate-fade-up {
           opacity: 0;
-          animation: sibeoCardEnter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+          animation: sibeoFadeUp 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+        .animate-modal-in {
+          animation: sibeoModalIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
         }
       `}</style>
 
-      {/* SIDEBAR KIRI (TETAP / STILL) */}
+      {/* SIDEBAR KIRI */}
       <SidebarBiro currentMenu="ormawa" />
 
-      {/* AREA KONTEN UTAMA (HANYA BAGIAN INI YANG SCROLL VERTIKAL) */}
-      <main className="flex-1 min-w-0 h-full overflow-y-auto p-6 lg:p-8 flex flex-col">
-        {/* Header Card Bar */}
-        <header
-          style={{ animationDelay: '0ms' }}
-          className={`animate-card-enter relative z-30 ${cardClass} px-5 py-4 mb-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 shrink-0`}
-        >
-          <div className="min-w-0 flex items-start gap-3">
-            <span
-              className="hidden sm:block w-1 h-11 rounded-[2px] bg-[#0B1E36] shrink-0 mt-0.5"
+      {/* AREA KONTEN UTAMA */}
+      <main className="flex-1 min-w-0 h-full overflow-y-auto p-5 sm:p-6 lg:p-8 flex flex-col">
+        <div className="w-full max-w-[1440px] mx-auto flex flex-col flex-1">
+          {/* Hero Header Midnight Navy (Tajam & Monokrom) */}
+          <header
+            style={{
+              animationDelay: '0ms',
+              background: 'linear-gradient(125deg, #07162A 0%, #0B1E36 65%, #132D50 100%)',
+            }}
+            className="animate-fade-up relative z-30 rounded-[2px] border border-[#0B1E36] px-6 py-6 sm:px-7 sm:py-6 mb-5 shadow-[0_12px_28px_-14px_rgba(7,22,42,0.55)] shrink-0"
+          >
+            {/* Aksen Garis Geometris Halus (Terisolasi agar dropdown tidak terpotong) */}
+            <div
               aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <nav
-                aria-label="Breadcrumb"
-                className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400"
-              >
-                <span>Ormawa</span>
-                <span className="text-slate-300">/</span>
-                <span className="text-slate-700 font-semibold">Anggota</span>
-              </nav>
-              <h1 className="text-lg sm:text-[21px] font-bold text-slate-900 tracking-[-0.02em] mt-0.5 leading-tight">
-                Data Anggota Ormawa
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Kelola anggota, jabatan, struktur, dan riwayat kepengurusan tiap ormawa.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="h-9 inline-flex items-center gap-2 bg-slate-50 border border-slate-300 hover:border-slate-400 rounded-md px-3 transition-colors">
-              <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-              <label
-                htmlFor="filter-periode-ormawa"
-                className="text-[11px] font-medium text-slate-500 whitespace-nowrap"
-              >
-                Periode:
-              </label>
-              <select
-                id="filter-periode-ormawa"
-                value={periode}
-                onChange={(e) => {
-                  setPeriode(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer pr-1"
-              >
-                {opsiPeriodeTersedia.map((tahun) => (
-                  <option key={tahun} value={tahun}>
-                    {tahun}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="h-9 inline-flex items-center gap-2 bg-slate-50 border border-slate-300 hover:border-slate-400 rounded-md px-3 transition-colors">
-              <label
-                htmlFor="filter-ormawa-tab"
-                className="text-[11px] font-medium text-slate-500 whitespace-nowrap"
-              >
-                Ormawa:
-              </label>
-              <select
-                id="filter-ormawa-tab"
-                value={selectedOrmawaTab}
-                onChange={(e) => {
-                  const nilai = e.target.value;
-                  setSelectedOrmawaTab(nilai);
-                  setFilterState((prev) => ({
-                    ...prev,
-                    ormawa: nilai === 'Semua' ? '' : nilai,
-                  }));
-                  setCurrentPage(1);
-                }}
-                className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer pr-1"
-              >
-                <option value="Semua">Semua Ormawa</option>
-                {ORMAWA_OPTIONS.map((orm) => (
-                  <option key={orm} value={orm}>
-                    {orm}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <span
-              className="hidden sm:block h-5 w-px bg-slate-300 mx-0.5"
-              aria-hidden="true"
-            />
-
-            {/* Dropdown Unduh (PDF & Excel) */}
-            <div ref={downloadMenuRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setIsDownloadMenuOpen((prev) => !prev)}
-                disabled={dataAnggota.length === 0 || isExportingPdf}
-                aria-haspopup="menu"
-                aria-expanded={isDownloadMenuOpen}
-                title={
-                  dataAnggota.length === 0
-                    ? 'Tidak ada data untuk diunduh'
-                    : 'Pilih format laporan yang akan diunduh'
-                }
-                className="h-9 px-3.5 bg-white hover:bg-slate-50 disabled:bg-slate-100 text-slate-800 disabled:text-slate-400 border border-slate-300 hover:border-slate-400 disabled:border-slate-300 text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>{isExportingPdf ? 'Membuat PDF...' : 'Unduh'}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 opacity-70 transition-transform duration-150 ${
-                    isDownloadMenuOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              {isDownloadMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Pilih format unduhan"
-                  className="absolute left-0 xl:left-auto xl:right-0 mt-1.5 w-52 bg-white rounded-lg border border-slate-200 shadow-lg py-1.5 z-40"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsDownloadMenuOpen(false);
-                      handleOpenExportModal('exportPdf');
-                    }}
-                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer flex items-center gap-2.5"
-                  >
-                    <span className="w-7 h-7 rounded-md bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0">
-                      <FileText className="w-3.5 h-3.5" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-bold text-slate-900">
-                        Unduh PDF
-                      </span>
-                      <span className="block text-[10px] text-slate-500">
-                        Dokumen siap cetak
-                      </span>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setIsDownloadMenuOpen(false);
-                      handleOpenExportModal('exportExcel');
-                    }}
-                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer flex items-center gap-2.5"
-                  >
-                    <span className="w-7 h-7 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-bold text-slate-900">
-                        Unduh Excel
-                      </span>
-                      <span className="block text-[10px] text-slate-500">
-                        Spreadsheet (.xlsx)
-                      </span>
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleOpenTambah('manual')}
-              className="h-9 px-4 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-md shadow-[0_1px_2px_rgba(11,30,54,0.22)] transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
+              className="pointer-events-none absolute inset-0 overflow-hidden rounded-[2px]"
             >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Tambah Anggota</span>
-            </button>
-          </div>
-        </header>
-
-        {pesanSukses && (
-          <div className="mb-5 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 flex items-start justify-between gap-3 shrink-0">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 mt-0.5 shrink-0" />
-              <p className="text-xs font-medium text-emerald-800 leading-relaxed whitespace-pre-line">
-                {pesanSukses}
-              </p>
+              <div className="absolute inset-y-0 right-0 w-72 border-l border-white/[0.06] bg-white/[0.015]" />
+              <div className="absolute top-0 bottom-0 right-24 w-px bg-white/[0.05]" />
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-white/15" />
             </div>
-            <button
-              type="button"
-              onClick={() => setPesanSukses('')}
-              className="text-emerald-600 hover:text-emerald-900 cursor-pointer shrink-0"
-              aria-label="Tutup pesan"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
 
-        {errorMuat && (
-          <div className="mb-5 rounded-md border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800 flex items-start justify-between gap-3 shrink-0">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <AlertTriangle className="w-4 h-4 text-rose-700 mt-0.5 shrink-0" />
+            <div className="relative z-10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-xs font-bold text-rose-900">Terjadi kesalahan</p>
-                <p className="text-xs font-medium text-rose-800 mt-0.5 leading-relaxed whitespace-pre-line">
-                  {errorMuat}
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-slate-300">
+                  Ormawa · Anggota
+                </p>
+                <h1 className="text-xl sm:text-[26px] font-bold text-white tracking-[-0.02em] mt-1.5 leading-tight">
+                  Data Anggota Ormawa
+                </h1>
+                <p className="text-xs sm:text-[13px] text-slate-300/90 mt-1 max-w-2xl leading-relaxed">
+                  Kelola anggota, jabatan, struktur, dan riwayat kepengurusan tiap ormawa.
                 </p>
               </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setErrorMuat('')}
-              className="text-rose-600 hover:text-rose-900 cursor-pointer shrink-0"
-              aria-label="Tutup pesan kesalahan"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
 
-        {/* Kartu Pencarian & Filter */}
-        <div
-          style={{ animationDelay: '50ms' }}
-          className={`animate-card-enter ${cardClass} p-5 mb-5 shrink-0`}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            <div className="md:col-span-8">
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                Cari Anggota
-              </label>
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  placeholder="Masukkan nama atau NIM..."
-                  className="w-full pl-9 pr-3.5 py-2 border border-slate-300 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 rounded-md text-xs text-slate-900 placeholder:text-slate-400 outline-none bg-slate-50/70 focus:bg-white transition-colors"
-                />
-              </div>
-            </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start xl:self-auto">
+                {/* Filter Periode */}
+                <div className="relative">
+                  <label htmlFor="filter-periode-ormawa" className="sr-only">
+                    Periode Kepengurusan
+                  </label>
+                  <Calendar className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
+                    id="filter-periode-ormawa"
+                    value={periode}
+                    disabled={opsiPeriodeTersedia.length === 0}
+                    onChange={(event) => {
+                      userPickedPeriodeRef.current = true;
+                      setPeriode(event.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="h-10 min-w-[154px] appearance-none rounded-[2px] border border-white bg-white pl-10 pr-9 text-xs font-semibold text-[#0B1E36] outline-none transition-all duration-150 hover:bg-slate-100 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)] focus:ring-2 focus:ring-white/40 cursor-pointer disabled:cursor-not-allowed disabled:text-slate-400 tabular-nums"
+                  >
+                    {opsiPeriodeTersedia.length > 0 ? (
+                      opsiPeriodeTersedia.map((tahun) => (
+                        <option key={tahun} value={tahun}>
+                          TA {tahun}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="">Memuat...</option>
+                    )}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#0B1E36] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
 
-            <div className="md:col-span-4">
-              <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                Filter
-              </label>
-              <button
-                type="button"
-                onClick={() => setActiveModal('filter')}
-                className="w-full px-3.5 py-2 border border-slate-300 hover:border-slate-400 rounded-md text-xs flex justify-between items-center gap-2 cursor-pointer bg-slate-50/70 hover:bg-slate-100/80 text-slate-700 transition-colors"
-              >
-                <span className="truncate font-medium">
-                  {ringkasanFilter.length > 0
-                    ? `Filter: ${ringkasanFilter.join(' · ')}`
-                    : 'Semua kriteria'}
-                </span>
-                <SlidersHorizontal className="w-4 h-4 text-slate-500 shrink-0" />
-              </button>
-            </div>
-          </div>
-        </div>
+                {/* Dropdown Unduh (PDF & Excel) */}
+                <div ref={downloadMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsDownloadMenuOpen((prev) => !prev)}
+                    disabled={dataAnggota.length === 0 || isExportingPdf}
+                    aria-haspopup="menu"
+                    aria-expanded={isDownloadMenuOpen}
+                    title={
+                      dataAnggota.length === 0
+                        ? 'Tidak ada data untuk diunduh'
+                        : 'Pilih format laporan yang akan diunduh'
+                    }
+                    className="inline-flex items-center gap-2 h-10 px-3.5 rounded-[2px] border border-white/30 bg-white/10 text-white text-xs font-semibold cursor-pointer transition-all duration-150 hover:bg-white hover:text-[#0B1E36] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)] active:translate-y-0 disabled:opacity-50 disabled:hover:translate-y-0 disabled:cursor-not-allowed whitespace-nowrap"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>{isExportingPdf ? 'Membuat PDF...' : 'Unduh'}</span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 opacity-80 transition-transform duration-150 ${
+                        isDownloadMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
 
-        {/* Kartu Daftar Anggota */}
-        <section
-          style={{ animationDelay: '100ms' }}
-          className={`animate-card-enter ${cardClass} p-5 mb-5 shrink-0`}
-        >
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Anggota</h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Menampilkan data mahasiswa pengurus &amp; anggota ormawa
-              </p>
-            </div>
-            <span className="text-xs bg-slate-50 border border-slate-300 text-slate-700 font-semibold px-3 py-1.5 rounded-md self-start sm:self-auto">
-              Total Anggota:{' '}
-              <span className="font-bold text-[#0B1E36] tabular-nums">
-                {totalAnggotaUnik} Mahasiswa
-              </span>
-            </span>
-          </div>
-
-          <div className="overflow-x-auto border border-slate-200 rounded-md">
-            <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-slate-100/90 text-slate-600 font-bold uppercase text-[10px] tracking-wider border-b border-slate-300">
-                <tr>
-                  <th className="py-3 px-3.5">NIM</th>
-                  <th className="py-3 px-3.5">NAMA LENGKAP</th>
-                  <th className="py-3 px-3.5 text-center">SEMESTER</th>
-                  <th className="py-3 px-3.5">FAKULTAS</th>
-                  <th className="py-3 px-3.5">PROGRAM STUDI</th>
-                  <th className="py-3 px-3.5">ORMAWA</th>
-                  <th className="py-3 px-3.5">JABATAN</th>
-                  <th className="py-3 px-3.5 text-center">STATUS KEANGGOTAAN</th>
-                  <th className="py-3 px-3.5 text-center">AKSI</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200/80 bg-white">
-                {dataHalaman.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="p-10 text-center">
-                      <p className="text-xs font-semibold text-slate-600">
-                        Belum ada data anggota ormawa
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Belum ada data anggota ormawa pada periode {periode}. Klik{' '}
-                        <strong className="text-slate-600">Tambah Anggota</strong> untuk
-                        menambahkan secara manual atau impor dari Excel.
-                      </p>
-                    </td>
-                  </tr>
-                ) : (
-                  dataHalaman.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="hover:bg-slate-50/90 transition-colors"
+                  {isDownloadMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label="Pilih format unduhan"
+                      className="animate-modal-in absolute left-0 xl:left-auto xl:right-0 mt-2 w-56 bg-white rounded-[2px] border border-slate-300 shadow-[0_18px_36px_-10px_rgba(7,22,42,0.35)] py-1.5 z-50"
                     >
-                      <td className="py-3 px-3.5 font-mono tabular-nums text-slate-700 font-semibold">
-                        {item.nim}
-                      </td>
-                      <td className="py-3 px-3.5 font-bold text-slate-900">
-                        {item.nama}
-                      </td>
-                      <td className="py-3 px-3.5 text-center tabular-nums text-slate-700">
-                        {item.semester}
-                      </td>
-                      <td className="py-3 px-3.5 text-slate-700">{item.fakultas}</td>
-                      <td className="py-3 px-3.5 text-slate-700">{item.prodi}</td>
-                      <td className="py-3 px-3.5">
-                        <span className="inline-block px-2 py-0.5 rounded-sm text-[10px] font-bold tracking-wide bg-slate-100 border border-slate-300 text-slate-700">
-                          {item.ormawa}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsDownloadMenuOpen(false);
+                          handleOpenExportModal('exportPdf');
+                        }}
+                        className="w-full px-3.5 py-2.5 text-left text-xs text-slate-700 hover:bg-[#0B1E36]/[0.05] transition-colors cursor-pointer flex items-center gap-3"
+                      >
+                        <span className="w-8 h-8 rounded-[2px] bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0">
+                          <FileText className="w-4 h-4" />
                         </span>
-                      </td>
-                      <td className="py-3 px-3.5 text-slate-700 font-medium">
-                        {item.jabatan}
-                      </td>
-                      <td className="py-3 px-3.5 text-center">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-sm text-[10px] font-bold tracking-wide border ${
-                            item.statusKeanggotaan === 'AKTIF'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : 'bg-rose-50 text-rose-700 border-rose-200'
-                          }`}
-                        >
-                          {item.statusKeanggotaan}
+                        <span className="min-w-0">
+                          <span className="block font-bold text-[#0B1E36]">Unduh PDF</span>
+                          <span className="block text-[10.5px] text-slate-500">
+                            Dokumen siap cetak
+                          </span>
                         </span>
-                      </td>
-                      <td className="py-3 px-3.5 text-center">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(item)}
-                            className="w-8 h-8 inline-flex items-center justify-center bg-white hover:bg-[#0B1E36] text-slate-700 hover:text-white border border-slate-300 hover:border-[#0B1E36] rounded-md transition-colors cursor-pointer"
-                            title="Edit"
-                            aria-label="Edit"
-                          >
-                            <SquarePen className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenHapus(item)}
-                            className="w-8 h-8 inline-flex items-center justify-center bg-rose-50/70 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 rounded-md transition-colors cursor-pointer"
-                            title="Hapus"
-                            aria-label="Hapus"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                      </button>
 
-          <div className="flex justify-between items-center mt-4 pt-4 border-t border-slate-200 text-xs text-slate-500">
-            <span className="tabular-nums">
-              Halaman {safePage} dari {totalPages}
-            </span>
-            <div className="flex items-center gap-1.5">
-              {safePage > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="w-8 h-8 bg-[#0B1E36] hover:bg-[#13335C] text-white rounded-md flex items-center justify-center cursor-pointer transition-colors"
-                  title="Sebelumnya"
-                >
-                  ◄
-                </button>
-              )}
-              {safePage < totalPages && (
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  className="w-8 h-8 bg-[#0B1E36] hover:bg-[#13335C] text-white rounded-md flex items-center justify-center cursor-pointer transition-colors"
-                  title="Selanjutnya"
-                >
-                  ►
-                </button>
-              )}
-            </div>
-          </div>
-        </section>
+                      <div className="my-1 border-t border-slate-200" />
 
-        {/* Kartu Riwayat Kepengurusan */}
-        <div
-          style={{ animationDelay: '140ms' }}
-          className={`animate-card-enter ${cardClass} p-5 flex flex-col md:flex-row justify-between md:items-center gap-4 mb-10 shrink-0`}
-        >
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Riwayat kepengurusan</h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Simpan daftar pengurus dan jabatan per tahun; anggota lama tetap tercatat.
-            </p>
-          </div>
-          <a
-            href="/biro/struktur"
-            className="h-9 px-4 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-md border border-[#0B1E36] transition-colors cursor-pointer inline-flex items-center gap-2 self-start md:self-auto whitespace-nowrap"
-          >
-            <Network className="w-3.5 h-3.5 text-slate-300" />
-            <span>Lihat Struktur</span>
-          </a>
-        </div>
-
-        <footer className="mt-auto pt-5 border-t border-slate-300 text-[11px] text-slate-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
-          <div className="flex items-center gap-3">
-            <img
-              src="/logo sibeo.jpeg"
-              alt="Logo SI-BEO"
-              className="w-8 h-8 object-contain rounded-md bg-white p-0.5 border border-slate-300"
-            />
-            <div>
-              <span className="font-extrabold text-xs text-slate-900 tracking-tight block">
-                SI-BEO
-              </span>
-              <span className="text-[10px] text-slate-500">
-                Sistem Informasi Beasiswa &amp; Ormawa
-              </span>
-            </div>
-          </div>
-          <div className="text-center md:text-right text-xs text-slate-500">
-            <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
-          </div>
-        </footer>
-      </main>
-
-      {/* MODAL PILIHAN UNDUH PDF & UNDUH EXCEL */}
-      {(activeModal === 'exportPdf' || activeModal === 'exportExcel') && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="animate-card-enter bg-white w-full max-w-xl rounded-2xl shadow-xl overflow-hidden border border-slate-200 p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-xl bg-[#0B1E36] text-white flex items-center justify-center shrink-0">
-                  {activeModal === 'exportPdf' ? (
-                    <Download className="w-5 h-5" />
-                  ) : (
-                    <FileSpreadsheet className="w-5 h-5" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsDownloadMenuOpen(false);
+                          handleOpenExportModal('exportExcel');
+                        }}
+                        className="w-full px-3.5 py-2.5 text-left text-xs text-slate-700 hover:bg-[#0B1E36]/[0.05] transition-colors cursor-pointer flex items-center gap-3"
+                      >
+                        <span className="w-8 h-8 rounded-[2px] bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                          <FileSpreadsheet className="w-4 h-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-bold text-[#0B1E36]">Unduh Excel</span>
+                          <span className="block text-[10.5px] text-slate-500">
+                            Spreadsheet (.xlsx)
+                          </span>
+                        </span>
+                      </button>
+                    </div>
                   )}
                 </div>
+
+                {/* Tombol Tambah Anggota */}
+                <button
+                  type="button"
+                  onClick={() => handleOpenTambah('manual')}
+                  className="inline-flex items-center gap-2 h-10 px-4 rounded-[2px] border border-white bg-white text-[#0B1E36] text-xs font-bold cursor-pointer transition-all duration-150 hover:bg-slate-100 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)] active:translate-y-0 whitespace-nowrap"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Tambah Anggota</span>
+                </button>
+
+                {/* Tombol Muat Ulang */}
+                <button
+                  type="button"
+                  onClick={() => void muatAnggota('refresh')}
+                  disabled={isRefreshing || isLoading}
+                  className="w-10 h-10 rounded-[2px] border border-white/25 bg-white/10 text-white flex items-center justify-center cursor-pointer transition-all duration-150 hover:bg-white hover:text-[#0B1E36] hover:border-white hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.28)] active:translate-y-0 disabled:opacity-50 disabled:hover:translate-y-0 shrink-0"
+                  title="Muat ulang data"
+                  aria-label="Muat ulang data"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* 4 Kartu Ringkasan Statistik */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setFilterState((prev) => ({ ...prev, statusKeanggotaan: '' }));
+                setCurrentPage(1);
+              }}
+              aria-pressed={filterState.statusKeanggotaan === ''}
+              style={{ animationDelay: '45ms' }}
+              className={`animate-fade-up group text-left bg-white rounded-[2px] border border-t-[3px] p-5 shadow-[0_1px_2px_rgba(11,30,54,0.05)] cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:border-[#0B1E36] hover:border-t-[#0B1E36] hover:shadow-[0_14px_28px_-10px_rgba(11,30,54,0.24)] flex flex-col justify-between ${
+                filterState.statusKeanggotaan === ''
+                  ? 'border-[#0B1E36] border-t-[#0B1E36] shadow-[0_10px_22px_-12px_rgba(11,30,54,0.22)]'
+                  : 'border-slate-300 border-t-slate-300'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3 w-full">
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold text-slate-900 leading-tight">
-                    {activeModal === 'exportPdf'
-                      ? 'Unduh Laporan PDF'
-                      : 'Unduh Laporan Excel'}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Pilih ormawa, periode, fakultas, dan status data yang akan diunduh
+                  <p
+                    className={`text-[11px] font-bold uppercase tracking-[0.06em] transition-colors duration-200 ${
+                      filterState.statusKeanggotaan === ''
+                        ? 'text-[#0B1E36]'
+                        : 'text-slate-500 group-hover:text-[#0B1E36]'
+                    }`}
+                  >
+                    Total Anggota
+                  </p>
+                  <p className="text-[30px] leading-none font-bold text-[#0B1E36] tabular-nums tracking-[-0.025em] mt-3">
+                    {isLoading ? '—' : statistikPeriode.total}
+                  </p>
+                </div>
+                <div
+                  className={`w-10 h-10 rounded-[2px] border flex items-center justify-center shrink-0 transition-all duration-200 group-hover:bg-[#0B1E36] group-hover:border-[#0B1E36] group-hover:text-white group-hover:scale-105 ${
+                    filterState.statusKeanggotaan === ''
+                      ? 'bg-[#0B1E36] border-[#0B1E36] text-white'
+                      : 'bg-slate-50 border-slate-300 text-[#0B1E36]'
+                  }`}
+                >
+                  <Users className="w-[18px] h-[18px]" />
+                </div>
+              </div>
+              <p className="text-[11px] font-medium text-slate-500 mt-4 pt-3 border-t border-slate-200 w-full truncate">
+                Tercatat pada {labelPeriode}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleStatusFilter('AKTIF')}
+              aria-pressed={filterState.statusKeanggotaan === 'AKTIF'}
+              style={{ animationDelay: '80ms' }}
+              className={`animate-fade-up group text-left bg-white rounded-[2px] border border-t-[3px] p-5 shadow-[0_1px_2px_rgba(11,30,54,0.05)] cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:border-[#0B1E36] hover:border-t-[#0B1E36] hover:shadow-[0_14px_28px_-10px_rgba(11,30,54,0.24)] flex flex-col justify-between ${
+                filterState.statusKeanggotaan === 'AKTIF'
+                  ? 'border-[#0B1E36] border-t-[#0B1E36] shadow-[0_10px_22px_-12px_rgba(11,30,54,0.22)]'
+                  : 'border-slate-300 border-t-slate-300'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3 w-full">
+                <div className="min-w-0">
+                  <p
+                    className={`text-[11px] font-bold uppercase tracking-[0.06em] transition-colors duration-200 ${
+                      filterState.statusKeanggotaan === 'AKTIF'
+                        ? 'text-[#0B1E36]'
+                        : 'text-slate-500 group-hover:text-[#0B1E36]'
+                    }`}
+                  >
+                    Anggota Aktif
+                  </p>
+                  <p className="text-[30px] leading-none font-bold text-[#0B1E36] tabular-nums tracking-[-0.025em] mt-3">
+                    {isLoading ? '—' : statistikPeriode.aktif}
+                  </p>
+                </div>
+                <div
+                  className={`w-10 h-10 rounded-[2px] border flex items-center justify-center shrink-0 transition-all duration-200 group-hover:bg-[#0B1E36] group-hover:border-[#0B1E36] group-hover:text-white group-hover:scale-105 ${
+                    filterState.statusKeanggotaan === 'AKTIF'
+                      ? 'bg-[#0B1E36] border-[#0B1E36] text-white'
+                      : 'bg-slate-50 border-slate-300 text-[#0B1E36]'
+                  }`}
+                >
+                  <CheckCircle2 className="w-[18px] h-[18px]" />
+                </div>
+              </div>
+              <p className="text-[11px] font-medium text-slate-500 mt-4 pt-3 border-t border-slate-200 w-full truncate">
+                {statistikPeriode.aktif === 0
+                  ? 'Belum ada anggota aktif'
+                  : 'Status keanggotaan aktif'}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleStatusFilter('TIDAK AKTIF')}
+              aria-pressed={filterState.statusKeanggotaan === 'TIDAK AKTIF'}
+              style={{ animationDelay: '115ms' }}
+              className={`animate-fade-up group text-left bg-white rounded-[2px] border border-t-[3px] p-5 shadow-[0_1px_2px_rgba(11,30,54,0.05)] cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:border-[#0B1E36] hover:border-t-[#0B1E36] hover:shadow-[0_14px_28px_-10px_rgba(11,30,54,0.24)] flex flex-col justify-between ${
+                filterState.statusKeanggotaan === 'TIDAK AKTIF'
+                  ? 'border-[#0B1E36] border-t-[#0B1E36] shadow-[0_10px_22px_-12px_rgba(11,30,54,0.22)]'
+                  : 'border-slate-300 border-t-slate-300'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3 w-full">
+                <div className="min-w-0">
+                  <p
+                    className={`text-[11px] font-bold uppercase tracking-[0.06em] transition-colors duration-200 ${
+                      filterState.statusKeanggotaan === 'TIDAK AKTIF'
+                        ? 'text-[#0B1E36]'
+                        : 'text-slate-500 group-hover:text-[#0B1E36]'
+                    }`}
+                  >
+                    Tidak Aktif
+                  </p>
+                  <p className="text-[30px] leading-none font-bold text-[#0B1E36] tabular-nums tracking-[-0.025em] mt-3">
+                    {isLoading ? '—' : statistikPeriode.tidakAktif}
+                  </p>
+                </div>
+                <div
+                  className={`w-10 h-10 rounded-[2px] border flex items-center justify-center shrink-0 transition-all duration-200 group-hover:bg-[#0B1E36] group-hover:border-[#0B1E36] group-hover:text-white group-hover:scale-105 ${
+                    filterState.statusKeanggotaan === 'TIDAK AKTIF'
+                      ? 'bg-[#0B1E36] border-[#0B1E36] text-white'
+                      : 'bg-slate-50 border-slate-300 text-[#0B1E36]'
+                  }`}
+                >
+                  <UserX className="w-[18px] h-[18px]" />
+                </div>
+              </div>
+              <p className="text-[11px] font-medium text-slate-500 mt-4 pt-3 border-t border-slate-200 w-full truncate">
+                {statistikPeriode.tidakAktif === 0
+                  ? 'Seluruh anggota aktif'
+                  : 'Status tidak aktif'}
+              </p>
+            </button>
+
+            <div
+              style={{ animationDelay: '150ms' }}
+              className="animate-fade-up group bg-white rounded-[2px] border border-slate-300 border-t-[3px] border-t-slate-300 p-5 shadow-[0_1px_2px_rgba(11,30,54,0.05)] transition-all duration-200 hover:-translate-y-1 hover:border-[#0B1E36] hover:border-t-[#0B1E36] hover:shadow-[0_14px_28px_-10px_rgba(11,30,54,0.24)] flex flex-col justify-between"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500 transition-colors duration-200 group-hover:text-[#0B1E36]">
+                    Ormawa Terdata
+                  </p>
+                  <p className="text-[30px] leading-none font-bold text-[#0B1E36] tabular-nums tracking-[-0.025em] mt-3">
+                    {isLoading ? '—' : statistikPeriode.ormawaTerdata.length}
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-[2px] bg-slate-50 border border-slate-300 text-[#0B1E36] flex items-center justify-center shrink-0 transition-all duration-200 group-hover:bg-[#0B1E36] group-hover:border-[#0B1E36] group-hover:text-white group-hover:scale-105">
+                  <Building2 className="w-[18px] h-[18px]" />
+                </div>
+              </div>
+              <p className="text-[11px] font-medium text-slate-500 mt-4 pt-3 border-t border-slate-200 truncate">
+                {statistikPeriode.ormawaTerdata.length > 0
+                  ? `${statistikPeriode.ormawaTerdata.join(' · ')} (dari ${ORMAWA_OPTIONS.length} ormawa)`
+                  : `Belum ada data dari ${ORMAWA_OPTIONS.length} ormawa`}
+              </p>
+            </div>
+          </section>
+
+          {/* Pesan Sukses */}
+          {pesanSukses && (
+            <div
+              role="status"
+              className="animate-fade-up mb-5 px-4 py-3 rounded-[2px] bg-emerald-50 border border-emerald-200 border-l-[3px] border-l-emerald-600 text-emerald-800 text-xs flex items-start justify-between gap-3 shrink-0"
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <p className="font-medium leading-relaxed whitespace-pre-line">
+                  {pesanSukses}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPesanSukses('')}
+                className="w-6 h-6 rounded-[2px] text-emerald-600 hover:text-white hover:bg-emerald-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                aria-label="Tutup pesan"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Error Banner */}
+          {errorMuat && (
+            <div
+              role="alert"
+              className="animate-fade-up mb-5 px-4 py-3 rounded-[2px] bg-rose-50 border border-rose-200 border-l-[3px] border-l-rose-600 text-rose-800 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0"
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="font-bold text-rose-900">Terjadi kesalahan</p>
+                  <p className="font-medium mt-0.5 leading-relaxed whitespace-pre-line">
+                    {errorMuat}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                disabled={isExportingPdf}
-                onClick={() => setActiveModal(null)}
-                className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 shrink-0"
-                aria-label="Tutup"
+                onClick={() => setErrorMuat('')}
+                className="self-start sm:self-auto px-3 py-1.5 rounded-[2px] bg-white border border-rose-300 hover:bg-rose-600 hover:border-rose-600 hover:text-white text-xs font-semibold text-rose-700 cursor-pointer transition-colors shrink-0"
               >
-                <X className="w-4 h-4" />
+                Tutup
               </button>
             </div>
+          )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+          {/* Panel Utama Daftar Anggota Ormawa */}
+          <section
+            style={{ animationDelay: '185ms' }}
+            className="animate-fade-up bg-white rounded-[2px] border border-slate-300 shadow-[0_1px_2px_rgba(11,30,54,0.06)] overflow-hidden mb-5 shrink-0"
+          >
+            {/* Header Panel */}
+            <div className="px-5 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                  Ormawa
+                <h2 className="text-[15px] font-bold text-[#0B1E36] tracking-[-0.015em]">
+                  Daftar Anggota Ormawa
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Menampilkan data mahasiswa pengurus dan anggota ormawa pada {labelPeriode}.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                {adaFilterAktif && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilter}
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-slate-300 bg-white text-[11px] font-semibold text-[#0B1E36] cursor-pointer transition-all duration-150 hover:bg-[#0B1E36] hover:border-[#0B1E36] hover:text-white hover:-translate-y-0.5 hover:shadow-[0_4px_12px_-4px_rgba(11,30,54,0.28)]"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset Filter</span>
+                  </button>
+                )}
+
+                <span className="inline-flex items-center h-8 px-3 rounded-[2px] border border-slate-300 bg-slate-50 text-[11px] font-bold text-[#0B1E36] tabular-nums">
+                  {totalAnggotaUnik} Mahasiswa
+                </span>
+              </div>
+            </div>
+
+            {/* Tab Cepat Ormawa */}
+            <div
+              role="tablist"
+              aria-label="Filter Organisasi Mahasiswa"
+              className="px-5 sm:px-6 py-2.5 bg-white border-t border-slate-200 flex flex-wrap items-center gap-1.5"
+            >
+              {(['Semua', ...ORMAWA_OPTIONS] as const).map((tab) => {
+                const aktif = selectedOrmawaTab === tab;
+                const jumlah =
+                  tab === 'Semua'
+                    ? statistikPeriode.total
+                    : statistikPeriode.perOrmawa[tab];
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={aktif}
+                    onClick={() => pilihOrmawaTab(tab)}
+                    className={`inline-flex items-center gap-2 h-8 px-3 rounded-[2px] border text-[11px] font-bold tracking-[0.02em] cursor-pointer transition-all duration-150 ${
+                      aktif
+                        ? 'bg-[#0B1E36] border-[#0B1E36] text-white shadow-[0_2px_6px_rgba(11,30,54,0.2)]'
+                        : 'bg-white border-slate-300 text-slate-600 hover:border-[#0B1E36] hover:text-[#0B1E36]'
+                    }`}
+                  >
+                    <span>{tab === 'Semua' ? 'Semua Ormawa' : tab}</span>
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[20px] h-4 px-1 rounded-[2px] text-[10px] font-bold tabular-nums ${
+                        aktif
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {isLoading ? '—' : jumlah}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Strip Filter */}
+            <div className="px-5 sm:px-6 py-4 bg-slate-50 border-y border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5">
+              <div className="sm:col-span-2 lg:col-span-4">
+                <label htmlFor="cari-anggota-ormawa" className={filterLabelClass}>
+                  Cari Anggota
                 </label>
                 <div className="relative">
-                  <select
-                    value={exportFilter.ormawa}
-                    onChange={(e) =>
-                      setExportFilter({
-                        ...exportFilter,
-                        ormawa: e.target.value as OrmawaType | '',
-                      })
-                    }
-                    className="w-full appearance-none pl-3.5 pr-9 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 outline-none focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer transition-colors"
-                  >
-                    <option value="">Semua Ormawa</option>
-                    {ORMAWA_OPTIONS.map((orm) => (
-                      <option key={orm} value={orm}>
-                        {orm}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="cari-anggota-ormawa"
+                    type="text"
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value);
+                      setCurrentPage(1);
+                    }}
+                    placeholder="Nama lengkap atau NIM..."
+                    className="w-full h-10 rounded-[2px] border border-slate-300 bg-white pl-10 pr-9 text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-all duration-150 hover:border-[#0B1E36] hover:shadow-[0_2px_8px_rgba(11,30,54,0.08)] focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/15"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch('');
+                        setCurrentPage(1);
+                      }}
+                      className="w-6 h-6 rounded-[2px] text-slate-500 hover:text-white hover:bg-[#0B1E36] flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-colors"
+                      aria-label="Hapus pencarian"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                  Periode (Tahun Akademik)
-                </label>
-                <div className="relative">
-                  <select
-                    value={exportFilter.periode}
-                    onChange={(e) =>
-                      setExportFilter({ ...exportFilter, periode: e.target.value })
-                    }
-                    className="w-full appearance-none pl-3.5 pr-9 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 outline-none focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer transition-colors"
-                  >
-                    <option value="">Semua Periode</option>
-                    {opsiPeriodeTersedia.map((tahun) => (
-                      <option key={tahun} value={tahun}>
-                        {tahun}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5">
+              <div className="lg:col-span-3">
+                <label htmlFor="filter-fakultas-ormawa" className={filterLabelClass}>
                   Fakultas
                 </label>
                 <div className="relative">
                   <select
-                    value={exportFilter.fakultas}
-                    onChange={(e) =>
-                      setExportFilter({
-                        ...exportFilter,
-                        fakultas: e.target.value,
+                    id="filter-fakultas-ormawa"
+                    value={filterState.fakultas}
+                    onChange={(event) => {
+                      setFilterState((prev) => ({
+                        ...prev,
+                        fakultas: event.target.value,
                         prodi: '',
-                      })
-                    }
-                    className="w-full appearance-none pl-3.5 pr-9 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 outline-none focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer transition-colors"
+                      }));
+                      setCurrentPage(1);
+                    }}
+                    className={selectFilterClass}
                   >
                     <option value="">Semua Fakultas</option>
                     {Object.keys(prodiMapping).map((fak) => (
@@ -2193,265 +2310,585 @@ export const DataAnggotaOrmawa: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-600 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1.5">
+              <div className="lg:col-span-3">
+                <label htmlFor="filter-prodi-ormawa" className={filterLabelClass}>
                   Program Studi
                 </label>
                 <div className="relative">
                   <select
-                    value={exportFilter.prodi}
-                    disabled={!exportFilter.fakultas}
-                    onChange={(e) =>
-                      setExportFilter({ ...exportFilter, prodi: e.target.value })
-                    }
-                    className="w-full appearance-none pl-3.5 pr-9 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 outline-none focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer transition-colors disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                    id="filter-prodi-ormawa"
+                    value={filterState.prodi}
+                    disabled={!filterState.fakultas}
+                    onChange={(event) => {
+                      setFilterState((prev) => ({
+                        ...prev,
+                        prodi: event.target.value,
+                      }));
+                      setCurrentPage(1);
+                    }}
+                    className={selectFilterClass}
                   >
                     <option value="">
-                      {exportFilter.fakultas
+                      {filterState.fakultas
                         ? 'Semua Program Studi'
                         : 'Pilih fakultas dulu'}
                     </option>
-                    {availableProdiExport.map((p) => (
+                    {availableProdiFilter.map((p) => (
                       <option key={p} value={p}>
                         {p}
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-600 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
 
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                  Status Keanggotaan
+              <div className="lg:col-span-2">
+                <label htmlFor="filter-status-ormawa" className={filterLabelClass}>
+                  Status
                 </label>
                 <div className="relative">
                   <select
-                    value={exportFilter.statusKeanggotaan}
-                    onChange={(e) =>
-                      setExportFilter({
-                        ...exportFilter,
-                        statusKeanggotaan: e.target.value as
-                          | ''
-                          | 'AKTIF'
-                          | 'TIDAK AKTIF',
-                      })
-                    }
-                    className="w-full appearance-none pl-3.5 pr-9 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-900 outline-none focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer transition-colors"
+                    id="filter-status-ormawa"
+                    value={filterState.statusKeanggotaan}
+                    onChange={(event) => {
+                      setFilterState((prev) => ({
+                        ...prev,
+                        statusKeanggotaan: event.target.value,
+                      }));
+                      setCurrentPage(1);
+                    }}
+                    className={selectFilterClass}
                   >
                     <option value="">Semua Status</option>
                     <option value="AKTIF">AKTIF</option>
                     <option value="TIDAK AKTIF">TIDAK AKTIF</option>
                   </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-600 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
             </div>
 
-            {/* Ringkasan Data Siap Diunduh */}
-            <div className="mt-5 p-4 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-700">
-                  Jumlah data siap diunduh:
-                </span>
-                <span className="text-xs font-bold text-blue-700 tabular-nums">
-                  {dataSiapUnduh.length} Anggota
-                </span>
+            {/* Konten: Loading / Empty / Tabel */}
+            {isLoading ? (
+              <div className="p-6 space-y-3">
+                {[0, 1, 2, 3].map((row) => (
+                  <div
+                    key={row}
+                    className="h-14 rounded-[2px] bg-slate-100 animate-pulse"
+                  />
+                ))}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
-                  Aktif: {ringkasanExport.aktif}
-                </span>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 tabular-nums">
-                  Tidak Aktif: {ringkasanExport.tidakAktif}
-                </span>
-                {!exportFilter.ormawa &&
-                  ringkasanExport.perOrmawa.map((entry) => (
-                    <span
-                      key={entry.ormawa}
-                      className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-white text-slate-700 border border-slate-200 tabular-nums"
+            ) : dataHalaman.length === 0 ? (
+              <div className="px-6 py-16 text-center">
+                <div className="w-12 h-12 rounded-[2px] bg-slate-100 border border-slate-300 text-slate-400 flex items-center justify-center mx-auto mb-3.5">
+                  <Users className="w-6 h-6" />
+                </div>
+                <p className="text-sm font-bold text-[#0B1E36]">
+                  {anggotaPeriodeIni.length === 0
+                    ? 'Belum ada data anggota ormawa'
+                    : 'Tidak ada anggota yang sesuai filter'}
+                </p>
+                <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto leading-relaxed">
+                  {anggotaPeriodeIni.length === 0
+                    ? `Belum ada data anggota ormawa pada periode ${periode || '—'}. Tambahkan secara manual atau impor massal dari Excel.`
+                    : 'Ubah kata kunci pencarian, tab organisasi, fakultas, program studi, atau status keanggotaan.'}
+                </p>
+                {adaFilterAktif ? (
+                  <button
+                    type="button"
+                    onClick={handleResetFilter}
+                    className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-[2px] bg-[#0B1E36] hover:bg-[#173A68] text-white text-xs font-semibold cursor-pointer transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_14px_-4px_rgba(11,30,54,0.3)]"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Tampilkan Semua Anggota</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenTambah('manual')}
+                    className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-[2px] bg-[#0B1E36] hover:bg-[#173A68] text-white text-xs font-semibold cursor-pointer transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_6px_14px_-4px_rgba(11,30,54,0.3)]"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Tambah Anggota</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[960px] text-left text-xs">
+                    <thead className="bg-slate-50/70 border-b border-slate-300 text-slate-500 font-bold uppercase text-[10px] tracking-[0.08em]">
+                      <tr>
+                        <th className="px-5 py-3.5">NIM</th>
+                        <th className="px-5 py-3.5">Nama Lengkap</th>
+                        <th className="px-4 py-3.5 text-center">Semester</th>
+                        <th className="px-5 py-3.5">Fakultas</th>
+                        <th className="px-5 py-3.5">Program Studi</th>
+                        <th className="px-4 py-3.5 text-center">Ormawa</th>
+                        <th className="px-5 py-3.5">Jabatan</th>
+                        <th className="px-4 py-3.5 text-center">Status</th>
+                        <th className="px-5 py-3.5 text-center">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {dataHalaman.map((item) => {
+                        const isAktif = item.statusKeanggotaan === 'AKTIF';
+                        return (
+                          <tr
+                            key={item.id}
+                            className="bg-white transition-all duration-150 hover:bg-[#0B1E36]/[0.04] hover:shadow-[inset_3px_0_0_0_#0B1E36]"
+                          >
+                            <td className="px-5 py-3.5 font-mono text-[11.5px] font-bold text-[#0B1E36] tabular-nums whitespace-nowrap">
+                              {item.nim}
+                            </td>
+                            <td className="px-5 py-3.5 font-bold text-[13px] text-[#0B1E36]">
+                              {item.nama}
+                            </td>
+                            <td className="px-4 py-3.5 text-center font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                              {item.semester}
+                            </td>
+                            <td className="px-5 py-3.5 text-slate-700 font-medium whitespace-nowrap">
+                              {item.fakultas}
+                            </td>
+                            <td className="px-5 py-3.5 text-slate-700 font-medium whitespace-nowrap">
+                              {item.prodi}
+                            </td>
+                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center px-2.5 py-1 rounded-[2px] border text-[10.5px] font-bold tracking-[0.04em] ${badgeOrmawaClass(
+                                  item.ormawa
+                                )}`}
+                              >
+                                {item.ormawa}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5 text-slate-800 font-semibold whitespace-nowrap">
+                              {item.jabatan}
+                            </td>
+                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-[10.5px] font-bold tracking-[0.02em] ${
+                                  isAktif
+                                    ? 'border-emerald-300/80 bg-emerald-50 text-emerald-800'
+                                    : 'border-rose-300/80 bg-rose-50 text-rose-800'
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    isAktif ? 'bg-emerald-600' : 'bg-rose-600'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                                <span>{item.statusKeanggotaan}</span>
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5 text-center whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEdit(item)}
+                                  className="w-8 h-8 inline-flex items-center justify-center rounded-[2px] border border-slate-300 bg-white text-[#0B1E36] cursor-pointer transition-all duration-150 hover:bg-[#0B1E36] hover:border-[#0B1E36] hover:text-white"
+                                  title="Edit"
+                                  aria-label={`Edit ${item.nama}`}
+                                >
+                                  <SquarePen className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenHapus(item)}
+                                  className="w-8 h-8 inline-flex items-center justify-center rounded-[2px] border border-rose-200 bg-rose-50 text-rose-600 cursor-pointer transition-all duration-150 hover:bg-rose-600 hover:border-rose-600 hover:text-white"
+                                  title="Hapus"
+                                  aria-label={`Hapus ${item.nama}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Footer & Navigasi Halaman Tabel (10 Baris per Halaman) */}
+                <div className="px-5 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs text-slate-600 tabular-nums">
+                    Menampilkan{' '}
+                    <span className="font-bold text-[#0B1E36]">
+                      {indeksMulai + 1}–
+                      {Math.min(indeksMulai + ITEMS_PER_PAGE, totalAnggotaUnik)}
+                    </span>{' '}
+                    dari <span className="font-bold text-[#0B1E36]">{totalAnggotaUnik}</span>{' '}
+                    mahasiswa
+                    <span className="text-slate-500"> · {labelPeriode}</span>
+                  </p>
+
+                  {totalPages > 1 && (
+                    <nav
+                      className="flex items-center gap-1.5 self-start sm:self-auto"
+                      aria-label="Navigasi halaman tabel"
                     >
-                      {entry.ormawa}: {entry.jumlah}
-                    </span>
-                  ))}
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                        disabled={safePage === 1}
+                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-[2px] border border-slate-300 bg-white text-xs font-semibold text-[#0B1E36] cursor-pointer transition-all duration-150 hover:bg-[#0B1E36] hover:border-[#0B1E36] hover:text-white disabled:opacity-40 disabled:pointer-events-none"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <span>Sebelumnya</span>
+                      </button>
+
+                      <div className="flex items-center gap-1">
+                        {daftarNomorHalaman.map((nomor, idx) =>
+                          nomor === '...' ? (
+                            <span
+                              key={`ellipsis-${idx}`}
+                              className="w-8 h-8 inline-flex items-center justify-center text-xs font-semibold text-slate-400 select-none"
+                            >
+                              ...
+                            </span>
+                          ) : (
+                            <button
+                              key={nomor}
+                              type="button"
+                              onClick={() => setCurrentPage(nomor)}
+                              aria-current={safePage === nomor ? 'page' : undefined}
+                              className={`w-8 h-8 rounded-[2px] border text-xs font-bold tabular-nums cursor-pointer transition-all duration-150 ${
+                                safePage === nomor
+                                  ? 'bg-[#0B1E36] border-[#0B1E36] text-white shadow-[0_2px_6px_rgba(11,30,54,0.25)]'
+                                  : 'bg-white border-slate-300 text-[#0B1E36] hover:bg-[#0B1E36] hover:border-[#0B1E36] hover:text-white'
+                              }`}
+                            >
+                              {nomor}
+                            </button>
+                          )
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+                        }
+                        disabled={safePage === totalPages}
+                        className="inline-flex items-center gap-1 h-8 px-2.5 rounded-[2px] border border-slate-300 bg-white text-xs font-semibold text-[#0B1E36] cursor-pointer transition-all duration-150 hover:bg-[#0B1E36] hover:border-[#0B1E36] hover:text-white disabled:opacity-40 disabled:pointer-events-none"
+                      >
+                        <span>Berikutnya</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </nav>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+
+          {/* Kartu Riwayat Kepengurusan */}
+          <div
+            style={{ animationDelay: '225ms' }}
+            className="animate-fade-up bg-white rounded-[2px] border border-slate-300 border-l-[3px] border-l-[#0B1E36] shadow-[0_1px_2px_rgba(11,30,54,0.06)] px-5 sm:px-6 py-4 flex flex-col md:flex-row justify-between md:items-center gap-4 mb-8 shrink-0"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-[2px] bg-slate-50 border border-slate-300 text-[#0B1E36] flex items-center justify-center shrink-0">
+                <Network className="w-[18px] h-[18px]" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-[14px] font-bold text-[#0B1E36]">
+                  Riwayat Kepengurusan
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Simpan daftar pengurus dan jabatan per tahun; anggota lama tetap tercatat.
+                </p>
               </div>
             </div>
+            <a
+              href="/biro/struktur"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[2px] bg-[#0B1E36] hover:bg-[#173A68] border border-[#0B1E36] text-white text-xs font-semibold transition-all duration-150 cursor-pointer self-start md:self-auto whitespace-nowrap hover:-translate-y-0.5 hover:shadow-[0_6px_14px_-4px_rgba(11,30,54,0.3)] active:translate-y-0"
+            >
+              <Network className="w-3.5 h-3.5" />
+              <span>Lihat Struktur</span>
+            </a>
+          </div>
 
-            <div className="flex items-center justify-between gap-3 pt-5 mt-5 border-t border-slate-200">
+          {/* Footer */}
+          <footer className="mt-auto pt-5 pb-1 border-t border-slate-300 text-[11px] text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-4 shrink-0">
+            <div className="flex items-center gap-3">
+              <img
+                src="/logo sibeo.jpeg"
+                alt="Logo SI-BEO"
+                className="w-8 h-8 object-contain rounded-[2px] bg-white p-0.5 border border-slate-300"
+              />
+              <div>
+                <span className="font-bold text-xs text-[#0B1E36] tracking-tight block">
+                  SI-BEO
+                </span>
+                <span className="text-[10.5px] text-slate-500">
+                  Sistem Informasi Beasiswa &amp; Ormawa
+                </span>
+              </div>
+            </div>
+            <p className="text-center sm:text-right text-xs text-slate-500">
+              © 2026 SI-BEO · Satu Akses, Beragam Peluang.
+            </p>
+          </footer>
+        </div>
+      </main>
+
+      {/* MODAL PILIHAN UNDUH PDF & UNDUH EXCEL */}
+      {(activeModal === 'exportPdf' || activeModal === 'exportExcel') && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#07162A]/60 backdrop-blur-[2px] p-4"
+          onClick={() => {
+            if (!isExportingPdf) setActiveModal(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-export-judul"
+        >
+          <div
+            className="animate-modal-in bg-white w-full max-w-xl rounded-[2px] shadow-[0_24px_56px_-12px_rgba(7,22,42,0.5)] overflow-hidden border border-slate-300"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {/* Header Modal Midnight Navy */}
+            <div
+              style={{
+                background: 'linear-gradient(125deg, #07162A 0%, #0B1E36 100%)',
+              }}
+              className="relative overflow-hidden px-6 py-5 flex items-start justify-between gap-4 border-b border-white/10"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-0 right-16 w-px bg-white/[0.06]"
+              />
+              <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-[2px] bg-white/10 border border-white/20 text-white flex items-center justify-center shrink-0 mt-0.5">
+                  {activeModal === 'exportPdf' ? (
+                    <Download className="w-5 h-5" />
+                  ) : (
+                    <FileSpreadsheet className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-300">
+                    Ekspor Data · {activeModal === 'exportPdf' ? 'PDF' : 'Excel'}
+                  </p>
+                  <h3
+                    id="modal-export-judul"
+                    className="text-base sm:text-lg font-bold text-white leading-snug mt-0.5"
+                  >
+                    {activeModal === 'exportPdf'
+                      ? 'Unduh Laporan PDF'
+                      : 'Unduh Laporan Excel'}
+                  </h3>
+                  <p className="text-xs text-slate-300/90 mt-0.5">
+                    Pilih ormawa, periode, fakultas, dan status data yang akan diunduh.
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 disabled={isExportingPdf}
                 onClick={() => setActiveModal(null)}
-                className="px-5 py-2.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl cursor-pointer transition-colors disabled:opacity-50"
-              >
-                Batal
-              </button>
-              {activeModal === 'exportPdf' ? (
-                <button
-                  type="button"
-                  disabled={dataSiapUnduh.length === 0 || isExportingPdf}
-                  onClick={() => void handleUnduhPdf()}
-                  className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] disabled:bg-slate-300 text-white text-xs font-semibold rounded-xl cursor-pointer disabled:cursor-not-allowed transition-colors inline-flex items-center gap-2"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>
-                    {isExportingPdf
-                      ? 'Membuat PDF...'
-                      : `Unduh PDF (${dataSiapUnduh.length})`}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={dataSiapUnduh.length === 0}
-                  onClick={handleExportExcel}
-                  className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] disabled:bg-slate-300 text-white text-xs font-semibold rounded-xl cursor-pointer disabled:cursor-not-allowed transition-colors inline-flex items-center gap-2"
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  <span>Unduh Excel ({dataSiapUnduh.length})</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL FILTER */}
-      {activeModal === 'filter' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-lg shadow-xl overflow-hidden border border-slate-300 p-6 space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-200 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Filter Anggota Ormawa</h3>
-                <p className="text-[11px] text-slate-500">
-                  Pilih satu atau beberapa kriteria sekaligus
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveModal(null)}
-                className="w-7 h-7 rounded-md hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer transition-colors"
+                className="relative z-10 w-8 h-8 rounded-[2px] border border-white/20 bg-white/10 text-white flex items-center justify-center cursor-pointer transition-colors duration-150 hover:bg-white hover:text-[#0B1E36] hover:border-white disabled:opacity-50 shrink-0"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Ormawa
-                </label>
-                <div className="relative">
-                  <select
-                    value={filterState.ormawa}
-                    onChange={(e) => {
-                      const nilai = e.target.value;
-                      setFilterState((prev) => ({ ...prev, ormawa: nilai }));
-                      setSelectedOrmawaTab(nilai || 'Semua');
-                      setCurrentPage(1);
-                    }}
-                    className={selectFieldClass}
-                  >
-                    <option value="">Semua Ormawa</option>
-                    {ORMAWA_OPTIONS.map((b) => (
-                      <option key={b} value={b}>{b}</option>
+            <div className="p-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={filterLabelClass}>Ormawa</label>
+                  <div className="relative">
+                    <select
+                      value={exportFilter.ormawa}
+                      onChange={(e) =>
+                        setExportFilter({
+                          ...exportFilter,
+                          ormawa: e.target.value as OrmawaType | '',
+                        })
+                      }
+                      className={selectModalClass}
+                    >
+                      <option value="">Semua Ormawa</option>
+                      {ORMAWA_OPTIONS.map((orm) => (
+                        <option key={orm} value={orm}>
+                          {orm}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className={filterLabelClass}>Periode (Tahun Akademik)</label>
+                  <div className="relative">
+                    <select
+                      value={exportFilter.periode}
+                      onChange={(e) =>
+                        setExportFilter({ ...exportFilter, periode: e.target.value })
+                      }
+                      className={selectModalClass}
+                    >
+                      <option value="">Semua Periode</option>
+                      {opsiPeriodeTersedia.map((tahun) => (
+                        <option key={tahun} value={tahun}>
+                          {tahun}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className={filterLabelClass}>Fakultas</label>
+                  <div className="relative">
+                    <select
+                      value={exportFilter.fakultas}
+                      onChange={(e) =>
+                        setExportFilter({
+                          ...exportFilter,
+                          fakultas: e.target.value,
+                          prodi: '',
+                        })
+                      }
+                      className={selectModalClass}
+                    >
+                      <option value="">Semua Fakultas</option>
+                      {Object.keys(prodiMapping).map((fak) => (
+                        <option key={fak} value={fak}>
+                          {fak}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className={filterLabelClass}>Program Studi</label>
+                  <div className="relative">
+                    <select
+                      value={exportFilter.prodi}
+                      disabled={!exportFilter.fakultas}
+                      onChange={(e) =>
+                        setExportFilter({ ...exportFilter, prodi: e.target.value })
+                      }
+                      className={selectModalClass}
+                    >
+                      <option value="">
+                        {exportFilter.fakultas
+                          ? 'Semua Program Studi'
+                          : 'Pilih fakultas dulu'}
+                      </option>
+                      {availableProdiExport.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className={filterLabelClass}>Status Keanggotaan</label>
+                  <div className="relative">
+                    <select
+                      value={exportFilter.statusKeanggotaan}
+                      onChange={(e) =>
+                        setExportFilter({
+                          ...exportFilter,
+                          statusKeanggotaan: e.target.value as
+                            | ''
+                            | 'AKTIF'
+                            | 'TIDAK AKTIF',
+                        })
+                      }
+                      className={selectModalClass}
+                    >
+                      <option value="">Semua Status</option>
+                      <option value="AKTIF">AKTIF</option>
+                      <option value="TIDAK AKTIF">TIDAK AKTIF</option>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Ringkasan Data Siap Diunduh */}
+              <div className="mt-5 p-4 rounded-[2px] bg-slate-50 border border-slate-300 border-l-[3px] border-l-[#0B1E36] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700">
+                    Jumlah data siap diunduh:
+                  </span>
+                  <span className="text-xs font-bold text-[#0B1E36] tabular-nums">
+                    {dataSiapUnduh.length} Anggota
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-[2px] text-[10.5px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300/80 tabular-nums">
+                    Aktif: {ringkasanExport.aktif}
+                  </span>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-[2px] text-[10.5px] font-bold bg-rose-50 text-rose-800 border border-rose-300/80 tabular-nums">
+                    Tidak Aktif: {ringkasanExport.tidakAktif}
+                  </span>
+                  {!exportFilter.ormawa &&
+                    ringkasanExport.perOrmawa.map((entry) => (
+                      <span
+                        key={entry.ormawa}
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-[2px] text-[10.5px] font-bold bg-white text-[#0B1E36] border border-slate-300 tabular-nums"
+                      >
+                        {entry.ormawa}: {entry.jumlah}
+                      </span>
                     ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Fakultas
-                </label>
-                <div className="relative">
-                  <select
-                    value={filterState.fakultas}
-                    onChange={(e) => {
-                      setFilterState({ ...filterState, fakultas: e.target.value, prodi: '' });
-                      setCurrentPage(1);
-                    }}
-                    className={selectFieldClass}
+              <div className="flex items-center justify-between gap-3 pt-5 mt-5 border-t border-slate-200">
+                <button
+                  type="button"
+                  disabled={isExportingPdf}
+                  onClick={() => setActiveModal(null)}
+                  className="px-5 py-2.5 border border-slate-300 bg-white hover:bg-slate-50 text-[#0B1E36] text-xs font-semibold rounded-[2px] cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                {activeModal === 'exportPdf' ? (
+                  <button
+                    type="button"
+                    disabled={dataSiapUnduh.length === 0 || isExportingPdf}
+                    onClick={() => void handleUnduhPdf()}
+                    className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#173A68] disabled:bg-slate-300 text-white text-xs font-semibold rounded-[2px] cursor-pointer disabled:cursor-not-allowed transition-colors inline-flex items-center gap-2"
                   >
-                    <option value="">Semua Fakultas</option>
-                    {Object.keys(prodiMapping).map((f) => (
-                      <option key={f} value={f}>{f}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Program Studi
-                </label>
-                <div className="relative">
-                  <select
-                    value={filterState.prodi}
-                    disabled={!filterState.fakultas}
-                    onChange={(e) => {
-                      setFilterState({ ...filterState, prodi: e.target.value });
-                      setCurrentPage(1);
-                    }}
-                    className={selectFieldClass}
+                    <Download className="w-4 h-4" />
+                    <span>
+                      {isExportingPdf
+                        ? 'Membuat PDF...'
+                        : `Unduh PDF (${dataSiapUnduh.length})`}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={dataSiapUnduh.length === 0}
+                    onClick={handleExportExcel}
+                    className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#173A68] disabled:bg-slate-300 text-white text-xs font-semibold rounded-[2px] cursor-pointer disabled:cursor-not-allowed transition-colors inline-flex items-center gap-2"
                   >
-                    <option value="">
-                      {filterState.fakultas
-                        ? 'Semua Program Studi'
-                        : 'Pilih fakultas terlebih dahulu'}
-                    </option>
-                    {availableProdiFilter.map((p) => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
+                    <FileSpreadsheet className="w-4 h-4" />
+                    <span>Unduh Excel ({dataSiapUnduh.length})</span>
+                  </button>
+                )}
               </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Status Keanggotaan
-                </label>
-                <div className="relative">
-                  <select
-                    value={filterState.statusKeanggotaan}
-                    onChange={(e) => {
-                      setFilterState({ ...filterState, statusKeanggotaan: e.target.value });
-                      setCurrentPage(1);
-                    }}
-                    className={selectFieldClass}
-                  >
-                    <option value="">Semua Status</option>
-                    <option value="AKTIF">AKTIF</option>
-                    <option value="TIDAK AKTIF">TIDAK AKTIF</option>
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-between items-center pt-4 border-t border-slate-200">
-              <button
-                type="button"
-                onClick={handleResetFilter}
-                className="px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md cursor-pointer transition-colors"
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveModal(null)}
-                className="px-5 py-2 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-md cursor-pointer transition-colors"
-              >
-                Selesai
-              </button>
             </div>
           </div>
         </div>
@@ -2459,20 +2896,44 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
       {/* MODAL TAMBAH ANGGOTA (INPUT MANUAL & UNGGAH EXCEL) */}
       {activeModal === 'tambah' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="animate-card-enter bg-white w-full max-w-2xl rounded-lg shadow-xl overflow-hidden border border-slate-300 max-h-[90vh] flex flex-col">
-            {/* Header Modal */}
-            <div className="flex justify-between items-center px-6 py-4 bg-slate-50 border-b border-slate-200 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-md bg-[#0B1E36] text-white flex items-center justify-center shrink-0">
-                  <UserPlus className="w-4 h-4" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#07162A]/60 backdrop-blur-[2px] p-4"
+          onClick={handleTutupTambahModal}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-tambah-judul"
+        >
+          <div
+            className="animate-modal-in bg-white w-full max-w-2xl rounded-[2px] shadow-[0_24px_56px_-12px_rgba(7,22,42,0.5)] overflow-hidden border border-slate-300 max-h-[90vh] flex flex-col"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {/* Header Modal Midnight Navy */}
+            <div
+              style={{
+                background: 'linear-gradient(125deg, #07162A 0%, #0B1E36 100%)',
+              }}
+              className="relative overflow-hidden px-6 py-5 flex items-start justify-between gap-4 shrink-0 border-b border-white/10"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-0 right-16 w-px bg-white/[0.06]"
+              />
+              <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-[2px] bg-white/10 border border-white/20 text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <UserPlus className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-300">
+                    Ormawa · Tambah Anggota
+                  </p>
+                  <h3
+                    id="modal-tambah-judul"
+                    className="text-base sm:text-lg font-bold text-white leading-snug mt-0.5"
+                  >
                     Tambah Data Anggota Ormawa
                   </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Input anggota satuan secara manual atau impor massal dari file Excel
+                  <p className="text-xs text-slate-300/90 mt-0.5">
+                    Input anggota satuan secara manual atau impor massal dari file Excel.
                   </p>
                 </div>
               </div>
@@ -2480,7 +2941,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 type="button"
                 onClick={handleTutupTambahModal}
                 disabled={isSubmitting}
-                className="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50"
+                className="relative z-10 w-8 h-8 rounded-[2px] border border-white/20 bg-white/10 text-white flex items-center justify-center cursor-pointer transition-colors duration-150 hover:bg-white hover:text-[#0B1E36] hover:border-white disabled:opacity-50 shrink-0"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
@@ -2488,8 +2949,8 @@ export const DataAnggotaOrmawa: React.FC = () => {
             </div>
 
             {/* Tab Switcher */}
-            <div className="px-6 pt-4 shrink-0">
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-md border border-slate-200">
+            <div className="px-6 pt-4 pb-3 bg-slate-50 border-b border-slate-200 shrink-0">
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-white rounded-[2px] border border-slate-300">
                 <button
                   type="button"
                   disabled={isSubmitting}
@@ -2497,10 +2958,10 @@ export const DataAnggotaOrmawa: React.FC = () => {
                     setTabTambah('manual');
                     setManualError('');
                   }}
-                  className={`py-2 px-3 rounded-sm text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                  className={`py-2 px-3 rounded-[2px] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
                     tabTambah === 'manual'
-                      ? 'bg-white text-[#0B1E36] shadow-sm border border-slate-200'
-                      : 'text-slate-500 hover:text-slate-800'
+                      ? 'bg-[#0B1E36] text-white'
+                      : 'text-slate-600 hover:text-[#0B1E36] hover:bg-slate-50'
                   }`}
                 >
                   <UserPlus className="w-3.5 h-3.5" />
@@ -2513,10 +2974,10 @@ export const DataAnggotaOrmawa: React.FC = () => {
                     setTabTambah('excel');
                     setUploadError('');
                   }}
-                  className={`py-2 px-3 rounded-sm text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
+                  className={`py-2 px-3 rounded-[2px] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
                     tabTambah === 'excel'
-                      ? 'bg-white text-[#0B1E36] shadow-sm border border-slate-200'
-                      : 'text-slate-500 hover:text-slate-800'
+                      ? 'bg-[#0B1E36] text-white'
+                      : 'text-slate-600 hover:text-[#0B1E36] hover:bg-slate-50'
                   }`}
                 >
                   <Upload className="w-3.5 h-3.5" />
@@ -2531,7 +2992,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 <form onSubmit={simpanAnggotaBaru} className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                      <label className={filterLabelClass}>
                         Nama Mahasiswa <span className="text-rose-500">*</span>
                       </label>
                       <input
@@ -2542,12 +3003,12 @@ export const DataAnggotaOrmawa: React.FC = () => {
                           setFormData({ ...formData, nama: e.target.value });
                           setManualError('');
                         }}
-                        className={inputFieldClass}
+                        className={inputModalClass}
                         required
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                      <label className={filterLabelClass}>
                         NIM <span className="text-rose-500">*</span>
                       </label>
                       <input
@@ -2562,31 +3023,29 @@ export const DataAnggotaOrmawa: React.FC = () => {
                           });
                           setManualError('');
                         }}
-                        className={inputFieldClass}
+                        className={inputModalClass}
                         required
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                        Semester (1-8)
-                      </label>
+                      <label className={filterLabelClass}>Semester (1–8)</label>
                       <div className="relative">
                         <select
                           value={formData.semester}
                           onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
-                          className={selectFieldClass}
+                          className={selectModalClass}
                         >
                           {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
-                            <option key={sem} value={sem}>Semester {sem}</option>
+                            <option key={sem} value={sem}>
+                              Semester {sem}
+                            </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                        Ormawa
-                      </label>
+                      <label className={filterLabelClass}>Ormawa</label>
                       <div className="relative">
                         <select
                           value={formData.ormawa}
@@ -2594,19 +3053,19 @@ export const DataAnggotaOrmawa: React.FC = () => {
                             setFormData({ ...formData, ormawa: e.target.value });
                             setManualError('');
                           }}
-                          className={selectFieldClass}
+                          className={selectModalClass}
                         >
                           {ORMAWA_OPTIONS.map((orm) => (
-                            <option key={orm} value={orm}>{orm}</option>
+                            <option key={orm} value={orm}>
+                              {orm}
+                            </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                        Fakultas
-                      </label>
+                      <label className={filterLabelClass}>Fakultas</label>
                       <div className="relative">
                         <select
                           value={formData.fakultas}
@@ -2615,70 +3074,72 @@ export const DataAnggotaOrmawa: React.FC = () => {
                             const firstProdi = daftarProdiUntukFakultas(selectedFak)[0] || '';
                             setFormData({ ...formData, fakultas: selectedFak, prodi: firstProdi });
                           }}
-                          className={selectFieldClass}
+                          className={selectModalClass}
                         >
                           {Object.keys(prodiMapping).map((fak) => (
-                            <option key={fak} value={fak}>{fak}</option>
+                            <option key={fak} value={fak}>
+                              {fak}
+                            </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                        Program Studi
-                      </label>
+                      <label className={filterLabelClass}>Program Studi</label>
                       <div className="relative">
                         <select
                           value={formData.prodi}
                           onChange={(e) => setFormData({ ...formData, prodi: e.target.value })}
-                          className={selectFieldClass}
+                          className={selectModalClass}
                         >
                           {availableProdiForm.map((p) => (
-                            <option key={p} value={p}>{p}</option>
+                            <option key={p} value={p}>
+                              {p}
+                            </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                        Jabatan
-                      </label>
+                      <label className={filterLabelClass}>Jabatan</label>
                       <div className="relative">
                         <select
                           value={formData.jabatan}
                           onChange={(e) => setFormData({ ...formData, jabatan: e.target.value })}
-                          className={selectFieldClass}
+                          className={selectModalClass}
                         >
                           {JABATAN_OPTIONS.map((jbt) => (
-                            <option key={jbt} value={jbt}>{jbt}</option>
+                            <option key={jbt} value={jbt}>
+                              {jbt}
+                            </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                        Status Keanggotaan
-                      </label>
+                      <label className={filterLabelClass}>Status Keanggotaan</label>
                       <div className="relative">
                         <select
                           value={formData.statusKeanggotaan}
-                          onChange={(e) => setFormData({ ...formData, statusKeanggotaan: e.target.value })}
-                          className={selectFieldClass}
+                          onChange={(e) =>
+                            setFormData({ ...formData, statusKeanggotaan: e.target.value })
+                          }
+                          className={selectModalClass}
                         >
                           {['AKTIF', 'TIDAK AKTIF'].map((st) => (
-                            <option key={st} value={st}>{st}</option>
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                        Periode
-                      </label>
+                    <div className="md:col-span-2">
+                      <label className={filterLabelClass}>Periode</label>
                       <div className="relative">
                         <select
                           value={formData.periode}
@@ -2686,20 +3147,26 @@ export const DataAnggotaOrmawa: React.FC = () => {
                             setFormData({ ...formData, periode: e.target.value });
                             setManualError('');
                           }}
-                          className={selectFieldClass}
+                          className={selectModalClass}
                         >
-                          {opsiPeriodeTersedia.map((prd) => (
-                            <option key={prd} value={prd}>{prd}</option>
-                          ))}
+                          {opsiPeriodeTersedia.length > 0 ? (
+                            opsiPeriodeTersedia.map((prd) => (
+                              <option key={prd} value={prd}>
+                                {prd}
+                              </option>
+                            ))
+                          ) : (
+                            <option value="">Memuat...</option>
+                          )}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                   </div>
 
                   {manualError && (
-                    <div className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div className="p-3 rounded-[2px] bg-rose-50 border border-rose-200 border-l-[3px] border-l-rose-600 text-rose-800 text-[11px] font-medium flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                       <span>{manualError}</span>
                     </div>
                   )}
@@ -2709,14 +3176,14 @@ export const DataAnggotaOrmawa: React.FC = () => {
                       type="button"
                       disabled={isSubmitting}
                       onClick={handleTutupTambahModal}
-                      className="px-5 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md cursor-pointer transition-colors disabled:opacity-50"
+                      className="px-5 py-2.5 border border-slate-300 bg-white hover:bg-slate-50 text-[#0B1E36] text-xs font-semibold rounded-[2px] cursor-pointer transition-colors disabled:opacity-50"
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="px-6 py-2 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-md cursor-pointer transition-colors disabled:opacity-60"
+                      className="px-6 py-2.5 bg-[#0B1E36] hover:bg-[#173A68] text-white text-xs font-semibold rounded-[2px] cursor-pointer transition-colors disabled:opacity-60"
                     >
                       {isSubmitting ? 'Menyimpan...' : 'Simpan'}
                     </button>
@@ -2725,9 +3192,9 @@ export const DataAnggotaOrmawa: React.FC = () => {
               ) : (
                 <form onSubmit={handleSimpanUploadExcel} className="space-y-4 text-xs">
                   {/* Unduh Template Bar */}
-                  <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="p-3.5 rounded-[2px] bg-slate-50 border border-slate-300 border-l-[3px] border-l-[#0B1E36] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-bold text-slate-800 text-[11px]">
+                      <p className="font-bold text-[#0B1E36] text-[11.5px]">
                         Format Baku Excel (5 Kolom)
                       </p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
@@ -2737,7 +3204,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleUnduhTemplateExcel}
-                      className="px-3 py-2 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                      className="px-3 py-2 bg-white hover:bg-[#0B1E36] hover:text-white hover:border-[#0B1E36] border border-slate-300 text-[#0B1E36] rounded-[2px] text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Unduh Template</span>
@@ -2747,7 +3214,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                   {/* Pilihan Ormawa Tujuan & Periode */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                      <label className={filterLabelClass}>
                         Ormawa Tujuan <span className="text-rose-500">*</span>
                       </label>
                       <div className="relative">
@@ -2757,7 +3224,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                             setUploadOrmawa(e.target.value as OrmawaType | '');
                             setUploadError('');
                           }}
-                          className={selectFieldClass}
+                          className={selectModalClass}
                           required
                         >
                           <option value="">— Pilih Ormawa —</option>
@@ -2767,12 +3234,12 @@ export const DataAnggotaOrmawa: React.FC = () => {
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                      <label className={filterLabelClass}>
                         Periode Kepengurusan <span className="text-rose-500">*</span>
                       </label>
                       <div className="relative">
@@ -2782,23 +3249,27 @@ export const DataAnggotaOrmawa: React.FC = () => {
                             setUploadPeriode(e.target.value);
                             setUploadError('');
                           }}
-                          className={selectFieldClass}
+                          className={selectModalClass}
                           required
                         >
-                          {opsiPeriodeTersedia.map((tahun) => (
-                            <option key={tahun} value={tahun}>
-                              {tahun}
-                            </option>
-                          ))}
+                          {opsiPeriodeTersedia.length > 0 ? (
+                            opsiPeriodeTersedia.map((tahun) => (
+                              <option key={tahun} value={tahun}>
+                                {tahun}
+                              </option>
+                            ))
+                          ) : (
+                            <option value="">Memuat...</option>
+                          )}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                   </div>
 
                   {/* Input File */}
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                    <label className={filterLabelClass}>
                       File Excel (.xlsx, .xls, .csv) <span className="text-rose-500">*</span>
                     </label>
                     <input
@@ -2806,26 +3277,26 @@ export const DataAnggotaOrmawa: React.FC = () => {
                       type="file"
                       accept=".xlsx,.xls,.csv"
                       onChange={handleFileExcelChange}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-md bg-slate-50/70 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-sm file:border-0 file:text-xs file:font-semibold file:bg-[#0B1E36] file:text-white cursor-pointer"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-[2px] bg-slate-50 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-[2px] file:border-0 file:text-xs file:font-semibold file:bg-[#0B1E36] file:text-white cursor-pointer"
                       required={parsedUploadRows.length === 0}
                     />
-                    <p className="text-[10px] text-slate-500 mt-1">
+                    <p className="text-[10.5px] text-slate-500 mt-1.5">
                       Semua baris valid otomatis dicatat dengan Jabatan{' '}
-                      <span className="font-semibold text-slate-700">Anggota</span> dan Status{' '}
-                      <span className="font-semibold text-slate-700">AKTIF</span> (dapat diubah melalui Edit).
+                      <span className="font-bold text-[#0B1E36]">Anggota</span> dan Status{' '}
+                      <span className="font-bold text-[#0B1E36]">AKTIF</span> (dapat diubah melalui Edit).
                     </p>
                   </div>
 
                   {peringatanNamaFile && (
-                    <div className="p-3 rounded-md bg-amber-50 border border-amber-300 text-amber-900 text-[11px] flex items-start gap-2">
+                    <div className="p-3 rounded-[2px] bg-amber-50 border border-amber-300 border-l-[3px] border-l-amber-500 text-amber-900 text-[11px] flex items-start gap-2">
                       <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                       <span>{peringatanNamaFile}</span>
                     </div>
                   )}
 
                   {uploadError && (
-                    <div className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div className="p-3 rounded-[2px] bg-rose-50 border border-rose-200 border-l-[3px] border-l-rose-600 text-rose-800 text-[11px] font-medium flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                       <span>{uploadError}</span>
                     </div>
                   )}
@@ -2833,32 +3304,32 @@ export const DataAnggotaOrmawa: React.FC = () => {
                   {/* Ringkasan & Pratinjau Tabel Validasi */}
                   {evaluasiUploadRows.length > 0 && (
                     <div className="space-y-2.5">
-                      <div className="p-3 rounded-md bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="p-3 rounded-[2px] bg-slate-50 border border-slate-300 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <div className="inline-flex items-center gap-2 min-w-0">
                           <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
-                          <span className="font-bold text-slate-800 truncate">{uploadFileName}</span>
+                          <span className="font-bold text-[#0B1E36] truncate">{uploadFileName}</span>
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 font-semibold">
-                          <span className="px-2 py-0.5 rounded-sm bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        <div className="flex flex-wrap items-center gap-1.5 font-bold">
+                          <span className="px-2 py-0.5 rounded-[2px] bg-emerald-50 text-emerald-800 border border-emerald-300/80 tabular-nums">
                             {barisValidSiapSimpan.length} Valid
                           </span>
                           {jumlahDuplikatUpload > 0 && (
-                            <span className="px-2 py-0.5 rounded-sm bg-amber-50 text-amber-800 border border-amber-200">
+                            <span className="px-2 py-0.5 rounded-[2px] bg-amber-50 text-amber-800 border border-amber-300/80 tabular-nums">
                               {jumlahDuplikatUpload} Duplikat
                             </span>
                           )}
                           {jumlahInvalidUpload > 0 && (
-                            <span className="px-2 py-0.5 rounded-sm bg-rose-50 text-rose-700 border border-rose-200">
+                            <span className="px-2 py-0.5 rounded-[2px] bg-rose-50 text-rose-800 border border-rose-300/80 tabular-nums">
                               {jumlahInvalidUpload} Perlu Diperbaiki
                             </span>
                           )}
                         </div>
                       </div>
 
-                      <div className="border border-slate-200 rounded-md overflow-hidden">
+                      <div className="border border-slate-300 rounded-[2px] overflow-hidden">
                         <div className="overflow-x-auto max-h-52 overflow-y-auto">
                           <table className="w-full text-left text-[11px] whitespace-nowrap">
-                            <thead className="bg-slate-100 text-slate-600 font-bold sticky top-0 border-b border-slate-200">
+                            <thead className="bg-slate-100 text-slate-600 font-bold uppercase text-[10px] tracking-[0.06em] sticky top-0 border-b border-slate-300">
                               <tr>
                                 <th className="py-2 px-3">Baris</th>
                                 <th className="py-2 px-3">NIM</th>
@@ -2868,7 +3339,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                                 <th className="py-2 px-3">Status</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
+                            <tbody className="divide-y divide-slate-200 bg-white">
                               {evaluasiUploadRows.slice(0, 20).map((row) => (
                                 <tr
                                   key={`${row.barisExcel}-${row.nim}`}
@@ -2880,13 +3351,13 @@ export const DataAnggotaOrmawa: React.FC = () => {
                                       : ''
                                   }
                                 >
-                                  <td className="py-2 px-3 text-slate-400 font-mono tabular-nums">
+                                  <td className="py-2 px-3 text-slate-500 font-mono tabular-nums">
                                     #{row.barisExcel}
                                   </td>
-                                  <td className="py-2 px-3 font-mono tabular-nums font-semibold text-slate-700">
+                                  <td className="py-2 px-3 font-mono tabular-nums font-bold text-[#0B1E36]">
                                     {row.nim || '—'}
                                   </td>
-                                  <td className="py-2 px-3 font-semibold text-slate-800 max-w-40 truncate">
+                                  <td className="py-2 px-3 font-semibold text-slate-900 max-w-40 truncate">
                                     {row.nama || '—'}
                                   </td>
                                   <td className="py-2 px-3 text-center tabular-nums text-slate-600">
@@ -2898,15 +3369,15 @@ export const DataAnggotaOrmawa: React.FC = () => {
                                   </td>
                                   <td className="py-2 px-3">
                                     {row.statusValidasi === 'valid' ? (
-                                      <span className="inline-flex items-center gap-1 text-emerald-800 font-semibold">
+                                      <span className="inline-flex items-center gap-1 text-emerald-800 font-bold">
                                         <CheckCircle2 className="w-3.5 h-3.5" />
                                         Valid
                                       </span>
                                     ) : (
                                       <span
-                                        className={`font-semibold ${
+                                        className={`font-bold ${
                                           row.statusValidasi === 'duplikat'
-                                            ? 'text-amber-700'
+                                            ? 'text-amber-800'
                                             : 'text-rose-700'
                                         }`}
                                       >
@@ -2920,7 +3391,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                           </table>
                         </div>
                         {evaluasiUploadRows.length > 20 && (
-                          <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 text-[10px] text-slate-500">
+                          <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 text-[10px] text-slate-500 tabular-nums">
                             Menampilkan 20 dari {evaluasiUploadRows.length} baris pertama.
                           </div>
                         )}
@@ -2933,7 +3404,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                       type="button"
                       onClick={handleTutupTambahModal}
                       disabled={isSubmitting}
-                      className="px-5 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md cursor-pointer transition-colors disabled:opacity-50"
+                      className="px-5 py-2.5 border border-slate-300 bg-white hover:bg-slate-50 text-[#0B1E36] text-xs font-semibold rounded-[2px] cursor-pointer transition-colors disabled:opacity-50"
                     >
                       Batal
                     </button>
@@ -2944,7 +3415,7 @@ export const DataAnggotaOrmawa: React.FC = () => {
                         !uploadOrmawa ||
                         barisValidSiapSimpan.length === 0
                       }
-                      className="px-5 py-2 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-md cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#173A68] text-white text-xs font-semibold rounded-[2px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isSubmitting
                         ? 'Menyimpan...'
@@ -2962,19 +3433,46 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
       {/* MODAL EDIT ANGGOTA */}
       {activeModal === 'edit' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="animate-card-enter bg-white w-full max-w-xl rounded-lg shadow-xl overflow-hidden border border-slate-300">
-            <div className="flex justify-between items-center px-6 py-4 bg-slate-50 border-b border-slate-200">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-md bg-[#0B1E36] text-white flex items-center justify-center shrink-0">
-                  <UserPen className="w-4 h-4" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#07162A]/60 backdrop-blur-[2px] p-4"
+          onClick={() => {
+            if (!isSubmitting) setActiveModal(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-edit-judul"
+        >
+          <div
+            className="animate-modal-in bg-white w-full max-w-xl rounded-[2px] shadow-[0_24px_56px_-12px_rgba(7,22,42,0.5)] overflow-hidden border border-slate-300 max-h-[90vh] flex flex-col"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {/* Header Modal Midnight Navy */}
+            <div
+              style={{
+                background: 'linear-gradient(125deg, #07162A 0%, #0B1E36 100%)',
+              }}
+              className="relative overflow-hidden px-6 py-5 flex items-start justify-between gap-4 shrink-0 border-b border-white/10"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-0 right-16 w-px bg-white/[0.06]"
+              />
+              <div className="relative z-10 flex items-start gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-[2px] bg-white/10 border border-white/20 text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <UserPen className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-300">
+                    Ormawa · Edit Data
+                  </p>
+                  <h3
+                    id="modal-edit-judul"
+                    className="text-base sm:text-lg font-bold text-white leading-snug mt-0.5"
+                  >
                     Edit Data Anggota Ormawa
                   </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Perbarui data keanggotaan dan jabatan mahasiswa
+                  <p className="text-xs text-slate-300/90 mt-0.5">
+                    Perbarui data keanggotaan dan jabatan mahasiswa.
                   </p>
                 </div>
               </div>
@@ -2982,19 +3480,20 @@ export const DataAnggotaOrmawa: React.FC = () => {
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => setActiveModal(null)}
-                className="w-7 h-7 rounded-md hover:bg-slate-200/70 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50"
+                className="relative z-10 w-8 h-8 rounded-[2px] border border-white/20 bg-white/10 text-white flex items-center justify-center cursor-pointer transition-colors duration-150 hover:bg-white hover:text-[#0B1E36] hover:border-white disabled:opacity-50 shrink-0"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={simpanPerubahanAnggota} className="p-6 space-y-4">
+            <form
+              onSubmit={simpanPerubahanAnggota}
+              className="p-6 space-y-4 overflow-y-auto flex-1"
+            >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    Nama Mahasiswa
-                  </label>
+                  <label className={filterLabelClass}>Nama Mahasiswa</label>
                   <input
                     type="text"
                     value={formData.nama}
@@ -3002,14 +3501,12 @@ export const DataAnggotaOrmawa: React.FC = () => {
                       setFormData({ ...formData, nama: e.target.value });
                       setEditError('');
                     }}
-                    className={inputFieldClass}
+                    className={inputModalClass}
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    NIM
-                  </label>
+                  <label className={filterLabelClass}>NIM</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -3021,31 +3518,29 @@ export const DataAnggotaOrmawa: React.FC = () => {
                       });
                       setEditError('');
                     }}
-                    className={inputFieldClass}
+                    className={inputModalClass}
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    Semester (1-8)
-                  </label>
+                  <label className={filterLabelClass}>Semester (1–8)</label>
                   <div className="relative">
                     <select
                       value={formData.semester}
                       onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
-                      className={selectFieldClass}
+                      className={selectModalClass}
                     >
                       {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
-                        <option key={sem} value={sem}>Semester {sem}</option>
+                        <option key={sem} value={sem}>
+                          Semester {sem}
+                        </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    Fakultas
-                  </label>
+                  <label className={filterLabelClass}>Fakultas</label>
                   <div className="relative">
                     <select
                       value={formData.fakultas}
@@ -3054,36 +3549,36 @@ export const DataAnggotaOrmawa: React.FC = () => {
                         const firstProdi = daftarProdiUntukFakultas(selectedFak)[0] || '';
                         setFormData({ ...formData, fakultas: selectedFak, prodi: firstProdi });
                       }}
-                      className={selectFieldClass}
+                      className={selectModalClass}
                     >
                       {Object.keys(prodiMapping).map((fak) => (
-                        <option key={fak} value={fak}>{fak}</option>
+                        <option key={fak} value={fak}>
+                          {fak}
+                        </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    Program Studi
-                  </label>
+                  <label className={filterLabelClass}>Program Studi</label>
                   <div className="relative">
                     <select
                       value={formData.prodi}
                       onChange={(e) => setFormData({ ...formData, prodi: e.target.value })}
-                      className={selectFieldClass}
+                      className={selectModalClass}
                     >
                       {availableProdiForm.map((p) => (
-                        <option key={p} value={p}>{p}</option>
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    Ormawa
-                  </label>
+                  <label className={filterLabelClass}>Ormawa</label>
                   <div className="relative">
                     <select
                       value={formData.ormawa}
@@ -3091,53 +3586,55 @@ export const DataAnggotaOrmawa: React.FC = () => {
                         setFormData({ ...formData, ormawa: e.target.value });
                         setEditError('');
                       }}
-                      className={selectFieldClass}
+                      className={selectModalClass}
                     >
                       {ORMAWA_OPTIONS.map((orm) => (
-                        <option key={orm} value={orm}>{orm}</option>
+                        <option key={orm} value={orm}>
+                          {orm}
+                        </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    Jabatan
-                  </label>
+                  <label className={filterLabelClass}>Jabatan</label>
                   <div className="relative">
                     <select
                       value={formData.jabatan}
                       onChange={(e) => setFormData({ ...formData, jabatan: e.target.value })}
-                      className={selectFieldClass}
+                      className={selectModalClass}
                     >
                       {JABATAN_OPTIONS.map((jbt) => (
-                        <option key={jbt} value={jbt}>{jbt}</option>
+                        <option key={jbt} value={jbt}>
+                          {jbt}
+                        </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    Status Keanggotaan
-                  </label>
+                  <label className={filterLabelClass}>Status Keanggotaan</label>
                   <div className="relative">
                     <select
                       value={formData.statusKeanggotaan}
-                      onChange={(e) => setFormData({ ...formData, statusKeanggotaan: e.target.value })}
-                      className={selectFieldClass}
+                      onChange={(e) =>
+                        setFormData({ ...formData, statusKeanggotaan: e.target.value })
+                      }
+                      className={selectModalClass}
                     >
                       {['AKTIF', 'TIDAK AKTIF'].map((st) => (
-                        <option key={st} value={st}>{st}</option>
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    Periode
-                  </label>
+                  <label className={filterLabelClass}>Periode</label>
                   <div className="relative">
                     <select
                       value={formData.periode}
@@ -3145,20 +3642,26 @@ export const DataAnggotaOrmawa: React.FC = () => {
                         setFormData({ ...formData, periode: e.target.value });
                         setEditError('');
                       }}
-                      className={selectFieldClass}
+                      className={selectModalClass}
                     >
-                      {opsiPeriodeTersedia.map((prd) => (
-                        <option key={prd} value={prd}>{prd}</option>
-                      ))}
+                      {opsiPeriodeEdit.length > 0 ? (
+                        opsiPeriodeEdit.map((prd) => (
+                          <option key={prd} value={prd}>
+                            {prd}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">Memuat...</option>
+                      )}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
               </div>
 
               {editError && (
-                <div className="p-3 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="p-3 rounded-[2px] bg-rose-50 border border-rose-200 border-l-[3px] border-l-rose-600 text-rose-800 text-[11px] font-medium flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <span>{editError}</span>
                 </div>
               )}
@@ -3168,14 +3671,14 @@ export const DataAnggotaOrmawa: React.FC = () => {
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => setActiveModal(null)}
-                  className="px-5 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md cursor-pointer transition-colors disabled:opacity-50"
+                  className="px-5 py-2.5 border border-slate-300 bg-white hover:bg-slate-50 text-[#0B1E36] text-xs font-semibold rounded-[2px] cursor-pointer transition-colors disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-6 py-2 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-md cursor-pointer transition-colors disabled:opacity-60"
+                  className="px-6 py-2.5 bg-[#0B1E36] hover:bg-[#173A68] text-white text-xs font-semibold rounded-[2px] cursor-pointer transition-colors disabled:opacity-60"
                 >
                   {isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </button>
@@ -3187,37 +3690,51 @@ export const DataAnggotaOrmawa: React.FC = () => {
 
       {/* MODAL HAPUS */}
       {activeModal === 'hapus' && selectedAnggota && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-lg shadow-xl p-6 text-center border border-slate-300">
-            <div className="my-3 flex justify-center">
-              <div className="w-12 h-12 rounded-md bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
-                <AlertTriangle className="w-6 h-6" />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#07162A]/60 backdrop-blur-[2px] p-4"
+          onClick={() => {
+            if (!isSubmitting) setActiveModal(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-hapus-judul"
+        >
+          <div
+            className="animate-modal-in bg-white w-full max-w-md rounded-[2px] shadow-[0_24px_56px_-12px_rgba(7,22,42,0.5)] overflow-hidden border border-slate-300"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="p-6 text-center">
+              <div className="mb-4 flex justify-center">
+                <div className="w-12 h-12 rounded-[2px] bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                  <AlertTriangle className="w-6 h-6" />
+                </div>
               </div>
-            </div>
-            <h4 className="text-sm font-bold text-slate-900 mb-1">
-              Hapus data anggota ini?
-            </h4>
-            <p className="text-[11px] text-slate-500 mb-5">
-              {selectedAnggota.nama} ({selectedAnggota.nim}) · {selectedAnggota.ormawa} ·{' '}
-              {normalisasiTahunPeriode(selectedAnggota.periode)}
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => setActiveModal(null)}
-                className="py-2 border border-slate-300 bg-white text-slate-700 text-xs font-semibold rounded-md hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={handleHapusAnggota}
-                className="py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-md transition-colors cursor-pointer disabled:opacity-60"
-              >
-                {isSubmitting ? 'Menghapus...' : 'Hapus'}
-              </button>
+              <h4 id="modal-hapus-judul" className="text-sm font-bold text-[#0B1E36] mb-1.5">
+                Hapus data anggota ini?
+              </h4>
+              <p className="text-xs text-slate-600 leading-relaxed mb-6">
+                <strong className="text-[#0B1E36]">{selectedAnggota.nama}</strong> (
+                <span className="font-mono tabular-nums">{selectedAnggota.nim}</span>) ·{' '}
+                {selectedAnggota.ormawa} · {normalisasiTahunPeriode(selectedAnggota.periode)}
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setActiveModal(null)}
+                  className="py-2.5 border border-slate-300 bg-white text-[#0B1E36] text-xs font-semibold rounded-[2px] hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => void handleHapusAnggota()}
+                  className="py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-[2px] transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {isSubmitting ? 'Menghapus...' : 'Hapus'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

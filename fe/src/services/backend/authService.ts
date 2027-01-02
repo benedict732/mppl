@@ -1,5 +1,6 @@
 import { apiRequest, clearAccessToken, setAccessToken } from './apiClient';
 import { endSession, startSession, type ActiveRole } from '../../utils/authStorage';
+import { STORAGE_KEY_PERIODE, fetchPeriodeDariServer } from '../../utils/periodeStorage';
 
 export type { ActiveRole };
 export type OperationalRole = 'biro' | 'bem' | 'bpm' | 'mpm' | 'ukm';
@@ -25,6 +26,7 @@ export async function signInUser(
   });
   setAccessToken(profile.accessToken);
   startSession(profile.role);
+  void fetchPeriodeDariServer().catch(() => {});
   return profile;
 }
 
@@ -38,6 +40,13 @@ export async function signOutUser(): Promise<void> {
   await apiRequest('/auth/logout', { method: 'POST' });
   clearAccessToken();
   endSession();
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.removeItem(STORAGE_KEY_PERIODE);
+    } catch {
+      // Abaikan bila localStorage tidak tersedia
+    }
+  }
 }
 
 export const requestPasswordReset = (email: string) =>

@@ -25,6 +25,7 @@ import DetailKegiatan from './pages/visitor/DetailKegiatan';
 
 // ================= HALAMAN SUPER ADMIN =================
 import DashboardSuperAdmin from './pages/superAdmin/DashboardSuperAdmin';
+import ManajemenPeriode from './pages/superAdmin/ManajemenPeriode';
 
 // ================= HALAMAN BIRO KEMAHASISWAAN =================
 import DashboardAdmin from './pages/biro/DashboardAdmin';
@@ -181,6 +182,7 @@ function App() {
         {/* ================= HAK AKSES: SUPER ADMIN ================= */}
         <Route path="/superadmin" element={<Navigate to="/superadmin/dashboard" replace />} />
         <Route path="/superadmin/dashboard" element={<SuperAdminGuard><DashboardSuperAdmin /></SuperAdminGuard>} />
+        <Route path="/superadmin/periode-akademik" element={<SuperAdminGuard><ManajemenPeriode /></SuperAdminGuard>} />
 
         {/* ================= HAK AKSES: BIRO KEMAHASISWAAN ================= */}
         <Route path="/biro/dashboard" element={<BiroGuard><DashboardAdmin /></BiroGuard>} />

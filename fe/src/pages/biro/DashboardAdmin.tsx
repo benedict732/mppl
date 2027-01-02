@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
@@ -24,30 +24,20 @@ import {
 } from '../../services/backend/documentService';
 import type { AgendaKegiatan, DokumenItem } from '../../types/dokumen';
 import {
-  EVENT_PERIODE_UPDATED,
+  ambilDaftarTahunPeriode,
   ambilPeriodeAktif,
+  berlanggananUpdatePeriode,
+  fetchPeriodeDariServer,
 } from '../../utils/periodeStorage';
 import { endSession } from '../../utils/authStorage';
 
-const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
-
-const ambilDaftarPeriodeTersaring = (): string[] => {
-  const dasar = buatPeriodeDasarTahunAkademik();
-  return Array.from(
-    new Set(dasar.filter((p) => p && p !== '2024/2025' && p !== '2025/2026'))
-  );
+const ambilStatePeriodeBiro = (): { daftar: string[]; aktif: string } => {
+  const daftar = ambilDaftarTahunPeriode('biro');
+  const aktifServer = ambilPeriodeAktif('biro');
+  const aktif = daftar.includes(aktifServer)
+    ? aktifServer
+    : daftar[0] ?? aktifServer ?? '';
+  return { daftar, aktif };
 };
 
 const formatTanggal = (value: string): string => {
@@ -63,15 +53,12 @@ const formatTanggal = (value: string): string => {
 
 export const DashboardAdmin: React.FC = () => {
   const navigate = useNavigate();
+  const userPickedPeriodeRef = useRef(false);
 
-  const daftarPeriodeAwal = useMemo(() => ambilDaftarPeriodeTersaring(), []);
-  const periodeAwal = useMemo(() => {
-    const aktif = ambilPeriodeAktif();
-    return daftarPeriodeAwal.includes(aktif) ? aktif : daftarPeriodeAwal[0];
-  }, [daftarPeriodeAwal]);
+  const periodeAwal = useMemo(() => ambilStatePeriodeBiro(), []);
 
-  const [daftarTahun, setDaftarTahun] = useState<string[]>(daftarPeriodeAwal);
-  const [tahunAkademik, setTahunAkademik] = useState<string>(periodeAwal);
+  const [daftarTahun, setDaftarTahun] = useState<string[]>(periodeAwal.daftar);
+  const [tahunAkademik, setTahunAkademik] = useState<string>(periodeAwal.aktif);
 
   const [penerimaRaw, setPenerimaRaw] = useState<ScholarshipRecipient[]>([]);
   const [dokumenRaw, setDokumenRaw] = useState<DokumenItem[]>([]);
@@ -85,16 +72,36 @@ export const DashboardAdmin: React.FC = () => {
     dokumen: false,
   });
 
+  const terapkanPeriodeDariCache = useCallback(() => {
+    const { daftar, aktif } = ambilStatePeriodeBiro();
+    setDaftarTahun(daftar);
+    setTahunAkademik((prev) => {
+      if (userPickedPeriodeRef.current && prev && daftar.includes(prev)) {
+        return prev;
+      }
+      userPickedPeriodeRef.current = false;
+      return aktif;
+    });
+  }, []);
+
   const muatDataBackend = useCallback(async () => {
-    const opsiTerbaru = ambilDaftarPeriodeTersaring();
-    setDaftarTahun(opsiTerbaru);
     setErrorDashboard('');
 
-    const [hasilBeasiswa, hasilDokumen, hasilAgenda] = await Promise.allSettled([
-      listScholarshipRecipients(),
-      listActivityDocuments(),
-      listActivityAgendas(),
-    ]);
+    const [hasilPeriode, hasilBeasiswa, hasilDokumen, hasilAgenda] =
+      await Promise.allSettled([
+        fetchPeriodeDariServer('biro'),
+        listScholarshipRecipients(),
+        listActivityDocuments(),
+        listActivityAgendas(),
+      ]);
+
+    if (hasilPeriode.status === 'rejected') {
+      console.error(
+        'Gagal memuat daftar periode akademik dashboard:',
+        hasilPeriode.reason
+      );
+    }
+    terapkanPeriodeDariCache();
 
     const gagal = {
       beasiswa: hasilBeasiswa.status === 'rejected',
@@ -122,6 +129,7 @@ export const DashboardAdmin: React.FC = () => {
     }
 
     const bagianGagal: string[] = [];
+    if (hasilPeriode.status === 'rejected') bagianGagal.push('periode akademik');
     if (gagal.beasiswa) bagianGagal.push('penerima beasiswa');
     if (gagal.dokumen) bagianGagal.push('proposal & laporan');
     if (gagal.kegiatan) bagianGagal.push('kegiatan Ormawa');
@@ -133,7 +141,7 @@ export const DashboardAdmin: React.FC = () => {
     }
 
     setIsLoadingDashboard(false);
-  }, []);
+  }, [terapkanPeriodeDariCache]);
 
   useEffect(() => {
     void muatDataBackend();
@@ -142,28 +150,21 @@ export const DashboardAdmin: React.FC = () => {
       void muatDataBackend();
     };
 
-    const handlePeriodeUpdate = () => {
-      const opsiBaru = ambilDaftarPeriodeTersaring();
-      setDaftarTahun(opsiBaru);
-      setTahunAkademik((prev) => {
-        if (opsiBaru.includes(prev)) return prev;
-        const aktif = ambilPeriodeAktif();
-        return opsiBaru.includes(aktif) ? aktif : opsiBaru[0];
-      });
-    };
+    const berhentiUpdatePeriode = berlanggananUpdatePeriode(() => {
+      terapkanPeriodeDariCache();
+    });
 
     window.addEventListener('storage', handleStorageOrFocus);
     window.addEventListener('focus', handleStorageOrFocus);
     window.addEventListener(EVENT_SCHOLARSHIP_UPDATED, handleStorageOrFocus);
-    window.addEventListener(EVENT_PERIODE_UPDATED, handlePeriodeUpdate);
 
     return () => {
+      berhentiUpdatePeriode();
       window.removeEventListener('storage', handleStorageOrFocus);
       window.removeEventListener('focus', handleStorageOrFocus);
       window.removeEventListener(EVENT_SCHOLARSHIP_UPDATED, handleStorageOrFocus);
-      window.removeEventListener(EVENT_PERIODE_UPDATED, handlePeriodeUpdate);
     };
-  }, [muatDataBackend]);
+  }, [muatDataBackend, terapkanPeriodeDariCache]);
 
   const penerimaDashboard = useMemo(
     () =>
@@ -322,14 +323,22 @@ export const DashboardAdmin: React.FC = () => {
                 <select
                   id="filter-tahun-biro"
                   value={tahunAkademik}
-                  onChange={(e) => setTahunAkademik(e.target.value)}
-                  className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer pr-1"
+                  disabled={daftarTahun.length === 0}
+                  onChange={(e) => {
+                    userPickedPeriodeRef.current = true;
+                    setTahunAkademik(e.target.value);
+                  }}
+                  className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer pr-1 disabled:cursor-not-allowed disabled:text-slate-400"
                 >
-                  {daftarTahun.map((tahun) => (
-                    <option key={tahun} value={tahun}>
-                      {tahun}
-                    </option>
-                  ))}
+                  {daftarTahun.length > 0 ? (
+                    daftarTahun.map((tahun) => (
+                      <option key={tahun} value={tahun}>
+                        {tahun}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="">Memuat...</option>
+                  )}
                 </select>
               </div>
 
@@ -393,7 +402,7 @@ export const DashboardAdmin: React.FC = () => {
                 <span className="text-xs text-slate-500">mahasiswa</span>
               </div>
               <div className="mt-4 pt-3 border-t border-slate-200/70 flex items-center justify-between w-full text-[11px]">
-                <span className="text-slate-500">Periode {tahunAkademik}</span>
+                <span className="text-slate-500">Periode {tahunAkademik || '—'}</span>
                 <span className="font-semibold text-[#0B1E36] inline-flex items-center gap-0.5 group-hover:underline">
                   Kelola <ArrowUpRight className="w-3 h-3" />
                 </span>
@@ -517,7 +526,7 @@ export const DashboardAdmin: React.FC = () => {
                     Proposal &amp; Laporan Terbaru
                   </h2>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    Pengajuan dokumen Ormawa pada tahun akademik {tahunAkademik}
+                    Pengajuan dokumen Ormawa pada tahun akademik {tahunAkademik || '—'}
                     {!isLoadingDashboard && !sumberGagal.dokumen && jumlahRevisiDokumen > 0
                       ? ` · ${jumlahRevisiDokumen} dalam revisi`
                       : ''}
@@ -606,7 +615,7 @@ export const DashboardAdmin: React.FC = () => {
                           </p>
                           <p className="text-[11px] text-slate-400 mt-1">
                             Proposal maupun laporan kegiatan dari Ormawa pada periode{' '}
-                            {tahunAkademik} akan muncul di sini.
+                            {tahunAkademik || '—'} akan muncul di sini.
                           </p>
                         </td>
                       </tr>
@@ -623,7 +632,7 @@ export const DashboardAdmin: React.FC = () => {
                     Penerima per Program
                   </h2>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    NIM unik pada TA {tahunAkademik}
+                    NIM unik pada TA {tahunAkademik || '—'}
                   </p>
                 </div>
                 <span className="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200/80 text-slate-700 text-[11px] font-bold shrink-0">

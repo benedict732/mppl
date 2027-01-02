@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
@@ -7,27 +7,18 @@ import { endSession } from '../../utils/authStorage';
 import type { DokumenItem } from '../../types/dokumen';
 
 import { listActivityDocuments, reviseActivityDocument } from '../../services/backend/documentService';
+import {
+  ambilStatePeriodeModul,
+  berlanggananUpdatePeriode,
+  fetchPeriodeDariServer,
+  gabungDanUrutkanTahunPeriode,
+} from '../../utils/periodeStorage';
 
 const FORMAT_REVISI_DIIZINKAN = [
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ];
-
-const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
 
 const isFileRevisiValid = (file: File): boolean => {
   const namaLower = file.name.toLowerCase();
@@ -56,8 +47,10 @@ export const RevisiDokumenOrmawa: React.FC = () => {
     return item.statusBiro === 'Revisi';
   };
 
-  const pilihanTahunAkademik = useMemo(() => buatDaftarTahunAkademik(), []);
-  const [tahunAkademik, setTahunAkademik] = useState('2026/2027');
+  const userPickedPeriodeRef = useRef(false);
+  const periodeAwal = useMemo(() => ambilStatePeriodeModul('ormawa'), []);
+  const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(periodeAwal.daftar);
+  const [tahunAkademik, setTahunAkademik] = useState(periodeAwal.aktif);
   const [daftarDokumen, setDaftarDokumen] = useState<DokumenItem[]>([]);
   const [selectedDokumen, setSelectedDokumen] = useState('');
   const [keterangan, setKeterangan] = useState('');
@@ -66,6 +59,27 @@ export const RevisiDokumenOrmawa: React.FC = () => {
 
   // State untuk Pop-up Konfirmasi Logout
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+
+  const terapkanPeriodeDariCache = useCallback(() => {
+    const { daftar, aktif } = ambilStatePeriodeModul('ormawa');
+    setDaftarPeriodeMaster(daftar);
+    setTahunAkademik((prev) => {
+      if (userPickedPeriodeRef.current && prev && daftar.includes(prev)) {
+        return prev;
+      }
+      userPickedPeriodeRef.current = false;
+      return aktif;
+    });
+  }, []);
+
+  const pilihanTahunAkademik = useMemo(
+    () =>
+      gabungDanUrutkanTahunPeriode(
+        daftarPeriodeMaster,
+        daftarDokumen.map((item) => item.tahunAkademik)
+      ),
+    [daftarPeriodeMaster, daftarDokumen]
+  );
 
   const dokumenRevisi = daftarDokumen.filter(
     (item) =>
@@ -80,7 +94,16 @@ export const RevisiDokumenOrmawa: React.FC = () => {
   // Membaca dokumen dari penyimpanan bersama
   useEffect(() => {
     const muatDokumen = async () => {
-      const dataTersimpan = await listActivityDocuments();
+      const [hasilPeriode, dataTersimpan] = await Promise.all([
+        fetchPeriodeDariServer('ormawa').catch((err) => {
+          console.error('Gagal memuat periode revisi dokumen:', err);
+          return null;
+        }),
+        listActivityDocuments(),
+      ]);
+      if (hasilPeriode) {
+        terapkanPeriodeDariCache();
+      }
 
       const dataMilikOrmawa = dataTersimpan.filter(
         (item) => item.pengirim.toLowerCase() === prefix
@@ -94,7 +117,8 @@ export const RevisiDokumenOrmawa: React.FC = () => {
 
       if (dokumenDariURL) {
         const periodeDokumen = (dokumenDariURL.tahunAkademik || '').replace(/\s/g, '');
-        if (periodeDokumen && pilihanTahunAkademik.includes(periodeDokumen)) {
+        if (periodeDokumen) {
+          userPickedPeriodeRef.current = true;
           setTahunAkademik(periodeDokumen);
         }
         setSelectedDokumen(String(dokumenDariURL.id));
@@ -111,13 +135,20 @@ export const RevisiDokumenOrmawa: React.FC = () => {
 
     void muatDokumen().catch((error) => console.error('Gagal memuat dokumen revisi:', error));
 
-    const muatSaatFokus = () => { void muatDokumen().catch((error) => console.error('Gagal memuat dokumen revisi:', error)); };
+    const muatSaatFokus = () => {
+      terapkanPeriodeDariCache();
+      void muatDokumen().catch((error) => console.error('Gagal memuat dokumen revisi:', error));
+    };
+    const berhentiUpdatePeriode = berlanggananUpdatePeriode(terapkanPeriodeDariCache);
     window.addEventListener('focus', muatSaatFokus);
+    window.addEventListener('storage', muatSaatFokus);
 
     return () => {
+      berhentiUpdatePeriode();
       window.removeEventListener('focus', muatSaatFokus);
+      window.removeEventListener('storage', muatSaatFokus);
     };
-  }, [prefix, docId, tahunAkademik, pilihanTahunAkademik]);
+  }, [prefix, docId, tahunAkademik, terapkanPeriodeDariCache]);
 
   const handleLogout = () => {
     endSession();
@@ -245,6 +276,7 @@ export const RevisiDokumenOrmawa: React.FC = () => {
                 <select
                   value={tahunAkademik}
                   onChange={(e) => {
+                    userPickedPeriodeRef.current = true;
                     setTahunAkademik(e.target.value);
                     setSelectedDokumen('');
                     setKeterangan('');

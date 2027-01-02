@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Calendar,
   ChevronDown,
   LogOut,
   RefreshCw,
@@ -335,6 +336,14 @@ export const DashboardSuperAdmin: React.FC = () => {
               />
               <UserCheck className="w-4 h-4 shrink-0 text-slate-200" />
               <span className="truncate">Manajemen Akun</span>
+            </Link>
+
+            <Link
+              to="/superadmin/periode-akademik"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-md text-slate-300 hover:bg-white/5 hover:text-white font-medium border border-transparent transition-colors"
+            >
+              <Calendar className="w-4 h-4 shrink-0 text-slate-300" />
+              <span className="truncate">Periode Akademik</span>
             </Link>
           </nav>
         </div>

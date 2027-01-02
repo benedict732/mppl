@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Megaphone,
   FilePenLine,
@@ -9,6 +9,13 @@ import {
   Trash2,
   SquarePen,
   AlertTriangle,
+  AlertCircle,
+  Calendar,
+  Tag,
+  Clock,
+  RotateCcw,
+  ArrowRight,
+  CheckCircle2,
 } from 'lucide-react';
 import type { KategoriPengumuman, PengumumanItem, RoleOrmawa } from '../../types/pengumuman';
 import {
@@ -24,25 +31,16 @@ import {
   updateAnnouncement,
   uploadAnnouncementImage,
 } from '../../services/backend/announcementService';
+import {
+  ambilStatePeriodeModul,
+  berlanggananUpdatePeriode,
+  fetchPeriodeDariServer,
+  gabungDanUrutkanTahunPeriode,
+} from '../../utils/periodeStorage';
 
 const MAX_FOTO_BYTES = 5 * 1024 * 1024;
 const TIPE_FOTO_VALID = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const EKSTENSI_FOTO_VALID = ['.jpg', '.jpeg', '.png', '.webp'];
-
-const buatDaftarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
 
 type FormState = {
   judul: string;
@@ -84,7 +82,7 @@ const formKosong = (isBiro: boolean, roleOrmawa?: RoleOrmawa): FormState => ({
 
 const tanggalID = (value?: string) => {
   if (!value) return '-';
-  const date = new Date(`${value}T00:00:00`);
+  const date = new Date(value.includes('T') ? value : `${value}T00:00:00`);
   return Number.isNaN(date.getTime())
     ? value
     : date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -116,7 +114,7 @@ const badgeKategoriCard = (kategori: KategoriPengumuman) => {
 };
 
 const badgeKategoriDetail = (kategori: KategoriPengumuman) => {
-  if (kategori === 'Beasiswa') return 'bg-[#0B1E36]/10 border-[#0B1E36]/20 text-[#0B1E36]';
+  if (kategori === 'Beasiswa') return 'bg-[#0B1E36]/[0.06] border-[#0B1E36]/20 text-[#0B1E36]';
   if (kategori === 'Kegiatan Ormawa') return 'bg-emerald-50 border-emerald-200 text-emerald-800';
   return 'bg-amber-50 border-amber-200 text-amber-800';
 };
@@ -136,22 +134,28 @@ const bacaFileDataUrl = (file: File): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
-const cardClass =
-  'rounded-lg border border-slate-300 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_3px_8px_-2px_rgba(15,23,42,0.05)]';
+const panelClass =
+  'bg-white rounded-[4px] border border-slate-300 shadow-[0_1px_2px_rgba(11,30,54,0.05)]';
 
-const labelClass = 'mb-1.5 block text-[11px] font-semibold tracking-[0.01em] text-slate-700';
+const labelClass = 'block text-[11px] font-semibold text-slate-700 mb-1.5';
+
+const toolbarLabelClass =
+  'block text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500 mb-1.5';
 
 const inputFieldClass =
-  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 shadow-[0_1px_1px_rgba(15,23,42,0.03)] outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20';
+  'w-full h-9 px-3 bg-slate-50/70 border border-slate-300 rounded-[4px] text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10 transition-colors';
 
 const selectFieldClass =
-  'w-full appearance-none rounded-md border border-slate-300 bg-white pl-3 pr-9 py-2 text-xs font-medium text-slate-900 shadow-[0_1px_1px_rgba(15,23,42,0.03)] outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 cursor-pointer';
+  'w-full h-9 appearance-none pl-3 pr-8 bg-slate-50/70 border border-slate-300 hover:border-slate-400 rounded-[4px] text-xs font-medium text-slate-900 outline-none focus:bg-white focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10 cursor-pointer transition-colors';
+
+const filterSelectClass =
+  'w-full h-9 appearance-none pl-9 pr-8 bg-slate-50/70 border border-slate-300 hover:border-slate-400 rounded-[4px] text-xs font-semibold text-slate-900 outline-none focus:bg-white focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10 cursor-pointer transition-colors';
 
 const textareaFieldClass =
-  'w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-xs font-medium leading-relaxed text-slate-900 placeholder:text-slate-400 shadow-[0_1px_1px_rgba(15,23,42,0.03)] outline-none transition-colors hover:border-slate-400 focus:border-[#0B1E36] focus:ring-1 focus:ring-[#0B1E36]/20 resize-y';
+  'w-full px-3 py-2.5 bg-slate-50/70 border border-slate-300 rounded-[4px] text-xs font-medium leading-relaxed text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10 transition-colors resize-y';
 
 const disabledFieldClass =
-  'w-full rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 outline-none cursor-not-allowed';
+  'w-full h-9 px-3 rounded-[4px] border border-slate-300 bg-slate-100 text-xs font-semibold text-slate-600 outline-none cursor-not-allowed';
 
 interface Props {
   isBiro: boolean;
@@ -164,9 +168,16 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
   const [modal, setModal] = useState<'form' | 'detail' | 'hapus' | null>(null);
   const [selected, setSelected] = useState<PengumumanItem | null>(null);
   const role = getActiveSession()?.role;
-  const roleOrmawa = role === 'bem' || role === 'bpm' || role === 'mpm' || role === 'ukm' ? role : undefined;
+  const roleOrmawa =
+    role === 'bem' || role === 'bpm' || role === 'mpm' || role === 'ukm' ? role : undefined;
   const namaRole =
     role === 'biro' ? 'Biro Kemahasiswaan' : roleOrmawa ? NAMA_ORMAWA[roleOrmawa] : 'Ormawa';
+  const breadcrumbRole = isBiro
+    ? 'BIRO KEMAHASISWAAN'
+    : roleOrmawa
+    ? roleOrmawa.toUpperCase()
+    : 'ORMAWA';
+
   const [form, setForm] = useState<FormState>(() => formKosong(isBiro, roleOrmawa));
   const [namaFileFoto, setNamaFileFoto] = useState('');
   const [fileFoto, setFileFoto] = useState<File | null>(null);
@@ -177,30 +188,62 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
   const [fileKey, setFileKey] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const refresh = async () => {
+  const modulPeriode = isBiro ? 'biro' : 'ormawa';
+  const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(
+    () => ambilStatePeriodeModul(modulPeriode).daftar
+  );
+
+  const terapkanPeriodeDariCache = useCallback(() => {
+    setDaftarPeriodeMaster(ambilStatePeriodeModul(modulPeriode).daftar);
+  }, [modulPeriode]);
+
+  const refresh = useCallback(async () => {
     try {
-      setItems(await listManagedAnnouncements());
+      const [hasilPeriode, list] = await Promise.all([
+        fetchPeriodeDariServer(modulPeriode).catch((err) => {
+          console.error('Gagal memuat periode pengumuman:', err);
+          return null;
+        }),
+        listManagedAnnouncements(),
+      ]);
+      if (hasilPeriode) {
+        terapkanPeriodeDariCache();
+      }
+      setItems(list);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat pengumuman dari server.');
     }
-  };
+  }, [modulPeriode, terapkanPeriodeDariCache]);
+
   useEffect(() => {
     void refresh();
-  }, []);
-
-  const daftarTahunOtomatis = useMemo(() => buatDaftarTahunAkademik(), []);
+    const handleStorage = () => {
+      terapkanPeriodeDariCache();
+    };
+    const berhentiUpdatePeriode = berlanggananUpdatePeriode(terapkanPeriodeDariCache);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      berhentiUpdatePeriode();
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [refresh, terapkanPeriodeDariCache]);
 
   const pilihanTahun = useMemo(
     () =>
-      Array.from(
-        new Set([...daftarTahunOtomatis, ...items.map((item) => item.tahunAkademik).filter(Boolean)])
-      ).sort((a, b) => b.localeCompare(a)),
-    [daftarTahunOtomatis, items]
+      gabungDanUrutkanTahunPeriode(
+        daftarPeriodeMaster,
+        items.map((item) => item.tahunAkademik)
+      ),
+    [daftarPeriodeMaster, items]
   );
 
   const pilihanTahunForm = useMemo(
-    () => Array.from(new Set([...daftarTahunOtomatis, form.tahunAkademik].filter(Boolean))),
-    [daftarTahunOtomatis, form.tahunAkademik]
+    () =>
+      gabungDanUrutkanTahunPeriode(
+        daftarPeriodeMaster,
+        isEditing && form.tahunAkademik ? [form.tahunAkademik] : []
+      ),
+    [daftarPeriodeMaster, isEditing, form.tahunAkademik]
   );
 
   const filtered = useMemo(
@@ -212,6 +255,13 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
       ),
     [items, filterKategori, filterTahun, isBiro]
   );
+
+  const adaFilterAktif = filterTahun !== 'Semua' || (isBiro && filterKategori !== 'Semua');
+
+  const handleResetFilter = () => {
+    setFilterTahun('Semua');
+    setFilterKategori('Semua');
+  };
 
   const bukaBuat = () => {
     setSelected(null);
@@ -234,9 +284,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
       namaOrmawa: isBiro ? item.namaOrmawa ?? '' : roleOrmawa ? NAMA_ORMAWA[roleOrmawa] : '',
       isi: item.isi ?? '',
       tanggalKegiatan: item.tanggalKegiatan ?? '',
-      tanggalSelesaiKegiatan:
-        item.tanggalSelesaiKegiatan ??
-        (item.kategori === 'Kegiatan Ormawa' ? item.tanggalKegiatan ?? '' : ''),
+      tanggalSelesaiKegiatan: item.tanggalSelesaiKegiatan ?? '',
       waktuMulai: item.waktuMulai ?? item.waktuKegiatan ?? '',
       waktuSelesai: item.waktuSelesai ?? '',
       lokasi: item.lokasi ?? '',
@@ -252,6 +300,11 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
     setError('');
     setFileKey((k) => k + 1);
     setModal('form');
+  };
+
+  const handleTutupForm = () => {
+    if (isSaving) return;
+    setModal(null);
   };
 
   const prosesFileFoto = async (file?: File) => {
@@ -307,6 +360,25 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
     setIsSaving(true);
     try {
       const punyaJadwal = form.kategori === 'Kegiatan Ormawa' || form.kategori === 'Umum';
+
+      if (
+        punyaJadwal &&
+        form.tanggalKegiatan &&
+        form.tanggalSelesaiKegiatan &&
+        form.tanggalSelesaiKegiatan < form.tanggalKegiatan
+      ) {
+        throw new Error('Tanggal berakhir pelaksanaan tidak boleh sebelum tanggal mulai.');
+      }
+
+      if (
+        form.kategori === 'Beasiswa' &&
+        form.tanggalMulaiPendaftaran &&
+        form.tanggalSelesaiPendaftaran &&
+        form.tanggalSelesaiPendaftaran < form.tanggalMulaiPendaftaran
+      ) {
+        throw new Error('Tanggal berakhir pendaftaran tidak boleh sebelum tanggal mulai.');
+      }
+
       const input = {
         judul: form.judul.trim(),
         kategori: form.kategori,
@@ -355,7 +427,11 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
         tanggalMulaiPendaftaran:
           form.kategori === 'Beasiswa' ? form.tanggalMulaiPendaftaran : undefined,
         tanggalSelesaiPendaftaran:
-          form.kategori === 'Beasiswa' ? form.tanggalSelesaiPendaftaran : undefined,
+          form.kategori === 'Beasiswa'
+            ? isEditing
+              ? form.tanggalSelesaiPendaftaran
+              : form.tanggalSelesaiPendaftaran || undefined
+            : undefined,
         persyaratan:
           form.kategori === 'Beasiswa'
             ? form.persyaratan
@@ -367,7 +443,8 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
       let gambarPath: string | undefined;
       if (!fileFoto && !form.gambarUrl.trim()) throw new Error('Foto pengumuman wajib diunggah.');
       if (fileFoto) {
-      const ownerRole = role === 'bem' || role === 'bpm' || role === 'mpm' || role === 'ukm' ? role : 'biro';
+        const ownerRole =
+          role === 'bem' || role === 'bpm' || role === 'mpm' || role === 'ukm' ? role : 'biro';
         gambarPath = (await uploadAnnouncementImage(fileFoto, ownerRole)).path;
       } else if (!isEditing) {
         throw new Error('Foto pengumuman wajib diunggah.');
@@ -404,68 +481,95 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
   return (
     <main className="flex-1 min-h-full p-6 lg:p-8 min-w-0 flex flex-col text-slate-800">
       <style>{`
-        @keyframes sibeoCardEnter {
+        @keyframes sibeoPanelEnter {
           0% {
             opacity: 0;
-            transform: translateY(8px);
+            transform: translateY(6px);
           }
           100% {
             opacity: 1;
             transform: translateY(0);
           }
         }
-        .animate-card-enter {
+        .animate-panel-enter {
           opacity: 0;
-          animation: sibeoCardEnter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+          animation: sibeoPanelEnter 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
         }
       `}</style>
 
-      {/* Header Terpadu & Tombol Buat */}
+      {/* Header Panel */}
       <header
         style={{ animationDelay: '0ms' }}
-        className={`animate-card-enter ${cardClass} px-5 py-4 mb-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 shrink-0`}
+        className={`animate-panel-enter ${panelClass} border-l-[4px] border-l-[#0B1E36] px-5 py-4 mb-4 shrink-0`}
       >
-        <div className="min-w-0 flex items-start gap-3">
-          <span
-            className="hidden sm:block w-1 h-11 rounded-sm bg-[#0B1E36] shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-slate-400 tracking-[0.02em]">PENGUMUMAN</p>
-            <h1 className="text-lg sm:text-[21px] font-bold text-slate-900 tracking-[-0.02em] mt-0.5 leading-tight">
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="font-bold uppercase tracking-[0.08em] text-slate-400">
+                {breadcrumbRole} / PENGUMUMAN
+              </span>
+              <span className="text-slate-300" aria-hidden="true">
+                ·
+              </span>
+              <span className="font-medium text-slate-500">SI-BEO Kemahasiswaan</span>
+            </div>
+            <h1 className="text-[19px] sm:text-[22px] font-bold text-[#0B1E36] tracking-[-0.02em] leading-snug mt-0.5">
               Pengumuman
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
               Kelola informasi dan pengumuman untuk pengguna SI-BEO.
             </p>
           </div>
+
+          <button
+            type="button"
+            onClick={bukaBuat}
+            className="group inline-flex items-center justify-center gap-2 h-9 px-4 bg-[#0B1E36] hover:bg-[#173A68] border border-[#0B1E36] hover:border-[#173A68] text-white text-xs font-semibold rounded-[4px] shadow-[0_1px_2px_rgba(11,30,54,0.2)] hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(11,30,54,0.26)] active:translate-y-0 active:shadow-none transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <Megaphone className="w-3.5 h-3.5 text-slate-200 group-hover:text-white transition-colors" />
+            <span>Buat Pengumuman</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={bukaBuat}
-          className="cursor-pointer rounded-md bg-[#0B1E36] hover:bg-[#13335C] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(11,30,54,0.22)] transition-colors inline-flex items-center gap-2 shrink-0"
-        >
-          <Megaphone className="w-3.5 h-3.5" />
-          <span>Buat Pengumuman</span>
-        </button>
       </header>
 
+      {/* Banner Error Server */}
+      {error && modal === null && (
+        <div className="animate-panel-enter mb-4 px-4 py-2.5 bg-rose-50 border border-rose-200 border-l-[3px] border-l-rose-600 rounded-[4px] text-xs font-medium text-rose-800 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span className="truncate">{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setError('')}
+            className="w-6 h-6 rounded-[3px] text-rose-500 hover:bg-rose-100 hover:text-rose-800 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+            aria-label="Tutup pesan error"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Toolbar Filter */}
-      <div
-        style={{ animationDelay: '50ms' }}
-        className={`animate-card-enter ${cardClass} px-5 py-4 mb-5 shrink-0`}
+      <section
+        style={{ animationDelay: '40ms' }}
+        className={`animate-panel-enter ${panelClass} p-4 mb-4 flex flex-col lg:flex-row lg:items-end justify-between gap-3 shrink-0`}
       >
-        <div className={`grid grid-cols-1 ${isBiro ? 'md:grid-cols-2' : 'md:grid-cols-1'} gap-4`}>
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3 flex-1 min-w-0">
           {isBiro && (
-            <div>
-              <label className={labelClass}>Filter Kategori</label>
+            <div className="w-full sm:w-56 shrink-0">
+              <label htmlFor="filter-kategori-pengumuman" className={toolbarLabelClass}>
+                Filter Kategori
+              </label>
               <div className="relative">
+                <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
+                  id="filter-kategori-pengumuman"
                   value={filterKategori}
                   onChange={(event) =>
                     setFilterKategori(event.target.value as 'Semua' | KategoriPengumuman)
                   }
-                  className={selectFieldClass}
+                  className={filterSelectClass}
                 >
                   <option value="Semua">Semua Kategori</option>
                   {KATEGORI_PENGUMUMAN.map((kategori) => (
@@ -474,17 +578,22 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
           )}
-          <div>
-            <label className={labelClass}>Filter Tahun Akademik</label>
+
+          <div className="w-full sm:w-64 shrink-0">
+            <label htmlFor="filter-tahun-pengumuman" className={toolbarLabelClass}>
+              Filter Tahun Akademik
+            </label>
             <div className="relative">
+              <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
+                id="filter-tahun-pengumuman"
                 value={filterTahun}
                 onChange={(event) => setFilterTahun(event.target.value)}
-                className={selectFieldClass}
+                className={`${filterSelectClass} tabular-nums`}
               >
                 <option value="Semua">Semua Tahun Akademik</option>
                 {pilihanTahun.map((tahun) => (
@@ -493,30 +602,63 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
+
+          {adaFilterAktif && (
+            <button
+              type="button"
+              onClick={handleResetFilter}
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-[4px] border border-slate-300 bg-white hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 text-xs font-semibold text-slate-700 cursor-pointer transition-colors shrink-0 self-start sm:self-end"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
         </div>
-      </div>
+
+        <div className="flex items-center gap-2 shrink-0 self-start lg:self-end">
+          <span className="h-9 px-3 rounded-[2px] border border-slate-300 bg-slate-50 text-[11px] font-semibold text-slate-600 tabular-nums inline-flex items-center">
+            Total: <strong className="text-[#0B1E36] ml-1 mr-1">{filtered.length}</strong> pengumuman
+          </span>
+        </div>
+      </section>
 
       {/* Daftar Pengumuman */}
-      <section style={{ animationDelay: '100ms' }} className="animate-card-enter mb-12 shrink-0">
+      <section style={{ animationDelay: '75ms' }} className="animate-panel-enter mb-8 shrink-0">
         {filtered.length === 0 ? (
-          <div className={`${cardClass} py-14 px-6 text-center`}>
-            <p className="text-xs font-semibold text-slate-600">
-              Belum ada pengumuman untuk ditampilkan
+          <div className={`${panelClass} py-14 px-6 text-center`}>
+            <div className="w-10 h-10 rounded-[4px] border border-slate-200 bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <Megaphone className="w-5 h-5" />
+            </div>
+            <p className="text-xs font-bold text-slate-800">
+              {adaFilterAktif
+                ? 'Tidak ada pengumuman yang sesuai filter'
+                : 'Belum ada pengumuman untuk ditampilkan'}
             </p>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Klik tombol <strong>Buat Pengumuman</strong> di pojok kanan atas untuk menambahkan
-              informasi baru.
+            <p className="text-[11px] text-slate-500 mt-1 max-w-sm mx-auto leading-relaxed">
+              {adaFilterAktif
+                ? 'Ubah pilihan filter atau reset untuk menampilkan seluruh pengumuman.'
+                : 'Klik tombol Buat Pengumuman di pojok kanan atas untuk menambahkan informasi baru.'}
             </p>
+            {adaFilterAktif && (
+              <button
+                type="button"
+                onClick={handleResetFilter}
+                className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] border border-slate-300 bg-white hover:border-[#0B1E36] hover:text-[#0B1E36] text-[11px] font-semibold text-slate-700 cursor-pointer transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset filter</span>
+              </button>
+            )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filtered.map((item) => (
               <article
                 key={item.id}
-                className={`group ${cardClass} overflow-hidden flex flex-col justify-between transition-all duration-200 hover:border-slate-400 hover:shadow-[0_6px_16px_-4px_rgba(15,23,42,0.1)]`}
+                className={`group ${panelClass} overflow-hidden flex flex-col justify-between transition-all duration-150 hover:border-[#0B1E36]/45 hover:shadow-[0_6px_16px_-4px_rgba(11,30,54,0.12)]`}
               >
                 <div className="flex flex-col flex-1 min-w-0">
                   <div className="w-full aspect-[4/3] bg-slate-100 overflow-hidden relative border-b border-slate-200">
@@ -533,7 +675,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                       </div>
                     )}
                     <span
-                      className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded text-[10px] font-bold tracking-[0.02em] text-white border border-white/15 shadow-sm backdrop-blur-[2px] ${badgeKategoriCard(
+                      className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-[2px] text-[10px] font-bold tracking-[0.03em] text-white border border-white/20 shadow-sm backdrop-blur-[2px] ${badgeKategoriCard(
                         item.kategori
                       )}`}
                     >
@@ -542,39 +684,48 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                   </div>
 
                   <div className="p-4 flex-1 flex flex-col min-w-0">
-                    <h3 className="font-bold text-[13px] text-slate-900 tracking-[-0.01em] leading-snug line-clamp-2 mb-2">
+                    <h3 className="font-bold text-[13px] text-[#0B1E36] tracking-[-0.01em] leading-snug line-clamp-2 mb-2.5">
                       {item.judul}
                     </h3>
-                    <div className="mt-auto space-y-1 text-[10.5px] leading-snug">
-                      <p className="font-medium text-slate-600 break-words tabular-nums">
-                        {item.penerbitNama} · {tanggalID(item.tanggalPublikasi)}
+                    <div className="mt-auto space-y-1.5 text-[11px] leading-snug">
+                      <p className="font-semibold text-slate-700 break-words">
+                        {item.penerbitNama}
                       </p>
-                      <p className="text-slate-500 tabular-nums">
-                        Tahun akademik: {item.tahunAkademik || 'Belum diatur'}
+                      <p className="flex items-center gap-1.5 text-slate-500 tabular-nums text-[10.5px]">
+                        <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span>{tanggalID(item.tanggalPublikasi)}</span>
                       </p>
-                      <p className="text-[10px] text-slate-400 tabular-nums pt-0.5">
-                        Terakhir diedit: {waktuID(item.diperbaruiPada)}
+                      <p className="text-[10.5px] text-slate-500 tabular-nums">
+                        Tahun akademik:{' '}
+                        <strong className="font-semibold text-slate-700">
+                          {item.tahunAkademik || 'Belum diatur'}
+                        </strong>
+                      </p>
+                      <p className="flex items-center gap-1.5 text-[10px] text-slate-400 tabular-nums pt-0.5">
+                        <Clock className="w-3 h-3 shrink-0" />
+                        <span>Diedit: {waktuID(item.diperbaruiPada)}</span>
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="px-4 py-2.5 bg-slate-50/75 border-t border-slate-200/90 flex items-center justify-between gap-2">
+                <div className="px-4 py-2.5 bg-slate-50/75 border-t border-slate-200 flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setSelected(item);
                       setModal('detail');
                     }}
-                    className="text-[11px] font-bold text-[#0B1E36] hover:text-[#1B5299] transition-colors cursor-pointer"
+                    className="group/btn inline-flex items-center gap-1 text-[11px] font-bold text-[#0B1E36] hover:text-[#173A68] transition-colors cursor-pointer"
                   >
-                    Selengkapnya
+                    <span>Selengkapnya</span>
+                    <ArrowRight className="w-3 h-3 transition-transform group-hover/btn:translate-x-0.5" />
                   </button>
                   <div className="flex items-center gap-1.5 ml-auto">
                     <button
                       type="button"
                       onClick={() => bukaEdit(item)}
-                      className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 hover:border-[#0B1E36] hover:bg-[#0B1E36] hover:text-white transition-colors cursor-pointer"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded-[4px] border border-slate-300 bg-white text-slate-700 hover:border-[#0B1E36] hover:bg-[#0B1E36] hover:text-white transition-colors duration-150 cursor-pointer"
                       title="Edit Pengumuman"
                       aria-label="Edit Pengumuman"
                     >
@@ -587,7 +738,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                         setError('');
                         setModal('hapus');
                       }}
-                      className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-slate-300 bg-white text-slate-500 hover:border-rose-600 hover:bg-rose-600 hover:text-white transition-colors cursor-pointer"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded-[4px] border border-rose-200 bg-white text-rose-600 hover:border-rose-600 hover:bg-rose-600 hover:text-white transition-colors duration-150 cursor-pointer"
                       title="Hapus Pengumuman"
                       aria-label="Hapus Pengumuman"
                     >
@@ -601,15 +752,16 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
         )}
       </section>
 
+      {/* Footer SI-BEO */}
       <footer className="mt-auto pt-5 border-t border-slate-300 text-[11px] text-slate-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
         <div className="flex items-center gap-3">
           <img
             src="/logo sibeo.jpeg"
             alt="Logo SI-BEO"
-            className="w-8 h-8 object-contain rounded-md bg-white p-0.5 border border-slate-300"
+            className="w-8 h-8 object-contain rounded-[4px] bg-white p-0.5 border border-slate-300"
           />
           <div>
-            <span className="font-extrabold text-xs text-slate-900 tracking-tight block">
+            <span className="font-extrabold text-xs text-[#0B1E36] tracking-tight block">
               SI-BEO
             </span>
             <span className="text-[10px] text-slate-500">
@@ -622,13 +774,13 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
         </div>
       </footer>
 
-      {/* MODAL BUAT / EDIT PENGUMUMAN */}
+      {/* ================= MODAL BUAT / EDIT PENGUMUMAN ================= */}
       {modal === 'form' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1E36]/45 backdrop-blur-[2px] p-4">
-          <div className="animate-card-enter bg-white w-full max-w-2xl max-h-[90vh] flex flex-col rounded-lg border border-slate-300 shadow-[0_12px_36px_-8px_rgba(11,30,54,0.28)] overflow-hidden">
-            <div className="flex justify-between items-center gap-4 px-6 py-4 bg-white border-b border-slate-200 shrink-0">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="animate-panel-enter bg-white w-full max-w-2xl max-h-[90vh] flex flex-col rounded-[4px] border border-slate-300 border-t-[3px] border-t-[#0B1E36] shadow-2xl overflow-hidden">
+            <div className="flex justify-between items-center gap-4 px-5 py-4 bg-slate-50 border-b border-slate-200 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-md bg-[#0B1E36] text-white flex items-center justify-center shadow-[0_1px_2px_rgba(11,30,54,0.22)] shrink-0">
+                <div className="w-9 h-9 rounded-[4px] bg-[#0B1E36] text-white flex items-center justify-center shrink-0">
                   {isEditing ? (
                     <FilePenLine className="w-4 h-4" />
                   ) : (
@@ -637,10 +789,10 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center flex-wrap gap-2">
-                    <h3 className="text-sm font-bold text-slate-900 tracking-[-0.01em]">
+                    <h3 className="text-sm font-bold text-[#0B1E36]">
                       {isEditing ? 'Edit Pengumuman' : 'Buat Pengumuman'}
                     </h3>
-                    <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                    <span className="text-[10px] font-bold tracking-[0.02em] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-[2px]">
                       {namaRole}
                     </span>
                   </div>
@@ -651,8 +803,9 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setModal(null)}
-                className="w-8 h-8 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                disabled={isSaving}
+                onClick={handleTutupForm}
+                className="w-8 h-8 rounded-[4px] border border-transparent hover:border-slate-300 hover:bg-white text-slate-400 hover:text-slate-700 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
@@ -663,82 +816,112 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
               onSubmit={handleSubmit}
               className="flex flex-col flex-1 min-h-0 overflow-hidden"
             >
-              <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-                <div>
-                  <label className={labelClass}>Judul Pengumuman *</label>
-                  <input
-                    required
-                    value={form.judul}
-                    onChange={(e) => setForm({ ...form, judul: e.target.value })}
-                    className={inputFieldClass}
-                    placeholder="Masukkan judul pengumuman"
-                  />
-                </div>
+              <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+                {/* Grup 1: Informasi Utama */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                      Informasi Utama
+                    </span>
+                    <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
+                  </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {isBiro && (
-                    <div>
-                      <label className={labelClass}>Kategori *</label>
+                  <div>
+                    <label htmlFor="pengumuman-judul" className={labelClass}>
+                      Judul Pengumuman <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="pengumuman-judul"
+                      required
+                      value={form.judul}
+                      onChange={(e) => setForm({ ...form, judul: e.target.value })}
+                      className={inputFieldClass}
+                      placeholder="Masukkan judul pengumuman"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {isBiro && (
+                      <div>
+                        <label htmlFor="pengumuman-kategori" className={labelClass}>
+                          Kategori <span className="text-rose-600">*</span>
+                        </label>
+                        <div className="relative">
+                          <select
+                            id="pengumuman-kategori"
+                            required
+                            value={form.kategori}
+                            onChange={(e) =>
+                              setForm({
+                                ...form,
+                                kategori: e.target.value as KategoriPengumuman,
+                                namaBeasiswa: '',
+                                namaOrmawa: '',
+                                tanggalMulaiPendaftaran: '',
+                                tanggalSelesaiPendaftaran: '',
+                                tanggalKegiatan: '',
+                                tanggalSelesaiKegiatan: '',
+                                waktuMulai: '',
+                                waktuSelesai: '',
+                                lokasi: '',
+                                kontak: '',
+                                persyaratan: '',
+                              })
+                            }
+                            className={selectFieldClass}
+                          >
+                            {KATEGORI_PENGUMUMAN.map((kategori) => (
+                              <option key={kategori} value={kategori}>
+                                {kategori}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
+                    )}
+                    <div className={isBiro ? '' : 'md:col-span-2'}>
+                      <label htmlFor="pengumuman-tahun" className={labelClass}>
+                        Tahun Akademik <span className="text-rose-600">*</span>
+                      </label>
                       <div className="relative">
                         <select
+                          id="pengumuman-tahun"
                           required
-                          value={form.kategori}
-                          onChange={(e) =>
-                            setForm({
-                              ...form,
-                              kategori: e.target.value as KategoriPengumuman,
-                              namaBeasiswa: '',
-                              namaOrmawa: '',
-                              tanggalMulaiPendaftaran: '',
-                              tanggalSelesaiPendaftaran: '',
-                              tanggalKegiatan: '',
-                              tanggalSelesaiKegiatan: '',
-                              waktuMulai: '',
-                              waktuSelesai: '',
-                              lokasi: '',
-                              kontak: '',
-                              persyaratan: '',
-                            })
-                          }
-                          className={selectFieldClass}
+                          value={form.tahunAkademik}
+                          onChange={(e) => setForm({ ...form, tahunAkademik: e.target.value })}
+                          className={`${selectFieldClass} tabular-nums`}
                         >
-                          {KATEGORI_PENGUMUMAN.map((kategori) => (
-                            <option key={kategori} value={kategori}>
-                              {kategori}
+                          <option value="">Pilih tahun akademik</option>
+                          {pilihanTahunForm.map((tahun) => (
+                            <option key={tahun} value={tahun}>
+                              {tahun}
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
-                    </div>
-                  )}
-                  <div className={isBiro ? '' : 'md:col-span-2'}>
-                    <label className={labelClass}>Tahun Akademik *</label>
-                    <div className="relative">
-                      <select
-                        required
-                        value={form.tahunAkademik}
-                        onChange={(e) => setForm({ ...form, tahunAkademik: e.target.value })}
-                        className={selectFieldClass}
-                      >
-                        <option value="">Pilih tahun akademik</option>
-                        {pilihanTahunForm.map((tahun) => (
-                          <option key={tahun} value={tahun}>
-                            {tahun}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
                   </div>
                 </div>
 
+                {/* Grup 2: Beasiswa atau Jadwal Pelaksanaan */}
                 {form.kategori === 'Beasiswa' ? (
-                  <>
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                        Detail Beasiswa
+                      </span>
+                      <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
+                    </div>
+
                     <div>
-                      <label className={labelClass}>Nama Beasiswa *</label>
+                      <label htmlFor="pengumuman-beasiswa" className={labelClass}>
+                        Nama Beasiswa <span className="text-rose-600">*</span>
+                      </label>
                       <div className="relative">
                         <select
+                          id="pengumuman-beasiswa"
                           required
                           value={form.namaBeasiswa}
                           onChange={(e) => setForm({ ...form, namaBeasiswa: e.target.value })}
@@ -751,41 +934,50 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label className={labelClass}>Tanggal Mulai Pendaftaran *</label>
+                        <label htmlFor="pengumuman-daftar-mulai" className={labelClass}>
+                          Tanggal Mulai Pendaftaran <span className="text-rose-600">*</span>
+                        </label>
                         <input
+                          id="pengumuman-daftar-mulai"
                           required
                           type="date"
                           value={form.tanggalMulaiPendaftaran}
                           onChange={(e) =>
                             setForm({ ...form, tanggalMulaiPendaftaran: e.target.value })
                           }
-                          className={inputFieldClass}
+                          className={`${inputFieldClass} tabular-nums`}
                         />
                       </div>
                       <div>
-                        <label className={labelClass}>Tanggal Berakhir Pendaftaran *</label>
+                        <label htmlFor="pengumuman-daftar-selesai" className={labelClass}>
+                          Tanggal Berakhir Pendaftaran{' '}
+                          <span className="font-normal text-slate-400">(opsional)</span>
+                        </label>
                         <input
-                          required
+                          id="pengumuman-daftar-selesai"
                           type="date"
                           min={form.tanggalMulaiPendaftaran || undefined}
                           value={form.tanggalSelesaiPendaftaran}
                           onChange={(e) =>
                             setForm({ ...form, tanggalSelesaiPendaftaran: e.target.value })
                           }
-                          className={inputFieldClass}
+                          className={`${inputFieldClass} tabular-nums`}
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className={labelClass}>Persyaratan *</label>
+                      <label htmlFor="pengumuman-persyaratan" className={labelClass}>
+                        Persyaratan <span className="text-rose-600">*</span>
+                      </label>
                       <textarea
+                        id="pengumuman-persyaratan"
                         required
                         rows={5}
                         value={form.persyaratan}
@@ -796,15 +988,25 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                         }
                       />
                     </div>
-                  </>
+                  </div>
                 ) : (
-                  <>
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                        Jadwal &amp; Lokasi Pelaksanaan
+                      </span>
+                      <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
+                    </div>
+
                     {form.kategori === 'Kegiatan Ormawa' &&
                       (isBiro ? (
                         <div>
-                          <label className={labelClass}>Nama Ormawa *</label>
+                          <label htmlFor="pengumuman-ormawa" className={labelClass}>
+                            Nama Ormawa <span className="text-rose-600">*</span>
+                          </label>
                           <div className="relative">
                             <select
+                              id="pengumuman-ormawa"
                               required
                               value={form.namaOrmawa}
                               onChange={(e) => setForm({ ...form, namaOrmawa: e.target.value })}
@@ -817,13 +1019,16 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                                 </option>
                               ))}
                             </select>
-                            <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           </div>
                         </div>
                       ) : (
                         <div>
-                          <label className={labelClass}>Nama Ormawa</label>
+                          <label htmlFor="pengumuman-ormawa-ro" className={labelClass}>
+                            Nama Ormawa
+                          </label>
                           <input
+                            id="pengumuman-ormawa-ro"
                             readOnly
                             value={roleOrmawa ? NAMA_ORMAWA[roleOrmawa] : ''}
                             className={disabledFieldClass}
@@ -833,17 +1038,25 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label className={labelClass}>
-                          {form.kategori === 'Umum'
-                            ? 'Tanggal Mulai Pelaksanaan (opsional)'
-                            : 'Tanggal Mulai Pelaksanaan *'}
+                        <label htmlFor="pengumuman-tgl-mulai" className={labelClass}>
+                          {form.kategori === 'Umum' ? (
+                            <>
+                              Tanggal Mulai Pelaksanaan{' '}
+                              <span className="font-normal text-slate-400">(opsional)</span>
+                            </>
+                          ) : (
+                            <>
+                              Tanggal Mulai Pelaksanaan <span className="text-rose-600">*</span>
+                            </>
+                          )}
                         </label>
                         <input
+                          id="pengumuman-tgl-mulai"
                           required={form.kategori === 'Kegiatan Ormawa'}
                           type="date"
                           value={form.tanggalKegiatan}
                           onChange={(e) => setForm({ ...form, tanggalKegiatan: e.target.value })}
-                          className={inputFieldClass}
+                          className={`${inputFieldClass} tabular-nums`}
                         />
                         {form.tanggalKegiatan && (
                           <p className="mt-1 text-[10.5px] font-medium text-slate-500">
@@ -852,46 +1065,67 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                         )}
                       </div>
                       <div>
-                        <label className={labelClass}>
-                          {form.kategori === 'Umum'
-                            ? 'Tanggal Berakhir Pelaksanaan (opsional)'
-                            : 'Tanggal Berakhir Pelaksanaan *'}
+                        <label htmlFor="pengumuman-tgl-selesai" className={labelClass}>
+                          Tanggal Berakhir Pelaksanaan{' '}
+                          <span className="font-normal text-slate-400">(opsional)</span>
                         </label>
                         <input
-                          required={form.kategori === 'Kegiatan Ormawa'}
+                          id="pengumuman-tgl-selesai"
                           type="date"
                           min={form.tanggalKegiatan || undefined}
                           value={form.tanggalSelesaiKegiatan}
                           onChange={(e) =>
                             setForm({ ...form, tanggalSelesaiKegiatan: e.target.value })
                           }
-                          className={inputFieldClass}
+                          className={`${inputFieldClass} tabular-nums`}
                         />
-                        {form.tanggalSelesaiKegiatan && (
+                        {form.tanggalSelesaiKegiatan ? (
                           <p className="mt-1 text-[10.5px] font-medium text-slate-500">
                             {tanggalDenganHariID(form.tanggalSelesaiKegiatan)}
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-[10.5px] text-slate-400">
+                            Kosongkan jika kegiatan berlangsung satu hari.
                           </p>
                         )}
                       </div>
                       <div>
-                        <label className={labelClass}>
-                          {form.kategori === 'Umum' ? 'Waktu Mulai (opsional)' : 'Waktu Mulai *'}
+                        <label htmlFor="pengumuman-waktu-mulai" className={labelClass}>
+                          {form.kategori === 'Umum' ? (
+                            <>
+                              Waktu Mulai{' '}
+                              <span className="font-normal text-slate-400">(opsional)</span>
+                            </>
+                          ) : (
+                            <>
+                              Waktu Mulai <span className="text-rose-600">*</span>
+                            </>
+                          )}
                         </label>
                         <input
+                          id="pengumuman-waktu-mulai"
                           required={form.kategori === 'Kegiatan Ormawa'}
                           type="time"
                           value={form.waktuMulai}
                           onChange={(e) => setForm({ ...form, waktuMulai: e.target.value })}
-                          className={inputFieldClass}
+                          className={`${inputFieldClass} tabular-nums`}
                         />
                       </div>
                       <div>
-                        <label className={labelClass}>
-                          {form.kategori === 'Umum'
-                            ? 'Waktu Selesai (opsional)'
-                            : 'Waktu Selesai *'}
+                        <label htmlFor="pengumuman-waktu-selesai" className={labelClass}>
+                          {form.kategori === 'Umum' ? (
+                            <>
+                              Waktu Selesai{' '}
+                              <span className="font-normal text-slate-400">(opsional)</span>
+                            </>
+                          ) : (
+                            <>
+                              Waktu Selesai <span className="text-rose-600">*</span>
+                            </>
+                          )}
                         </label>
                         <input
+                          id="pengumuman-waktu-selesai"
                           required={form.kategori === 'Kegiatan Ormawa'}
                           type="time"
                           min={
@@ -903,16 +1137,25 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                           }
                           value={form.waktuSelesai}
                           onChange={(e) => setForm({ ...form, waktuSelesai: e.target.value })}
-                          className={inputFieldClass}
+                          className={`${inputFieldClass} tabular-nums`}
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className={labelClass}>
-                        {form.kategori === 'Umum' ? 'Lokasi (opsional)' : 'Lokasi *'}
+                      <label htmlFor="pengumuman-lokasi" className={labelClass}>
+                        {form.kategori === 'Umum' ? (
+                          <>
+                            Lokasi <span className="font-normal text-slate-400">(opsional)</span>
+                          </>
+                        ) : (
+                          <>
+                            Lokasi <span className="text-rose-600">*</span>
+                          </>
+                        )}
                       </label>
                       <input
+                        id="pengumuman-lokasi"
                         required={form.kategori === 'Kegiatan Ormawa'}
                         value={form.lokasi}
                         onChange={(e) => setForm({ ...form, lokasi: e.target.value })}
@@ -922,143 +1165,166 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                         }
                       />
                     </div>
-                  </>
-                )}
-
-                <div>
-                  <label className={labelClass}>Isi Pengumuman *</label>
-                  <textarea
-                    required
-                    rows={5}
-                    value={form.isi}
-                    onChange={(e) => setForm({ ...form, isi: e.target.value })}
-                    className={textareaFieldClass}
-                    placeholder="Tuliskan isi pengumuman..."
-                  />
-                </div>
-
-                {(form.kategori === 'Kegiatan Ormawa' || form.kategori === 'Umum') && (
-                  <div>
-                    <label className={labelClass}>Kontak (opsional)</label>
-                    <input
-                      value={form.kontak}
-                      onChange={(e) => setForm({ ...form, kontak: e.target.value })}
-                      className={inputFieldClass}
-                      placeholder="Kontak narahubung"
-                    />
                   </div>
                 )}
 
-                {/* UNGGAH FOTO GAMBAR LOKAL SAJA (TANPA INPUT URL/HTTPS) */}
-                <div>
-                  <label className={labelClass}>
-                    Unggah Foto *{' '}
-                    <span className="font-normal text-slate-400">
-                      (JPG, JPEG, PNG, WEBP · Maks. 5 MB · Maks. 1 foto)
+                {/* Grup 3: Konten & Lampiran */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                      Konten &amp; Lampiran
                     </span>
-                  </label>
+                    <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
+                  </div>
 
-                  <input
-                    ref={fileInputRef}
-                    key={fileKey}
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
+                  <div>
+                    <label htmlFor="pengumuman-isi" className={labelClass}>
+                      Isi Pengumuman <span className="text-rose-600">*</span>
+                    </label>
+                    <textarea
+                      id="pengumuman-isi"
+                      required
+                      rows={5}
+                      value={form.isi}
+                      onChange={(e) => setForm({ ...form, isi: e.target.value })}
+                      className={textareaFieldClass}
+                      placeholder="Tuliskan isi pengumuman..."
+                    />
+                  </div>
 
-                  {!form.gambarUrl ? (
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => fileInputRef.current?.click()}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          fileInputRef.current?.click();
-                        }
-                      }}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setIsDraggingFoto(true);
-                      }}
-                      onDragLeave={() => setIsDraggingFoto(false)}
-                      onDrop={handleDropFoto}
-                      className={`w-full px-4 py-6 border border-dashed rounded-md flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
-                        isDraggingFoto
-                          ? 'bg-[#0B1E36]/[0.04] border-[#0B1E36]'
-                          : 'bg-slate-50/75 border-slate-300 hover:border-slate-400 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="w-9 h-9 rounded-md bg-white border border-slate-200 flex items-center justify-center text-[#0B1E36] shadow-[0_1px_1px_rgba(15,23,42,0.03)] mb-2.5">
-                        <Upload className="w-4 h-4" />
-                      </div>
-                      <p className="text-xs font-semibold text-slate-800">
-                        Klik untuk memilih foto atau seret gambar ke sini
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Format yang didukung: JPG, JPEG, PNG, WEBP (Maksimal 5 MB)
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="p-3 bg-slate-50/75 border border-slate-300 rounded-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={form.gambarUrl}
-                          alt="Pratinjau poster"
-                          className="w-20 h-14 rounded object-cover border border-slate-200 bg-white shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-800 truncate">
-                            {namaFileFoto || 'Foto terunggah'}
-                          </p>
-                          <p className="text-[11px] text-emerald-700 font-medium mt-0.5">
-                            Foto siap dipublikasikan
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          className="px-3 py-1.5 bg-white border border-slate-300 hover:border-slate-400 text-slate-700 text-xs font-semibold rounded-md cursor-pointer inline-flex items-center gap-1.5 transition-colors"
-                        >
-                          <ImageIcon className="w-3.5 h-3.5 text-[#0B1E36]" />
-                          <span>Ganti Foto</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleHapusFoto}
-                          className="p-1.5 bg-white border border-slate-300 hover:border-rose-600 hover:bg-rose-600 text-rose-600 hover:text-white rounded-md cursor-pointer transition-colors"
-                          title="Hapus Foto"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                  {(form.kategori === 'Kegiatan Ormawa' || form.kategori === 'Umum') && (
+                    <div>
+                      <label htmlFor="pengumuman-kontak" className={labelClass}>
+                        Kontak <span className="font-normal text-slate-400">(opsional)</span>
+                      </label>
+                      <input
+                        id="pengumuman-kontak"
+                        value={form.kontak}
+                        onChange={(e) => setForm({ ...form, kontak: e.target.value })}
+                        className={inputFieldClass}
+                        placeholder="Kontak narahubung"
+                      />
                     </div>
                   )}
+
+                  {/* UNGGAH FOTO GAMBAR LOKAL SAJA (TANPA INPUT URL/HTTPS) */}
+                  <div>
+                    <label className={labelClass}>
+                      Unggah Foto <span className="text-rose-600">*</span>{' '}
+                      <span className="font-normal text-slate-400">
+                        (JPG, JPEG, PNG, WEBP · Maks. 5 MB · Maks. 1 foto)
+                      </span>
+                    </label>
+
+                    <input
+                      ref={fileInputRef}
+                      key={fileKey}
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+
+                    {!form.gambarUrl ? (
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => fileInputRef.current?.click()}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            fileInputRef.current?.click();
+                          }
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setIsDraggingFoto(true);
+                        }}
+                        onDragLeave={() => setIsDraggingFoto(false)}
+                        onDrop={handleDropFoto}
+                        className={`w-full px-4 py-6 border-2 border-dashed rounded-[4px] flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
+                          isDraggingFoto
+                            ? 'bg-[#0B1E36]/[0.04] border-[#0B1E36]'
+                            : 'bg-slate-50/60 border-slate-300 hover:border-[#0B1E36] hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="w-10 h-10 rounded-[4px] bg-white border border-slate-300 flex items-center justify-center text-[#0B1E36] mb-2.5">
+                          <Upload className="w-4 h-4" />
+                        </div>
+                        <p className="text-xs font-semibold text-slate-800">
+                          Klik untuk memilih foto atau{' '}
+                          <span className="text-[#0B1E36] underline underline-offset-2 font-bold">
+                            seret gambar ke sini
+                          </span>
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Format yang didukung: JPG, JPEG, PNG, WEBP (Maksimal 5 MB)
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="p-3 bg-emerald-50/40 border border-emerald-200 rounded-[4px] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={form.gambarUrl}
+                            alt="Pratinjau poster"
+                            className="w-20 h-14 rounded-[3px] object-cover border border-slate-300 bg-white shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-900 truncate">
+                              {namaFileFoto || 'Foto terunggah'}
+                            </p>
+                            <p className="text-[11px] text-emerald-800 font-medium mt-0.5 flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Foto siap dipublikasikan</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="h-7 px-2.5 bg-white border border-slate-300 hover:border-[#0B1E36] hover:text-[#0B1E36] text-slate-700 text-[11px] font-semibold rounded-[4px] cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                          >
+                            <ImageIcon className="w-3.5 h-3.5" />
+                            <span>Ganti Foto</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleHapusFoto}
+                            className="w-7 h-7 bg-white border border-rose-200 hover:border-rose-600 hover:bg-rose-600 text-rose-600 hover:text-white rounded-[4px] cursor-pointer inline-flex items-center justify-center transition-colors"
+                            title="Hapus Foto"
+                            aria-label="Hapus Foto"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {error && (
-                  <p className="text-xs font-medium text-rose-800 bg-rose-50/80 border border-rose-200 border-l-[3px] border-l-rose-600 rounded-md px-3.5 py-2.5">
-                    {error}
-                  </p>
+                  <div className="text-xs font-medium text-rose-800 bg-rose-50 border border-rose-200 border-l-[3px] border-l-rose-600 rounded-[4px] px-3.5 py-2.5 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
                 )}
               </div>
 
-              <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200 flex justify-end gap-2.5 shrink-0">
+              <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setModal(null)}
-                  className="cursor-pointer rounded-md border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition-colors"
+                  disabled={isSaving}
+                  onClick={handleTutupForm}
+                  className="h-9 px-4 cursor-pointer rounded-[4px] border border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 disabled:opacity-50 text-xs font-semibold text-slate-700 transition-colors"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="cursor-pointer rounded-md bg-[#0B1E36] hover:bg-[#13335C] px-5 py-2 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(11,30,54,0.22)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="h-9 px-5 cursor-pointer rounded-[4px] bg-[#0B1E36] hover:bg-[#173A68] border border-[#0B1E36] hover:border-[#173A68] text-xs font-semibold text-white shadow-[0_1px_2px_rgba(11,30,54,0.2)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSaving ? 'Menyimpan...' : isEditing ? 'Simpan Perubahan' : 'Publikasikan'}
                 </button>
@@ -1068,11 +1334,20 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
         </div>
       )}
 
-      {/* MODAL DETAIL PENGUMUMAN */}
+      {/* ================= MODAL DETAIL PENGUMUMAN ================= */}
       {modal === 'detail' && selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1E36]/45 backdrop-blur-[2px] p-4">
-          <div className="animate-card-enter bg-white w-full max-w-xl max-h-[90vh] flex flex-col rounded-lg border border-slate-300 shadow-[0_12px_36px_-8px_rgba(11,30,54,0.28)] overflow-hidden">
-            <div className="flex-1 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="animate-panel-enter bg-white w-full max-w-xl max-h-[90vh] flex flex-col rounded-[4px] border border-slate-300 border-t-[3px] border-t-[#0B1E36] shadow-2xl overflow-hidden">
+            <div className="flex-1 overflow-y-auto relative">
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="absolute top-3 right-3 z-10 w-8 h-8 rounded-[4px] bg-white/95 hover:bg-white border border-slate-300 text-slate-600 hover:text-slate-900 shadow-sm flex items-center justify-center cursor-pointer transition-colors"
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
               {selected.gambarUrl && (
                 <div className="w-full max-h-64 bg-slate-100 border-b border-slate-200 overflow-hidden">
                   <img
@@ -1084,15 +1359,15 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
               )}
 
               <div className="p-6 space-y-5">
-                <div>
+                <div className={selected.gambarUrl ? '' : 'pr-10'}>
                   <span
-                    className={`inline-flex items-center text-[10px] font-bold tracking-[0.02em] px-2 py-0.5 rounded border ${badgeKategoriDetail(
+                    className={`inline-flex items-center text-[10px] font-bold tracking-[0.03em] px-2 py-0.5 rounded-[2px] border ${badgeKategoriDetail(
                       selected.kategori
                     )}`}
                   >
                     {selected.kategori}
                   </span>
-                  <h3 className="text-[17px] font-bold text-slate-900 tracking-[-0.015em] leading-snug mt-2.5">
+                  <h3 className="text-[17px] font-bold text-[#0B1E36] tracking-[-0.015em] leading-snug mt-2.5">
                     {selected.judul}
                   </h3>
                   <div className="mt-1.5 space-y-0.5 text-[11px] tabular-nums">
@@ -1106,13 +1381,13 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed bg-slate-50/75 p-4 rounded-md border border-slate-200">
+                <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed bg-slate-50/75 p-4 rounded-[4px] border border-slate-200">
                   {selected.isi}
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3.5 text-xs empty:hidden">
                   {selected.namaBeasiswa && (
-                    <div className="pb-2.5 border-b border-slate-200/75">
+                    <div className="pb-2.5 border-b border-slate-200/80">
                       <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400">
                         Nama Beasiswa
                       </p>
@@ -1120,7 +1395,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                     </div>
                   )}
                   {selected.namaOrmawa && (
-                    <div className="pb-2.5 border-b border-slate-200/75">
+                    <div className="pb-2.5 border-b border-slate-200/80">
                       <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400">
                         Penyelenggara
                       </p>
@@ -1129,7 +1404,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                   )}
                   {selected.tanggalKegiatan && (
                     <div
-                      className={`pb-2.5 border-b border-slate-200/75 ${
+                      className={`pb-2.5 border-b border-slate-200/80 ${
                         selected.tanggalSelesaiKegiatan &&
                         selected.tanggalSelesaiKegiatan !== selected.tanggalKegiatan
                           ? 'sm:col-span-2'
@@ -1148,7 +1423,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                     </div>
                   )}
                   {(selected.waktuMulai || selected.waktuKegiatan) && (
-                    <div className="pb-2.5 border-b border-slate-200/75">
+                    <div className="pb-2.5 border-b border-slate-200/80">
                       <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400">
                         Waktu
                       </p>
@@ -1159,7 +1434,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                     </div>
                   )}
                   {selected.lokasi && (
-                    <div className="pb-2.5 border-b border-slate-200/75">
+                    <div className="pb-2.5 border-b border-slate-200/80">
                       <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400">
                         Lokasi
                       </p>
@@ -1167,7 +1442,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                     </div>
                   )}
                   {selected.tanggalMulaiPendaftaran && (
-                    <div className="pb-2.5 border-b border-slate-200/75">
+                    <div className="pb-2.5 border-b border-slate-200/80">
                       <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400">
                         Mulai Pendaftaran
                       </p>
@@ -1177,7 +1452,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                     </div>
                   )}
                   {selected.tanggalSelesaiPendaftaran && (
-                    <div className="pb-2.5 border-b border-slate-200/75">
+                    <div className="pb-2.5 border-b border-slate-200/80">
                       <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400">
                         Akhir Pendaftaran
                       </p>
@@ -1187,7 +1462,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                     </div>
                   )}
                   {selected.kontak && (
-                    <div className="pb-2.5 border-b border-slate-200/75">
+                    <div className="pb-2.5 border-b border-slate-200/80">
                       <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-400">
                         Kontak
                       </p>
@@ -1197,7 +1472,7 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
                 </div>
 
                 {Boolean(selected.persyaratan?.length) && (
-                  <div className="p-4 rounded-md border border-slate-200 bg-slate-50/75">
+                  <div className="p-4 rounded-[4px] border border-slate-200 bg-slate-50/75">
                     <p className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.06em]">
                       Persyaratan
                     </p>
@@ -1211,11 +1486,19 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200 flex justify-end shrink-0">
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => bukaEdit(selected)}
+                className="h-9 px-4 cursor-pointer rounded-[4px] border border-slate-300 bg-white hover:border-[#0B1E36] hover:text-[#0B1E36] text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+              >
+                <SquarePen className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="cursor-pointer rounded-md bg-[#0B1E36] hover:bg-[#13335C] px-5 py-2 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(11,30,54,0.22)] transition-colors"
+                className="h-9 px-5 cursor-pointer rounded-[4px] bg-[#0B1E36] hover:bg-[#173A68] border border-[#0B1E36] hover:border-[#173A68] text-xs font-semibold text-white shadow-[0_1px_2px_rgba(11,30,54,0.2)] transition-colors"
               >
                 Tutup
               </button>
@@ -1224,38 +1507,37 @@ export const PengelolaPengumuman: React.FC<Props> = ({ isBiro }) => {
         </div>
       )}
 
-      {/* MODAL HAPUS PENGUMUMAN */}
+      {/* ================= MODAL HAPUS PENGUMUMAN ================= */}
       {modal === 'hapus' && selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1E36]/45 backdrop-blur-[2px] p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-lg border border-slate-300 shadow-[0_12px_36px_-8px_rgba(11,30,54,0.28)] overflow-hidden">
-            <div className="p-6 text-center">
-              <div className="mb-3.5 flex justify-center">
-                <div className="w-11 h-11 rounded-md bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="animate-panel-enter bg-white w-full max-w-md rounded-[4px] border border-slate-300 border-t-[3px] border-t-rose-600 shadow-2xl p-6 text-center">
+            <div className="my-2 flex justify-center">
+              <div className="w-12 h-12 rounded-[4px] bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                <AlertTriangle className="w-6 h-6" />
               </div>
-              <h4 className="text-sm font-bold text-slate-900 tracking-[-0.01em] mb-1">
-                Hapus pengumuman ini?
-              </h4>
-              <p className="text-xs text-slate-500 leading-relaxed">{selected.judul}</p>
-              {error && (
-                <p className="text-xs font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-md px-3 py-2 mt-3.5">
-                  {error}
-                </p>
-              )}
             </div>
-            <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-200 grid grid-cols-2 gap-3">
+            <h4 className="text-sm font-bold text-slate-900 mt-3 mb-1">
+              Hapus pengumuman ini?
+            </h4>
+            <p className="text-xs text-slate-500 leading-relaxed mb-5">{selected.judul}</p>
+            {error && (
+              <div className="text-xs font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-[4px] px-3 py-2 mb-4 flex items-start gap-2 text-left">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                className="cursor-pointer rounded-md border border-slate-300 bg-white hover:bg-slate-50 py-2 text-xs font-semibold text-slate-700 transition-colors"
+                className="py-2 cursor-pointer rounded-[4px] border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 text-xs font-semibold text-slate-700 transition-colors"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleDelete}
-                className="cursor-pointer rounded-md bg-rose-600 hover:bg-rose-700 py-2 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(225,29,72,0.2)] transition-colors"
+                className="py-2 cursor-pointer rounded-[4px] bg-rose-600 hover:bg-rose-700 border border-rose-600 hover:border-rose-700 text-xs font-semibold text-white transition-colors"
               >
                 Hapus
               </button>

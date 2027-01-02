@@ -1,6 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { AlertTriangle, ChevronDown, Plus, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  AlertCircle,
+  Calendar,
+  ChevronDown,
+  Plus,
+  X,
+  SquarePen,
+  Trash2,
+  Upload,
+  CheckCircle2,
+  Network,
+  Users,
+} from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import {
   EVENT_STRUKTUR_UPDATED,
@@ -8,6 +21,11 @@ import {
   saveOrganizationStructure,
   type StructureItem,
 } from '../../services/backend/structureService';
+import {
+  ambilStatePeriodeModul,
+  berlanggananUpdatePeriode,
+  fetchPeriodeDariServer,
+} from '../../utils/periodeStorage';
 
 type OrmawaStruktur = 'BEM' | 'BPM' | 'MPM' | 'UKM';
 type BaganStrukturItem = StructureItem;
@@ -16,29 +34,15 @@ type TargetHapusKonfirmasi =
   | { kind: 'item'; item: BaganStrukturItem }
   | { kind: 'anggota'; divisi: BaganStrukturItem; namaAnggota: string; indexAnggota: number };
 
-const buatOpsiPeriodeStruktur = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  // Tahun akademik dianggap berjalan mulai Agustus; sebelum Agustus masih di tahun akademik tahun sebelumnya
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
-};
-
 const OPSI_JABATAN_INTI_ORMAWA: Record<OrmawaStruktur, string[]> = {
   BEM: ['Ketua Umum', 'Wakil Ketua', 'Sekretaris', 'Bendahara'],
   BPM: ['Ketua BPM', 'Wakil Ketua BPM', 'Sekretaris BPM', 'Bendahara BPM'],
   MPM: ['Ketua MPM', 'Wakil Ketua MPM', 'Sekretaris MPM', 'Bendahara MPM'],
-  UKM: ['Ketua UKM', 'Wakil Ketua UKM', 'Sekretaris UKM', 'Bendahara UKM'],
+  UKM: [],
 };
 
 const isJabatanTetapPermanen = (item: BaganStrukturItem, ormawa: OrmawaStruktur): boolean => {
+  if (ormawa === 'UKM') return false;
   if (item.bisaDihapus === false) return true;
   const idTetap = ['ketua', 'wakil', 'sekretaris', 'bendahara'];
   const jabatanTetap = OPSI_JABATAN_INTI_ORMAWA[ormawa].map((j) => j.toLowerCase());
@@ -49,6 +53,21 @@ const isJabatanTetapPermanen = (item: BaganStrukturItem, ormawa: OrmawaStruktur)
 };
 
 const templateBawaanOrmawa = (ormawa: OrmawaStruktur): BaganStrukturItem[] => {
+  if (ormawa === 'UKM') {
+    return [
+      {
+        id: 'div-ukm-contoh',
+        jabatan: 'Unit Kegiatan Mahasiswa',
+        nama: 'Unit Kegiatan Mahasiswa',
+        isInti: false,
+        deskripsi: 'Klik Edit untuk menyesuaikan nama unit, koordinator, dan deskripsi.',
+        koordinator: 'Nama Koordinator',
+        anggota: [],
+        bisaDihapus: true,
+      },
+    ];
+  }
+
   if (ormawa === 'BPM') {
     return [
       { id: 'ketua', jabatan: 'Ketua BPM', nama: 'Nama Ketua BPM', isInti: true, badge: 'LEADER', bisaDihapus: false },
@@ -145,9 +164,21 @@ const templateBawaanOrmawa = (ormawa: OrmawaStruktur): BaganStrukturItem[] => {
   ];
 };
 
-const ambilStrukturOrmawa = async (ormawa: OrmawaStruktur, periode: string): Promise<BaganStrukturItem[]> => {
-  const list = await getOrganizationStructure(ormawa, periode);
+const ambilStrukturOrmawa = async (
+  ormawa: OrmawaStruktur,
+  periode: string
+): Promise<BaganStrukturItem[]> => {
+  const list = await getOrganizationStructure(
+    ormawa as Parameters<typeof getOrganizationStructure>[0],
+    periode
+  );
   if (Array.isArray(list) && list.length > 0) {
+    if (ormawa === 'UKM') {
+      const idIntiLama = ['ketua', 'wakil', 'sekretaris', 'bendahara'];
+      return list
+        .filter((item) => item.isInti !== true && !idIntiLama.includes(item.id.toLowerCase()))
+        .map((item) => ({ ...item, isInti: false, bisaDihapus: true }));
+    }
     return list.map((item) =>
       isJabatanTetapPermanen(item, ormawa) ? { ...item, bisaDihapus: false } : item
     );
@@ -160,7 +191,11 @@ const simpanStrukturOrmawa = async (
   periode: string,
   items: BaganStrukturItem[]
 ): Promise<void> => {
-  await saveOrganizationStructure(ormawa, periode, items);
+  await saveOrganizationStructure(
+    ormawa as Parameters<typeof saveOrganizationStructure>[0],
+    periode,
+    items
+  );
 };
 
 const getNamaLengkapOrmawa = (ormawa: OrmawaStruktur): string => {
@@ -183,9 +218,12 @@ const isNamaKoordinatorPlaceholder = (koord?: string): boolean => {
   return bersih === '' || /^nama\s+koordinator/i.test(bersih);
 };
 
-const hitungTotalPengurusAktif = (items: BaganStrukturItem[]): number => {
+const hitungTotalPengurusAktif = (
+  items: BaganStrukturItem[],
+  ormawa: OrmawaStruktur
+): number => {
   return items.reduce((total, item, index) => {
-    if (isItemPengurusInti(item, index)) {
+    if (ormawa !== 'UKM' && isItemPengurusInti(item, index)) {
       const terisi = item.nama.trim() !== '' && !isNamaPlaceholderInti(item.nama);
       return total + (terisi ? 1 : 0);
     }
@@ -209,6 +247,10 @@ const urutkanStrukturOrmawa = (
   items: BaganStrukturItem[],
   ormawa: OrmawaStruktur
 ): BaganStrukturItem[] => {
+  if (ormawa === 'UKM') {
+    return items.map((item) => ({ ...item, isInti: false }));
+  }
+
   const inti = items
     .map((item, idx) => ({ item, idx }))
     .filter(({ item, idx }) => isItemPengurusInti(item, idx))
@@ -242,8 +284,16 @@ const getInisialInti = (jabatan: string, index: number): string => {
   return huruf || 'IN';
 };
 
-const selectFieldClass =
-  'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed';
+const panelClass =
+  'bg-white rounded-[4px] border border-slate-300 shadow-[0_1px_2px_rgba(11,30,54,0.05)]';
+
+const labelClass = 'block text-[11px] font-semibold text-slate-700 mb-1.5';
+
+const inputFieldClass =
+  'w-full h-9 px-3 bg-slate-50/70 border border-slate-300 rounded-[4px] text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10 transition-colors disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed';
+
+const selectPeriodeClass =
+  'w-full h-9 appearance-none pl-9 pr-8 bg-slate-50/70 border border-slate-300 hover:border-slate-400 rounded-[4px] text-xs font-semibold text-slate-900 outline-none focus:bg-white focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10 cursor-pointer tabular-nums transition-colors';
 
 export const StrukturKepengurusanOrmawa: React.FC = () => {
   const location = useLocation();
@@ -257,13 +307,18 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
           ? 'BEM'
           : 'UKM';
 
-  const opsiPeriodeStruktur = useMemo(() => buatOpsiPeriodeStruktur(), []);
-  const [periode, setPeriode] = useState('2026/2027');
+  const userPickedPeriodeRef = useRef(false);
+  const periodeAwal = useMemo(() => ambilStatePeriodeModul('ormawa'), []);
+  const [opsiPeriodeStruktur, setOpsiPeriodeStruktur] = useState<string[]>(periodeAwal.daftar);
+  const [periode, setPeriode] = useState(periodeAwal.aktif);
   const [daftarBagan, setDaftarBagan] = useState<BaganStrukturItem[]>(() =>
     templateBawaanOrmawa(role)
   );
+  const [loadError, setLoadError] = useState('');
 
-  const [editItem, setEditItem] = useState<{ item: BaganStrukturItem; isInti: boolean } | null>(null);
+  const [editItem, setEditItem] = useState<{ item: BaganStrukturItem; isInti: boolean } | null>(
+    null
+  );
   const [formEdit, setFormEdit] = useState({
     jabatan: '',
     nama: '',
@@ -272,11 +327,14 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
     koordinator: '',
   });
   const [fotoInputKey, setFotoInputKey] = useState(0);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   const [targetHapus, setTargetHapus] = useState<TargetHapusKonfirmasi | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const [divisiAktifInputAnggota, setDivisiAktifInputAnggota] = useState<string | null>(null);
   const [namaAnggotaBaru, setNamaAnggotaBaru] = useState('');
+  const [isSavingAnggota, setIsSavingAnggota] = useState(false);
 
   const [bukaTambahDivisi, setBukaTambahDivisi] = useState(false);
   const [formTambahDivisi, setFormTambahDivisi] = useState({
@@ -284,19 +342,61 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
     koordinator: '',
     deskripsi: '',
   });
+  const [isSavingDivisi, setIsSavingDivisi] = useState(false);
+
+  const terapkanPeriodeDariCache = useCallback(() => {
+    const { daftar, aktif } = ambilStatePeriodeModul('ormawa');
+    setOpsiPeriodeStruktur(daftar);
+    setPeriode((prev) => {
+      if (userPickedPeriodeRef.current && prev && daftar.includes(prev)) {
+        return prev;
+      }
+      userPickedPeriodeRef.current = false;
+      return aktif;
+    });
+  }, []);
+
+  useEffect(() => {
+    void fetchPeriodeDariServer('ormawa')
+      .then(() => terapkanPeriodeDariCache())
+      .catch((err) => console.error('Gagal memuat periode struktur Ormawa:', err));
+
+    const refreshPeriode = () => {
+      void fetchPeriodeDariServer('ormawa')
+        .then(() => terapkanPeriodeDariCache())
+        .catch(() => {});
+    };
+
+    const berhentiUpdatePeriode = berlanggananUpdatePeriode(terapkanPeriodeDariCache);
+    window.addEventListener('focus', refreshPeriode);
+    window.addEventListener('storage', refreshPeriode);
+    return () => {
+      berhentiUpdatePeriode();
+      window.removeEventListener('focus', refreshPeriode);
+      window.removeEventListener('storage', refreshPeriode);
+    };
+  }, [terapkanPeriodeDariCache]);
 
   const muatStruktur = useCallback(async () => {
     try {
       const items = await ambilStrukturOrmawa(role, periode);
       setDaftarBagan(items);
+      setLoadError('');
     } catch (error) {
       console.error('Gagal memuat struktur kepengurusan Ormawa:', error);
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : 'Gagal memuat struktur kepengurusan dari server.'
+      );
     }
   }, [role, periode]);
 
   useEffect(() => {
     void muatStruktur();
-    const refresh = () => { void muatStruktur(); };
+    const refresh = () => {
+      void muatStruktur();
+    };
     window.addEventListener('focus', refresh);
     window.addEventListener(EVENT_STRUKTUR_UPDATED, refresh);
     return () => {
@@ -304,6 +404,16 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
       window.removeEventListener(EVENT_STRUKTUR_UPDATED, refresh);
     };
   }, [muatStruktur]);
+
+  const handleUbahPeriode = (periodeBaru: string) => {
+    userPickedPeriodeRef.current = true;
+    setPeriode(periodeBaru);
+    setDivisiAktifInputAnggota(null);
+    setNamaAnggotaBaru('');
+    setBukaTambahDivisi(false);
+    setEditItem(null);
+    setTargetHapus(null);
+  };
 
   const toggleFormTambahDivisi = () => {
     setBukaTambahDivisi((prev) => {
@@ -315,10 +425,7 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
     });
   };
 
-  const bacaFileFoto = (
-    file: File | undefined,
-    onLoaded: (base64: string) => void
-  ) => {
+  const bacaFileFoto = (file: File | undefined, onLoaded: (base64: string) => void) => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
@@ -348,7 +455,7 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
 
   const handleSimpanEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editItem) return;
+    if (!editItem || isSavingEdit) return;
 
     const diperbarui = daftarBagan.map((item) => {
       if (item.id !== editItem.item.id) return item;
@@ -363,7 +470,7 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
           deskripsi: formEdit.deskripsi.trim(),
           koordinator: namaKoord,
           foto: undefined,
-          bisaDihapus: tetap ? false : item.bisaDihapus,
+          bisaDihapus: tetap ? false : role === 'UKM' ? true : item.bisaDihapus,
         };
       }
       return {
@@ -377,17 +484,21 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
     });
 
     const terurut = urutkanStrukturOrmawa(diperbarui, role);
+    setIsSavingEdit(true);
     try {
       await simpanStrukturOrmawa(role, periode, terurut);
       setDaftarBagan(terurut);
       setEditItem(null);
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Gagal menyimpan perubahan struktur.');
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
   const handleTambahDivisi = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingDivisi) return;
 
     const jabatanBersih = formTambahDivisi.jabatan.trim();
     const koordinatorBersih = formTambahDivisi.koordinator.trim();
@@ -400,25 +511,39 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
       jabatan: jabatanBersih,
       nama: jabatanBersih,
       isInti: false,
-      deskripsi: deskripsiBersih || 'Bidang / divisi / komisi kepengurusan Ormawa',
+      deskripsi:
+        deskripsiBersih ||
+        (role === 'UKM'
+          ? 'Unit Kegiatan Mahasiswa'
+          : 'Bidang / divisi / komisi kepengurusan Ormawa'),
       koordinator: koordinatorBersih,
       anggota: [],
       bisaDihapus: true,
     };
 
     const diperbarui = urutkanStrukturOrmawa([...daftarBagan, itemBaru], role);
+    setIsSavingDivisi(true);
     try {
       await simpanStrukturOrmawa(role, periode, diperbarui);
       setDaftarBagan(diperbarui);
       setFormTambahDivisi({ jabatan: '', koordinator: '', deskripsi: '' });
       setBukaTambahDivisi(false);
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Gagal menambah divisi.');
+      alert(
+        error instanceof Error
+          ? error.message
+          : role === 'UKM'
+            ? 'Gagal menambah UKM.'
+            : 'Gagal menambah divisi.'
+      );
+    } finally {
+      setIsSavingDivisi(false);
     }
   };
 
   const handleTambahAnggotaDivisi = async (e: React.FormEvent, divisiId: string) => {
     e.preventDefault();
+    if (isSavingAnggota) return;
     const namaBersih = namaAnggotaBaru.trim();
     if (!namaBersih) return;
 
@@ -431,13 +556,16 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
       };
     });
 
+    setIsSavingAnggota(true);
     try {
       await simpanStrukturOrmawa(role, periode, diperbarui);
       setDaftarBagan(diperbarui);
       setNamaAnggotaBaru('');
       setDivisiAktifInputAnggota(null);
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Gagal menambah anggota divisi.');
+      alert(error instanceof Error ? error.message : 'Gagal menambah anggota.');
+    } finally {
+      setIsSavingAnggota(false);
     }
   };
 
@@ -455,7 +583,7 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
   };
 
   const handleKonfirmasiHapus = async () => {
-    if (!targetHapus) return;
+    if (!targetHapus || isDeleting) return;
 
     if (targetHapus.kind === 'item') {
       const targetId = targetHapus.item.id;
@@ -466,6 +594,7 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
       }
 
       const diperbarui = daftarBagan.filter((item) => item.id !== targetId);
+      setIsDeleting(true);
       try {
         await simpanStrukturOrmawa(role, periode, diperbarui);
         setDaftarBagan(diperbarui);
@@ -477,7 +606,15 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
         }
         setTargetHapus(null);
       } catch (error) {
-        alert(error instanceof Error ? error.message : 'Gagal menghapus divisi.');
+        alert(
+          error instanceof Error
+            ? error.message
+            : role === 'UKM'
+              ? 'Gagal menghapus UKM.'
+              : 'Gagal menghapus divisi.'
+        );
+      } finally {
+        setIsDeleting(false);
       }
       return;
     }
@@ -492,105 +629,155 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
       };
     });
 
+    setIsDeleting(true);
     try {
       await simpanStrukturOrmawa(role, periode, diperbarui);
       setDaftarBagan(diperbarui);
       setTargetHapus(null);
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Gagal menghapus anggota divisi.');
+      alert(error instanceof Error ? error.message : 'Gagal menghapus anggota.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
+  const isUkm = role === 'UKM';
   const judulEntitas = getNamaLengkapOrmawa(role);
   const labelModalEdit = `${role} · ${periode}`;
   const switchKey = `${role}-${periode}`;
 
-  const daftarInti = daftarBagan.filter((item, idx) => isItemPengurusInti(item, idx));
-  const daftarDivisi = daftarBagan.filter((item, idx) => !isItemPengurusInti(item, idx));
+  const daftarInti = isUkm
+    ? []
+    : daftarBagan.filter((item, idx) => isItemPengurusInti(item, idx));
+  const daftarDivisi = isUkm
+    ? daftarBagan
+    : daftarBagan.filter((item, idx) => !isItemPengurusInti(item, idx));
   const ketua = daftarInti[0];
   const wakil = daftarInti[1];
   const intiTambahan = daftarInti.slice(2);
   const editIsDivisi = editItem ? !editItem.isInti : false;
   const editIsTetap = editItem ? isJabatanTetapPermanen(editItem.item, role) : false;
 
+  const jumlahDivisi = daftarDivisi.length;
+  const gridDivisiClass =
+    jumlahDivisi === 1
+      ? 'grid-cols-1 max-w-sm mx-auto'
+      : jumlahDivisi === 2
+        ? 'grid-cols-1 md:grid-cols-2 max-w-3xl mx-auto'
+        : jumlahDivisi === 3
+          ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 max-w-5xl mx-auto'
+          : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-4';
+  const showDivisiBus = !isUkm && daftarInti.length > 0 && jumlahDivisi >= 2 && jumlahDivisi <= 4;
+  const divisiBusBreakpoint =
+    jumlahDivisi === 2
+      ? 'hidden md:block'
+      : jumlahDivisi === 3
+        ? 'hidden lg:block'
+        : 'hidden xl:block';
+
   const renderFieldFotoSingle = () => (
     <div>
-      <label className="block font-bold text-gray-700 mb-1.5">
-        Foto (Opsional, maks. 1 foto)
+      <label className={labelClass}>
+        Foto <span className="font-normal text-slate-400">(opsional, maks. 1 foto)</span>
       </label>
       {formEdit.foto ? (
-        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl">
+        <div className="flex items-center justify-between gap-3 p-3 bg-emerald-50/40 border border-emerald-200 rounded-[4px]">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src={formEdit.foto}
               alt="Preview"
-              className="w-10 h-10 rounded-xl object-cover shrink-0 border border-gray-200"
+              className="w-11 h-11 rounded-[3px] object-cover shrink-0 border border-slate-300 bg-white"
             />
-            <span className="text-[11px] font-medium text-gray-600 truncate">
-              Foto terpasang — hapus foto terlebih dahulu untuk mengganti.
-            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold text-slate-900 truncate">Foto terpasang</p>
+              <p className="text-[10.5px] text-emerald-800 font-medium flex items-center gap-1 mt-0.5">
+                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                <span>Hapus foto untuk mengganti</span>
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={handleHapusFotoEdit}
-            className="px-2.5 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-50 rounded-lg cursor-pointer shrink-0"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-[4px] border border-rose-200 bg-white hover:border-rose-600 hover:bg-rose-600 text-rose-600 hover:text-white transition-colors cursor-pointer shrink-0"
+            title="Hapus Foto"
+            aria-label="Hapus Foto"
           >
-            Hapus Foto
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       ) : (
-        <input
-          key={fotoInputKey}
-          type="file"
-          accept="image/*"
-          onChange={(e) =>
-            bacaFileFoto(e.target.files?.[0], (foto) => {
-              setFormEdit((prev) => ({ ...prev, foto }));
-              setFotoInputKey((k) => k + 1);
-            })
-          }
-          className="w-full px-3 py-2 bg-slate-50/90 border border-slate-300 rounded-xl text-[11px] font-medium text-gray-700 outline-none focus:bg-white focus:border-[#1B5299] file:mr-2.5 file:px-2.5 file:py-1 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-slate-200/80 file:text-gray-700 hover:file:bg-slate-200"
-        />
+        <label className="w-full px-4 py-4 border-2 border-dashed border-slate-300 hover:border-[#0B1E36] bg-slate-50/60 hover:bg-slate-50 rounded-[4px] flex flex-col items-center justify-center text-center cursor-pointer transition-colors">
+          <input
+            key={fotoInputKey}
+            type="file"
+            accept="image/*"
+            onChange={(e) =>
+              bacaFileFoto(e.target.files?.[0], (foto) => {
+                setFormEdit((prev) => ({ ...prev, foto }));
+                setFotoInputKey((k) => k + 1);
+              })
+            }
+            className="sr-only"
+          />
+          <div className="w-8 h-8 rounded-[4px] bg-white border border-slate-300 flex items-center justify-center text-[#0B1E36] mb-2">
+            <Upload className="w-4 h-4" />
+          </div>
+          <span className="text-[11px] font-semibold text-slate-800">
+            Klik untuk memilih{' '}
+            <span className="text-[#0B1E36] font-bold underline underline-offset-2">
+              foto pengurus
+            </span>
+          </span>
+          <span className="text-[10px] text-slate-500 mt-0.5">Mendukung format gambar</span>
+        </label>
       )}
     </div>
   );
 
-  const renderCardInti = (
-    item: BaganStrukturItem,
-    index: number,
-    extraClassName = ''
-  ) => {
+  const renderCardInti = (item: BaganStrukturItem, index: number, extraClassName = '') => {
     const tetap = isJabatanTetapPermanen(item, role);
+    const isPlaceholder = !item.nama.trim() || isNamaPlaceholderInti(item.nama);
 
     return (
       <div
         key={item.id}
-        className={`bg-white border border-gray-200/80 hover:border-blue-200/90 hover:ring-4 hover:ring-blue-100/60 px-4 py-3.5 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-sm flex justify-between items-center gap-3 transition-all ${extraClassName}`}
+        className={`group relative overflow-hidden bg-white border border-slate-300 rounded-[4px] shadow-[0_1px_2px_rgba(11,30,54,0.05)] px-4 py-3.5 flex justify-between items-center gap-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0B1E36] hover:shadow-[0_6px_16px_-4px_rgba(11,30,54,0.14)] ${extraClassName}`}
       >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[#0B1E36] origin-left scale-x-0 transition-transform duration-200 group-hover:scale-x-100"
+        />
         <div className="flex items-center gap-3 min-w-0">
           {item.foto ? (
             <img
               src={item.foto}
               alt={item.nama}
-              className="w-10 h-10 rounded-xl object-cover shrink-0 border border-gray-200"
+              className="w-10 h-10 rounded-[4px] object-cover shrink-0 border border-slate-300 bg-white"
             />
           ) : (
-            <div className="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center text-slate-700 font-bold text-xs shrink-0">
+            <div className="w-10 h-10 bg-slate-100 border border-slate-200 rounded-[4px] flex items-center justify-center text-slate-700 font-bold text-xs shrink-0 transition-colors duration-200 group-hover:bg-[#0B1E36] group-hover:border-[#0B1E36] group-hover:text-white">
               {getInisialInti(item.jabatan, index)}
             </div>
           )}
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="text-[10px] text-[#1B5299] uppercase font-bold tracking-wide truncate">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <p className="text-[10px] text-slate-500 uppercase font-bold tracking-[0.05em] truncate transition-colors duration-200 group-hover:text-[#0B1E36]">
                 {item.jabatan}
               </p>
               {index === 0 && (
-                <span className="px-2 py-0.5 bg-blue-50 text-[#1B5299] border border-blue-200/70 text-[9px] font-bold rounded-md shrink-0">
+                <span className="px-1.5 py-0.5 bg-[#0B1E36]/[0.06] text-[#0B1E36] border border-[#0B1E36]/20 text-[9px] font-bold tracking-[0.04em] rounded-[2px] shrink-0">
                   LEADER
                 </span>
               )}
             </div>
-            <p className="text-xs font-bold text-gray-900 truncate mt-0.5">
+            <p
+              className={`text-xs truncate mt-0.5 transition-colors duration-200 ${
+                isPlaceholder
+                  ? 'font-medium text-slate-400 italic group-hover:text-[#0B1E36]/75'
+                  : 'font-bold text-slate-900 group-hover:text-[#0B1E36]'
+              }`}
+            >
               {item.nama}
             </p>
           </div>
@@ -600,19 +787,21 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
           <button
             type="button"
             onClick={() => bukaEdit(item, true)}
-            className="px-3.5 py-1.5 bg-white hover:bg-[#1B5299] text-gray-700 hover:text-white border border-gray-200 hover:border-[#1B5299] rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 h-7 px-2.5 bg-white hover:bg-[#0B1E36] text-slate-700 hover:text-white border border-slate-300 hover:border-[#0B1E36] rounded-[4px] text-[11px] font-semibold transition-colors cursor-pointer"
             title="Edit nama & foto pengurus"
           >
-            Edit
+            <SquarePen className="w-3 h-3" />
+            <span>Edit</span>
           </button>
           {!tetap && (
             <button
               type="button"
               onClick={() => bukaKonfirmasiHapusItem(item)}
-              className="px-2.5 py-1.5 bg-red-50/80 hover:bg-red-100 text-red-600 border border-red-200/80 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              className="w-7 h-7 inline-flex items-center justify-center bg-white hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 rounded-[4px] transition-colors cursor-pointer"
               title="Hapus posisi"
+              aria-label="Hapus posisi"
             >
-              Hapus
+              <Trash2 className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
@@ -621,22 +810,22 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
   };
 
   return (
-    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+    <div className="h-screen bg-[#EDF1F6] flex font-sans text-slate-800 relative overflow-hidden">
       <style>{`
-        @keyframes sibeoCardEnter {
+        @keyframes sibeoPanelEnter {
           0% {
             opacity: 0;
-            transform: translateY(18px) scale(0.985);
+            transform: translateY(6px);
           }
           100% {
             opacity: 1;
-            transform: translateY(0) scale(1);
+            transform: translateY(0);
           }
         }
         @keyframes sibeoPanelSwap {
           0% {
-            opacity: 0.25;
-            transform: translateY(8px);
+            opacity: 0.35;
+            transform: translateY(6px);
           }
           100% {
             opacity: 1;
@@ -646,378 +835,592 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
         @keyframes sibeoFormReveal {
           0% {
             opacity: 0;
-            transform: translateY(-10px) scale(0.985);
+            transform: translateY(-6px);
           }
           100% {
             opacity: 1;
-            transform: translateY(0) scale(1);
+            transform: translateY(0);
           }
         }
-        .animate-card-enter {
+        .animate-panel-enter {
           opacity: 0;
-          animation: sibeoCardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: sibeoPanelEnter 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
         }
         .animate-panel-switch {
-          animation: sibeoPanelSwap 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: sibeoPanelSwap 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
         }
         .animate-form-reveal {
-          animation: sibeoFormReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: sibeoFormReveal 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
         }
       `}</style>
 
       <SidebarAdmin currentMenu="struktur" />
 
-      <main className="flex-1 min-w-0 h-full overflow-y-auto p-6 md:p-8 flex flex-col">
-        <div
+      <main className="flex-1 min-w-0 h-full overflow-y-auto p-6 lg:p-8 flex flex-col">
+        {/* Header Panel */}
+        <header
           style={{ animationDelay: '0ms' }}
-          className="animate-card-enter flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 shrink-0"
+          className={`animate-panel-enter ${panelClass} border-l-[4px] border-l-[#0B1E36] px-5 py-4 mb-4 shrink-0`}
         >
-          <div>
-            <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">
-              {role} / STRUKTUR KEPENGURUSAN
-            </p>
-            <h1 className="text-2xl font-bold text-gray-900 mt-0.5">
-              Struktur Kepengurusan {role}
-            </h1>
-          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="font-bold uppercase tracking-[0.08em] text-slate-400">
+                  {role} / STRUKTUR KEPENGURUSAN
+                </span>
+                <span className="text-slate-300" aria-hidden="true">
+                  ·
+                </span>
+                <span className="font-medium text-slate-500">SI-BEO Kemahasiswaan</span>
+              </div>
+              <h1 className="text-[19px] sm:text-[22px] font-bold text-[#0B1E36] tracking-[-0.02em] leading-snug mt-0.5">
+                Struktur Kepengurusan {role}
+              </h1>
+            </div>
 
-          <div className="flex items-center gap-2.5 bg-white px-3.5 py-1.5 border border-gray-200/80 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <span className="text-xs font-bold text-gray-500 shrink-0">Periode:</span>
-            <div className="relative">
-              <select
-                value={periode}
-                onChange={(e) => setPeriode(e.target.value)}
-                className={`${selectFieldClass} py-1.5 text-xs font-bold`}
+            <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
+              <label
+                htmlFor="filter-periode-struktur"
+                className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500 shrink-0"
               >
-                {opsiPeriodeStruktur.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-4 h-4 text-gray-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                Periode:
+              </label>
+              <div className="relative flex-1 sm:flex-initial sm:w-40">
+                <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  id="filter-periode-struktur"
+                  value={periode}
+                  onChange={(e) => handleUbahPeriode(e.target.value)}
+                  className={selectPeriodeClass}
+                >
+                  {opsiPeriodeStruktur.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
           </div>
-        </div>
+        </header>
 
-        <div
-          style={{ animationDelay: '80ms' }}
-          className="animate-card-enter mb-7 shrink-0"
-        >
+        {/* Banner Error Muat Data */}
+        {loadError && (
+          <div className="animate-panel-enter mb-4 px-4 py-2.5 bg-rose-50 border border-rose-200 border-l-[3px] border-l-rose-600 rounded-[4px] text-xs font-medium text-rose-800 flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span className="truncate">{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLoadError('')}
+              className="w-6 h-6 rounded-[3px] text-rose-500 hover:bg-rose-100 hover:text-rose-800 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+              aria-label="Tutup pesan error"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Banner Entitas & Pengurus Aktif */}
+        <section style={{ animationDelay: '45ms' }} className="animate-panel-enter mb-4 shrink-0">
           <div
             key={`banner-${switchKey}`}
-            className="animate-panel-switch bg-gradient-to-r from-[#0B1E36] via-[#102E52] to-[#1B5299] text-white p-6 md:p-7 rounded-2xl shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-6"
+            className="animate-panel-switch bg-[#0B1E36] text-white px-6 py-5 rounded-[4px] border border-[#0B1E36] shadow-[0_1px_2px_rgba(11,30,54,0.12)] flex flex-col md:flex-row justify-between items-start md:items-center gap-5"
           >
-            <div className="space-y-1.5">
-              <span className="text-[10px] uppercase tracking-wider text-blue-200 font-semibold block">
+            <div className="space-y-1 min-w-0">
+              <span className="text-[10px] uppercase tracking-[0.08em] text-slate-300 font-bold block">
                 KELOLA STRUKTUR {role}
               </span>
-              <h2 className="text-2xl font-extrabold tracking-tight leading-snug">
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-[-0.02em] leading-snug">
                 {judulEntitas}
               </h2>
-              <p className="text-xs text-blue-100/85 max-w-xl">
-                Kelola pengurus inti serta divisi, komisi, koordinator, dan anggota {role} pada periode terpilih. Perubahan otomatis tersimpan dan terlihat oleh Biro.
+              <p className="text-xs text-slate-300 max-w-xl leading-relaxed pt-0.5">
+                {isUkm
+                  ? 'UKM terdiri dari beberapa unit kegiatan tanpa jabatan ketua/inti terpusat. Kelola daftar unit, koordinator, dan anggota UKM pada periode terpilih; perubahan otomatis tersimpan dan terlihat oleh Biro.'
+                  : `Kelola pengurus inti serta divisi, komisi, koordinator, dan anggota ${role} pada periode terpilih. Perubahan otomatis tersimpan dan terlihat oleh Biro.`}
               </p>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-sm px-6 py-4 rounded-2xl border border-white/15 text-center shrink-0">
-              <p className="text-3xl font-extrabold leading-none">
-                {hitungTotalPengurusAktif(daftarBagan)}
-              </p>
-              <p className="text-[10px] text-blue-100 uppercase tracking-wider font-semibold mt-1.5">
-                Pengurus aktif
-              </p>
-              <p className="text-[10px] text-blue-200/80 mt-0.5">T.A. {periode}</p>
+            <div className="bg-white/[0.08] px-5 py-3.5 rounded-[4px] border border-white/15 flex items-center gap-4 shrink-0">
+              <div className="w-10 h-10 rounded-[4px] bg-white/10 border border-white/15 flex items-center justify-center text-white shrink-0">
+                <Users className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-2xl font-extrabold leading-none tabular-nums">
+                  {hitungTotalPengurusAktif(daftarBagan, role)}
+                </p>
+                <p className="text-[10px] text-slate-200 uppercase tracking-[0.06em] font-bold mt-1">
+                  Pengurus aktif
+                </p>
+                <p className="text-[10px] text-slate-300/80 tabular-nums">T.A. {periode}</p>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div
-          style={{ animationDelay: '160ms' }}
-          className="animate-card-enter mb-24 shrink-0"
-        >
+        {/* Panel Bagan Organisasi */}
+        <section style={{ animationDelay: '90ms' }} className="animate-panel-enter mb-8 shrink-0">
           <div
             key={`bagan-${switchKey}`}
-            className="animate-panel-switch bg-white p-6 md:p-8 rounded-2xl border border-gray-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.03)] space-y-6"
+            className={`animate-panel-switch ${panelClass} overflow-hidden`}
           >
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-gray-100 pb-4">
-              <div>
-                <h3 className="text-sm font-bold text-gray-900">
-                  Bagan Organisasi ({judulEntitas} · {periode})
-                </h3>
-                <p className="text-[11px] text-gray-400 mt-0.5">
-                  Jabatan inti permanen cukup diedit nama &amp; fotonya; tombol tambah khusus untuk divisi/komisi baru.
-                </p>
+            {/* Header Seksi Bagan */}
+            <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-[4px] bg-[#0B1E36]/[0.06] border border-[#0B1E36]/20 text-[#0B1E36] flex items-center justify-center shrink-0 mt-0.5">
+                  <Network className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-[13px] font-bold text-slate-900 leading-tight">
+                    Bagan Organisasi ({judulEntitas} · {periode})
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {isUkm
+                      ? 'UKM tidak memiliki jabatan ketua/inti terpusat; seluruh unit, koordinator, dan anggota dikelola langsung di halaman ini.'
+                      : 'Jabatan inti permanen cukup diedit nama & fotonya; tombol tambah khusus untuk divisi/komisi baru.'}
+                  </p>
+                </div>
               </div>
 
               {!bukaTambahDivisi && (
                 <button
                   type="button"
                   onClick={toggleFormTambahDivisi}
-                  className="px-3.5 py-2 bg-[#1B5299] hover:bg-[#144078] text-white rounded-xl text-xs font-semibold shadow-sm transition-colors cursor-pointer shrink-0"
+                  className="group inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-[#0B1E36] hover:bg-[#173A68] border border-[#0B1E36] hover:border-[#173A68] text-white text-xs font-semibold rounded-[4px] shadow-[0_1px_2px_rgba(11,30,54,0.2)] hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(11,30,54,0.26)] active:translate-y-0 active:shadow-none transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap"
                 >
-                  Tambah Divisi
+                  <Plus className="w-3.5 h-3.5 text-slate-200 group-hover:text-white transition-colors" />
+                  <span>{isUkm ? 'Tambah UKM' : 'Tambah Divisi'}</span>
                 </button>
               )}
             </div>
 
-            {bukaTambahDivisi && (
-              <form
-                onSubmit={handleTambahDivisi}
-                className="animate-form-reveal bg-[#F8FAFC] border border-gray-200/80 rounded-2xl p-4 md:p-5 space-y-4 text-xs"
-              >
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block font-bold text-gray-700 mb-1.5">
-                      Nama Divisi / Komisi
-                    </label>
-                    <input
-                      type="text"
-                      value={formTambahDivisi.jabatan}
-                      onChange={(e) =>
-                        setFormTambahDivisi({ ...formTambahDivisi, jabatan: e.target.value })
-                      }
-                      placeholder="Contoh: Divisi Humas / Komisi C"
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-gray-700 mb-1.5">
-                      Koordinator
-                    </label>
-                    <input
-                      type="text"
-                      value={formTambahDivisi.koordinator}
-                      onChange={(e) =>
-                        setFormTambahDivisi({ ...formTambahDivisi, koordinator: e.target.value })
-                      }
-                      placeholder="Nama koordinator"
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-gray-700 mb-1.5">
-                      Deskripsi Singkat
-                    </label>
-                    <input
-                      type="text"
-                      value={formTambahDivisi.deskripsi}
-                      onChange={(e) =>
-                        setFormTambahDivisi({ ...formTambahDivisi, deskripsi: e.target.value })
-                      }
-                      placeholder="Tugas pokok divisi / komisi"
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2 border-t border-gray-200/70">
-                  <button
-                    type="button"
-                    onClick={() => setBukaTambahDivisi(false)}
-                    className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 bg-[#1B5299] hover:bg-[#144078] text-white rounded-xl text-xs font-semibold shadow-sm cursor-pointer"
-                  >
-                    Simpan Divisi
-                  </button>
-                </div>
-              </form>
-            )}
-
-            <div className="flex flex-col items-center py-6 bg-[#F8FAFC] rounded-2xl border border-gray-200/70 p-4 md:p-6">
-              {ketua && renderCardInti(ketua, 0, 'w-full max-w-sm')}
-
-              {ketua && wakil && <div className="w-px h-6 bg-slate-300" />}
-
-              {wakil && renderCardInti(wakil, 1, 'w-full max-w-sm')}
-
-              {wakil && intiTambahan.length > 0 && <div className="w-px h-6 bg-slate-300" />}
-
-              {intiTambahan.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-xl">
-                  {intiTambahan.map((item, idx) => renderCardInti(item, idx + 2))}
-                </div>
-              )}
-
-              {daftarInti.length > 0 && daftarDivisi.length > 0 && (
-                <div className="w-px h-6 bg-slate-300" />
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 w-full">
-                {daftarDivisi.map((divisi) => {
-                  const tetap = isJabatanTetapPermanen(divisi, role);
-                  const listAnggota = Array.isArray(divisi.anggota) ? divisi.anggota : [];
-                  const sedangInputAnggota = divisiAktifInputAnggota === divisi.id;
-
-                  return (
-                    <div
-                      key={divisi.id}
-                      className="bg-white border border-gray-200/80 hover:border-blue-200/90 hover:ring-4 hover:ring-blue-100/60 p-4 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-sm flex flex-col justify-between space-y-3 transition-all"
+            <div className="p-5 space-y-5">
+              {/* Form Inline Tambah Divisi / UKM */}
+              {bukaTambahDivisi && (
+                <form
+                  onSubmit={handleTambahDivisi}
+                  className="animate-form-reveal bg-slate-50/75 border border-slate-300 border-l-[3px] border-l-[#0B1E36] rounded-[4px] p-4 space-y-4 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#0B1E36] whitespace-nowrap">
+                        {isUkm ? 'Tambah Unit Kegiatan Mahasiswa' : 'Tambah Divisi / Komisi Baru'}
+                      </span>
+                      <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isSavingDivisi}
+                      onClick={() => setBukaTambahDivisi(false)}
+                      className="w-7 h-7 rounded-[4px] border border-transparent hover:border-slate-300 hover:bg-white text-slate-400 hover:text-slate-700 disabled:opacity-40 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                      aria-label="Tutup form"
                     >
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-start gap-2">
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-gray-900">{divisi.jabatan}</p>
-                            <p className="text-[11px] text-gray-500 mt-0.5 leading-relaxed">
-                              {divisi.deskripsi || 'Bidang / divisi kepengurusan'}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => bukaEdit(divisi, false)}
-                            className="px-2.5 py-1 bg-white hover:bg-[#1B5299] text-gray-700 hover:text-white border border-gray-200 hover:border-[#1B5299] rounded-xl text-[10px] font-semibold transition-colors cursor-pointer shrink-0"
-                            title="Edit divisi/koordinator"
-                          >
-                            Edit
-                          </button>
-                        </div>
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
 
-                        <div className="pt-2.5 border-t border-gray-100">
-                          <p className="text-[9px] text-gray-400 uppercase font-bold tracking-wider">
-                            KOORDINATOR
-                          </p>
-                          <p className="text-xs font-semibold text-[#1B5299] mt-0.5 truncate">
-                            {divisi.koordinator || 'Nama Koordinator'}
-                          </p>
-                        </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label htmlFor="tambah-divisi-jabatan" className={labelClass}>
+                        {isUkm ? 'Nama UKM' : 'Nama Divisi / Komisi'}{' '}
+                        <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        id="tambah-divisi-jabatan"
+                        type="text"
+                        value={formTambahDivisi.jabatan}
+                        onChange={(e) =>
+                          setFormTambahDivisi({ ...formTambahDivisi, jabatan: e.target.value })
+                        }
+                        placeholder={
+                          isUkm
+                            ? 'Contoh: UKM Olahraga / UKM Seni'
+                            : 'Contoh: Divisi Humas / Komisi C'
+                        }
+                        className="w-full h-9 px-3 bg-white border border-slate-300 rounded-[4px] text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10 transition-colors"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="tambah-divisi-koordinator" className={labelClass}>
+                        Koordinator <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        id="tambah-divisi-koordinator"
+                        type="text"
+                        value={formTambahDivisi.koordinator}
+                        onChange={(e) =>
+                          setFormTambahDivisi({ ...formTambahDivisi, koordinator: e.target.value })
+                        }
+                        placeholder="Nama koordinator"
+                        className="w-full h-9 px-3 bg-white border border-slate-300 rounded-[4px] text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10 transition-colors"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="tambah-divisi-deskripsi" className={labelClass}>
+                        Deskripsi Singkat{' '}
+                        <span className="font-normal text-slate-400">(opsional)</span>
+                      </label>
+                      <input
+                        id="tambah-divisi-deskripsi"
+                        type="text"
+                        value={formTambahDivisi.deskripsi}
+                        onChange={(e) =>
+                          setFormTambahDivisi({ ...formTambahDivisi, deskripsi: e.target.value })
+                        }
+                        placeholder={
+                          isUkm ? 'Bidang kegiatan UKM' : 'Tugas pokok divisi / komisi'
+                        }
+                        className="w-full h-9 px-3 bg-white border border-slate-300 rounded-[4px] text-xs font-medium text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/10 transition-colors"
+                      />
+                    </div>
+                  </div>
 
-                        <div className="pt-2.5 border-t border-gray-100 space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[9px] text-gray-400 uppercase font-bold tracking-wider">
-                              ANGGOTA ({listAnggota.length})
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (sedangInputAnggota) {
-                                  setDivisiAktifInputAnggota(null);
-                                  setNamaAnggotaBaru('');
-                                } else {
-                                  setDivisiAktifInputAnggota(divisi.id);
-                                  setNamaAnggotaBaru('');
-                                }
-                              }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-[#1B5299] rounded-lg text-[10px] font-semibold transition-colors cursor-pointer"
+                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                    <button
+                      type="button"
+                      disabled={isSavingDivisi}
+                      onClick={() => setBukaTambahDivisi(false)}
+                      className="h-9 px-4 bg-white border border-slate-300 hover:bg-slate-100 hover:border-slate-400 disabled:opacity-50 text-slate-700 rounded-[4px] text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSavingDivisi}
+                      className="h-9 px-4 bg-[#0B1E36] hover:bg-[#173A68] border border-[#0B1E36] hover:border-[#173A68] disabled:opacity-60 text-white rounded-[4px] text-xs font-semibold shadow-[0_1px_2px_rgba(11,30,54,0.2)] cursor-pointer transition-colors"
+                    >
+                      {isSavingDivisi ? 'Menyimpan...' : isUkm ? 'Simpan UKM' : 'Simpan Divisi'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Kanvas Bagan Organisasi */}
+              <div className="flex flex-col items-center bg-slate-50/75 rounded-[4px] border border-slate-200 p-5 md:p-7">
+                {/* Tier 1: Ketua */}
+                {ketua && renderCardInti(ketua, 0, 'w-full max-w-[380px]')}
+
+                {/* Konektor Ketua -> Wakil */}
+                {ketua && wakil && <div className="w-px h-6 bg-slate-300" aria-hidden="true" />}
+
+                {/* Tier 2: Wakil */}
+                {wakil && renderCardInti(wakil, 1, 'w-full max-w-[360px]')}
+
+                {/* Tier 3: Sekretaris & Bendahara */}
+                {intiTambahan.length > 0 && (
+                  <div className="w-full flex flex-col items-center">
+                    {wakil && (
+                      <div className="flex flex-col items-center" aria-hidden="true">
+                        <div className="w-px h-5 bg-slate-300" />
+                        {intiTambahan.length === 2 && (
+                          <div className="hidden md:block w-1.5 h-1.5 rounded-full bg-slate-400 -my-[3px] relative z-10" />
+                        )}
+                      </div>
+                    )}
+
+                    <div
+                      className={`grid gap-4 md:gap-6 w-full ${
+                        intiTambahan.length === 1
+                          ? 'grid-cols-1 max-w-[360px]'
+                          : 'grid-cols-1 md:grid-cols-2 max-w-2xl'
+                      }`}
+                    >
+                      {intiTambahan.map((item, idx) => (
+                        <div key={item.id} className="relative flex flex-col">
+                          {wakil && intiTambahan.length === 2 && (
+                            <div
+                              className="hidden md:block relative h-5 w-full"
+                              aria-hidden="true"
                             >
-                              <Plus className="w-3 h-3" />
-                              Anggota
-                            </button>
-                          </div>
-
-                          {sedangInputAnggota && (
-                            <form
-                              onSubmit={(e) => handleTambahAnggotaDivisi(e, divisi.id)}
-                              className="flex items-center gap-1.5 pt-1"
-                            >
-                              <input
-                                type="text"
-                                value={namaAnggotaBaru}
-                                onChange={(e) => setNamaAnggotaBaru(e.target.value)}
-                                placeholder="Nama anggota..."
-                                autoFocus
-                                className="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#1B5299] rounded-lg text-[11px] text-gray-800 outline-none"
-                                required
+                              <div
+                                className={`absolute top-0 h-px bg-slate-300 ${
+                                  idx === 0 ? 'left-1/2 -right-3' : '-left-3 right-1/2'
+                                }`}
                               />
-                              <button
-                                type="submit"
-                                className="px-2.5 py-1.5 bg-[#1B5299] hover:bg-[#144078] text-white rounded-lg text-[10px] font-semibold cursor-pointer shrink-0"
-                              >
-                                Simpan
-                              </button>
-                            </form>
+                              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-px h-5 bg-slate-300" />
+                            </div>
+                          )}
+                          {renderCardInti(item, idx + 2, 'flex-1')}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Pemisah Hierarki ke Divisi / Komisi */}
+                {daftarInti.length > 0 && daftarDivisi.length > 0 && (
+                  <div className="w-full flex flex-col items-center mt-1" aria-hidden="true">
+                    <div className="w-px h-6 bg-slate-300" />
+                    <div className="w-full flex items-center gap-3 max-w-5xl">
+                      <div className="flex-1 h-px bg-slate-300/80" />
+                      <span className="px-2.5 py-0.5 rounded-[2px] bg-white border border-slate-300 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">
+                        Divisi &amp; Komisi
+                      </span>
+                      <div className="flex-1 h-px bg-slate-300/80" />
+                    </div>
+                    <div className="w-px h-5 bg-slate-300" />
+                  </div>
+                )}
+
+                {/* Empty State */}
+                {daftarInti.length === 0 && daftarDivisi.length === 0 && (
+                  <div className="py-12 px-6 text-center">
+                    <div className="w-10 h-10 rounded-[4px] border border-slate-200 bg-white text-slate-400 flex items-center justify-center mx-auto mb-3">
+                      <Network className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-800">
+                      Belum ada data {isUkm ? 'UKM' : 'struktur'} pada periode {periode}
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Klik{' '}
+                      <strong className="text-slate-700">
+                        {isUkm ? 'Tambah UKM' : 'Tambah Divisi'}
+                      </strong>{' '}
+                      untuk menambahkan unit baru.
+                    </p>
+                  </div>
+                )}
+
+                {/* Grid Divisi / Komisi / Unit UKM */}
+                {daftarDivisi.length > 0 && (
+                  <div className={`grid gap-4 w-full ${gridDivisiClass}`}>
+                    {daftarDivisi.map((divisi, idx) => {
+                      const tetap = isJabatanTetapPermanen(divisi, role);
+                      const listAnggota = Array.isArray(divisi.anggota) ? divisi.anggota : [];
+                      const sedangInputAnggota = divisiAktifInputAnggota === divisi.id;
+                      const koordPlaceholder = isNamaKoordinatorPlaceholder(divisi.koordinator);
+
+                      return (
+                        <div key={divisi.id} className="relative flex flex-col">
+                          {showDivisiBus && (
+                            <div
+                              className={`${divisiBusBreakpoint} relative h-5 w-full`}
+                              aria-hidden="true"
+                            >
+                              <div
+                                className={`absolute top-0 h-px bg-slate-300 ${
+                                  idx === 0
+                                    ? 'left-1/2 -right-2'
+                                    : idx === jumlahDivisi - 1
+                                      ? '-left-2 right-1/2'
+                                      : '-left-2 -right-2'
+                                }`}
+                              />
+                              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-px h-5 bg-slate-300" />
+                            </div>
                           )}
 
-                          {listAnggota.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5 pt-0.5">
-                              {listAnggota.map((anggota, idx) => (
-                                <span
-                                  key={`${divisi.id}-anggota-${idx}`}
-                                  className="inline-flex items-center gap-1 pl-2.5 pr-1 py-0.5 bg-slate-100 text-gray-700 rounded-lg text-[11px] font-medium"
+                          <div className="group relative overflow-hidden flex-1 bg-white border border-slate-300 rounded-[4px] shadow-[0_1px_2px_rgba(11,30,54,0.05)] p-4 flex flex-col justify-between space-y-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#0B1E36] hover:shadow-[0_6px_16px_-4px_rgba(11,30,54,0.14)]">
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[#0B1E36] origin-left scale-x-0 transition-transform duration-200 group-hover:scale-x-100"
+                            />
+
+                            <div className="space-y-3">
+                              <div className="flex justify-between items-start gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-slate-900 leading-snug transition-colors duration-200 group-hover:text-[#0B1E36]">
+                                    {divisi.jabatan}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                                    {divisi.deskripsi ||
+                                      (isUkm
+                                        ? 'Unit Kegiatan Mahasiswa'
+                                        : 'Bidang / divisi kepengurusan')}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => bukaEdit(divisi, false)}
+                                  className="w-7 h-7 inline-flex items-center justify-center bg-white hover:bg-[#0B1E36] text-slate-600 hover:text-white border border-slate-300 hover:border-[#0B1E36] rounded-[4px] transition-colors cursor-pointer shrink-0"
+                                  title={
+                                    isUkm ? 'Edit UKM / koordinator' : 'Edit divisi/koordinator'
+                                  }
+                                  aria-label={
+                                    isUkm ? 'Edit UKM / koordinator' : 'Edit divisi/koordinator'
+                                  }
                                 >
-                                  <span className="truncate max-w-[120px]">{anggota}</span>
+                                  <SquarePen className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+
+                              <div className="pt-2.5 border-t border-slate-200">
+                                <p className="text-[9.5px] text-slate-400 uppercase font-bold tracking-[0.06em]">
+                                  KOORDINATOR
+                                </p>
+                                <div className="flex items-center gap-2 mt-1 min-w-0">
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full shrink-0 transition-colors ${
+                                      koordPlaceholder
+                                        ? 'bg-slate-300'
+                                        : 'bg-slate-500 group-hover:bg-[#0B1E36]'
+                                    }`}
+                                    aria-hidden="true"
+                                  />
+                                  <p
+                                    className={`text-xs truncate transition-colors duration-200 ${
+                                      koordPlaceholder
+                                        ? 'font-medium text-slate-400 italic'
+                                        : 'font-semibold text-slate-800 group-hover:text-[#0B1E36]'
+                                    }`}
+                                  >
+                                    {divisi.koordinator || 'Nama Koordinator'}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="pt-2.5 border-t border-slate-200 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[9.5px] text-slate-400 uppercase font-bold tracking-[0.06em] tabular-nums">
+                                    ANGGOTA ({listAnggota.length})
+                                  </span>
                                   <button
                                     type="button"
-                                    onClick={() => bukaKonfirmasiHapusAnggota(divisi, anggota, idx)}
-                                    className="p-0.5 rounded-md text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                    title={`Hapus ${anggota}`}
+                                    onClick={() => {
+                                      if (sedangInputAnggota) {
+                                        setDivisiAktifInputAnggota(null);
+                                        setNamaAnggotaBaru('');
+                                      } else {
+                                        setDivisiAktifInputAnggota(divisi.id);
+                                        setNamaAnggotaBaru('');
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-white hover:bg-[#0B1E36] text-[#0B1E36] hover:text-white border border-slate-300 hover:border-[#0B1E36] rounded-[2px] text-[10px] font-bold transition-colors cursor-pointer"
                                   >
-                                    <X className="w-3 h-3" />
+                                    <Plus className="w-3 h-3" />
+                                    <span>Anggota</span>
                                   </button>
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="text-[10px] text-gray-400 italic">
-                              Belum ada anggota ditambahkan
-                            </p>
-                          )}
-                        </div>
-                      </div>
+                                </div>
 
-                      {!tetap && (
-                        <div className="pt-2.5 border-t border-gray-100 flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() => bukaKonfirmasiHapusItem(divisi)}
-                            className="px-2.5 py-1 bg-red-50/80 hover:bg-red-100 text-red-600 border border-red-200/80 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer"
-                            title="Hapus divisi"
-                          >
-                            Hapus Divisi
-                          </button>
+                                {sedangInputAnggota && (
+                                  <form
+                                    onSubmit={(e) => handleTambahAnggotaDivisi(e, divisi.id)}
+                                    className="flex items-center gap-1.5"
+                                  >
+                                    <input
+                                      type="text"
+                                      value={namaAnggotaBaru}
+                                      onChange={(e) => setNamaAnggotaBaru(e.target.value)}
+                                      placeholder="Nama anggota..."
+                                      autoFocus
+                                      className="flex-1 min-w-0 h-8 px-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-[#0B1E36] rounded-[4px] text-[11px] font-medium text-slate-900 placeholder:text-slate-400 outline-none"
+                                      required
+                                    />
+                                    <button
+                                      type="submit"
+                                      disabled={isSavingAnggota}
+                                      className="h-8 px-2.5 bg-[#0B1E36] hover:bg-[#173A68] disabled:opacity-60 text-white rounded-[4px] text-[10px] font-semibold cursor-pointer shrink-0 transition-colors"
+                                    >
+                                      {isSavingAnggota ? '...' : 'Simpan'}
+                                    </button>
+                                  </form>
+                                )}
+
+                                {listAnggota.length > 0 ? (
+                                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                    {listAnggota.map((anggota, idxAnggota) => (
+                                      <span
+                                        key={`${divisi.id}-anggota-${idxAnggota}`}
+                                        className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 bg-slate-100 border border-slate-200 text-slate-700 rounded-[2px] text-[11px] font-medium"
+                                      >
+                                        <span className="truncate max-w-[130px]">{anggota}</span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            bukaKonfirmasiHapusAnggota(divisi, anggota, idxAnggota)
+                                          }
+                                          className="p-0.5 rounded-[2px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                          title={`Hapus ${anggota}`}
+                                          aria-label={`Hapus ${anggota}`}
+                                        >
+                                          <X className="w-3 h-3" />
+                                        </button>
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <p className="text-[10.5px] text-slate-400 italic">
+                                    Belum ada anggota ditambahkan
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            {!tetap && (
+                              <div className="pt-2.5 border-t border-slate-200 flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => bukaKonfirmasiHapusItem(divisi)}
+                                  className="inline-flex items-center gap-1 h-7 px-2.5 bg-white hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 rounded-[4px] text-[10px] font-semibold transition-colors cursor-pointer"
+                                  title={isUkm ? 'Hapus UKM' : 'Hapus divisi'}
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  <span>{isUkm ? 'Hapus UKM' : 'Hapus Divisi'}</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <footer className="mt-auto pt-6 border-t border-gray-200 text-[11px] text-gray-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
+        {/* Footer SI-BEO */}
+        <footer className="mt-auto pt-5 border-t border-slate-300 text-[11px] text-slate-500 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
           <div className="flex items-center gap-3">
             <img
               src="/logo sibeo.jpeg"
               alt="Logo SI-BEO"
-              className="w-8 h-8 object-contain rounded-xl bg-white p-0.5 shadow border border-gray-100"
+              className="w-8 h-8 object-contain rounded-[4px] bg-white p-0.5 border border-slate-300"
             />
             <div>
-              <span className="font-extrabold text-xs text-gray-900 tracking-tight block">
+              <span className="font-extrabold text-xs text-[#0B1E36] tracking-tight block">
                 SI-BEO
               </span>
-              <span className="text-[10px] text-gray-400">
+              <span className="text-[10px] text-slate-500">
                 Sistem Informasi Beasiswa &amp; Ormawa
               </span>
             </div>
           </div>
-          <div className="text-center md:text-right text-xs text-gray-400">
+          <div className="text-center md:text-right text-xs text-slate-500">
             <p>© 2026 SI-BEO · Satu Akses, Beragam Peluang.</p>
           </div>
         </footer>
       </main>
 
+      {/* ================= MODAL KONFIRMASI HAPUS ================= */}
       {targetHapus && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center border border-gray-100">
-            <div className="my-3 flex justify-center">
-              <div className="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-400/25 flex items-center justify-center text-rose-600">
-                <AlertTriangle className="w-7 h-7" />
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => {
+            if (!isDeleting) setTargetHapus(null);
+          }}
+        >
+          <div
+            className="animate-panel-enter bg-white w-full max-w-md rounded-[4px] border border-slate-300 border-t-[3px] border-t-rose-600 shadow-2xl p-6 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="my-2 flex justify-center">
+              <div className="w-12 h-12 rounded-[4px] bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                <AlertTriangle className="w-6 h-6" />
               </div>
             </div>
 
             {targetHapus.kind === 'item' ? (
               <>
-                <h4 className="text-sm font-bold text-gray-900 mb-1">
+                <h4 className="text-sm font-bold text-slate-900 mt-3 mb-1">
                   Hapus {targetHapus.item.jabatan} ini?
                 </h4>
-                <p className="text-[11px] text-gray-500 mb-5">
+                <p className="text-xs text-slate-500 leading-relaxed mb-5">
                   {targetHapus.item.koordinator
                     ? `Koordinator: ${targetHapus.item.koordinator} (${role} · ${periode})`
                     : `${targetHapus.item.nama} (${role} · ${periode})`}
@@ -1025,132 +1428,167 @@ export const StrukturKepengurusanOrmawa: React.FC = () => {
               </>
             ) : (
               <>
-                <h4 className="text-sm font-bold text-gray-900 mb-1">
+                <h4 className="text-sm font-bold text-slate-900 mt-3 mb-1">
                   Hapus anggota &ldquo;{targetHapus.namaAnggota}&rdquo;?
                 </h4>
-                <p className="text-[11px] text-gray-500 mb-5">
+                <p className="text-xs text-slate-500 leading-relaxed mb-5">
                   Anggota akan dihapus dari {targetHapus.divisi.jabatan} ({role} · {periode}).
                 </p>
               </>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={() => setTargetHapus(null)}
-                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 transition-colors cursor-pointer"
+                className="py-2 border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 disabled:opacity-50 text-slate-700 text-xs font-semibold rounded-[4px] transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={handleKonfirmasiHapus}
-                className="py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors cursor-pointer"
+                className="py-2 bg-rose-600 hover:bg-rose-700 border border-rose-600 hover:border-rose-700 disabled:opacity-60 text-white text-xs font-semibold rounded-[4px] transition-colors cursor-pointer"
               >
-                Hapus
+                {isDeleting ? 'Menghapus...' : 'Hapus'}
               </button>
             </div>
           </div>
         </div>
       )}
 
+      {/* ================= MODAL EDIT STRUKTUR ================= */}
       {editItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4 border border-gray-200/80">
-            <div className="flex justify-between items-center border-b border-gray-100 pb-3">
-              <h3 className="text-sm font-bold text-gray-900">
-                Edit Struktur ({labelModalEdit})
-              </h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+          onClick={() => {
+            if (!isSavingEdit) setEditItem(null);
+          }}
+        >
+          <div
+            className="animate-panel-enter bg-white w-full max-w-md rounded-[4px] border border-slate-300 border-t-[3px] border-t-[#0B1E36] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center gap-3 px-5 py-4 bg-slate-50 border-b border-slate-200">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-[4px] bg-[#0B1E36] text-white flex items-center justify-center shrink-0">
+                  <SquarePen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[#0B1E36] truncate">
+                    Edit Struktur ({labelModalEdit})
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                    {editIsDivisi
+                      ? isUkm
+                        ? 'Perbarui data unit UKM dan koordinator'
+                        : 'Perbarui data divisi / komisi dan koordinator'
+                      : 'Perbarui nama dan foto pengurus'}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
+                disabled={isSavingEdit}
                 onClick={() => setEditItem(null)}
-                className="w-7 h-7 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-slate-100 flex items-center justify-center text-xs font-bold cursor-pointer"
+                className="w-8 h-8 rounded-[4px] border border-transparent hover:border-slate-300 hover:bg-white text-slate-400 hover:text-slate-700 disabled:opacity-40 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                aria-label="Tutup"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSimpanEdit} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-gray-700 mb-1.5">
-                  Jabatan / Nama Divisi
-                </label>
-                <input
-                  type="text"
-                  value={formEdit.jabatan}
-                  disabled={editIsTetap}
-                  onChange={(e) => setFormEdit({ ...formEdit, jabatan: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50/90 disabled:bg-slate-100 disabled:text-gray-500 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 disabled:cursor-not-allowed"
-                  required
-                />
-                {editIsTetap && (
-                  <p className="text-[10px] text-gray-400 mt-1">
-                    Jabatan tetap bersifat permanen dan tidak dapat diubah namanya.
-                  </p>
+            <form onSubmit={handleSimpanEdit}>
+              <div className="p-5 space-y-4 text-xs">
+                <div>
+                  <label htmlFor="edit-struktur-jabatan" className={labelClass}>
+                    {isUkm ? 'Nama UKM' : 'Jabatan / Nama Divisi'}{' '}
+                    <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="edit-struktur-jabatan"
+                    type="text"
+                    value={formEdit.jabatan}
+                    disabled={editIsTetap}
+                    onChange={(e) => setFormEdit({ ...formEdit, jabatan: e.target.value })}
+                    className={inputFieldClass}
+                    required
+                  />
+                  {editIsTetap && (
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Jabatan tetap bersifat permanen dan tidak dapat diubah namanya.
+                    </p>
+                  )}
+                </div>
+
+                {editIsDivisi ? (
+                  <>
+                    <div>
+                      <label htmlFor="edit-struktur-koordinator" className={labelClass}>
+                        Nama Koordinator <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        id="edit-struktur-koordinator"
+                        type="text"
+                        value={formEdit.koordinator}
+                        onChange={(e) =>
+                          setFormEdit({ ...formEdit, koordinator: e.target.value })
+                        }
+                        className={inputFieldClass}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="edit-struktur-deskripsi" className={labelClass}>
+                        Deskripsi Singkat{' '}
+                        <span className="font-normal text-slate-400">(opsional)</span>
+                      </label>
+                      <input
+                        id="edit-struktur-deskripsi"
+                        type="text"
+                        value={formEdit.deskripsi}
+                        onChange={(e) => setFormEdit({ ...formEdit, deskripsi: e.target.value })}
+                        className={inputFieldClass}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <label htmlFor="edit-struktur-nama" className={labelClass}>
+                        Nama Pengurus <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        id="edit-struktur-nama"
+                        type="text"
+                        value={formEdit.nama}
+                        onChange={(e) => setFormEdit({ ...formEdit, nama: e.target.value })}
+                        className={inputFieldClass}
+                        required
+                      />
+                    </div>
+                    {renderFieldFotoSingle()}
+                  </>
                 )}
               </div>
 
-              {editIsDivisi ? (
-                <>
-                  <div>
-                    <label className="block font-bold text-gray-700 mb-1.5">
-                      Nama Koordinator
-                    </label>
-                    <input
-                      type="text"
-                      value={formEdit.koordinator}
-                      onChange={(e) =>
-                        setFormEdit({ ...formEdit, koordinator: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-gray-700 mb-1.5">
-                      Deskripsi Singkat
-                    </label>
-                    <input
-                      type="text"
-                      value={formEdit.deskripsi}
-                      onChange={(e) =>
-                        setFormEdit({ ...formEdit, deskripsi: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <label className="block font-bold text-gray-700 mb-1.5">
-                      Nama Pengurus
-                    </label>
-                    <input
-                      type="text"
-                      value={formEdit.nama}
-                      onChange={(e) => setFormEdit({ ...formEdit, nama: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15"
-                      required
-                    />
-                  </div>
-                  {renderFieldFotoSingle()}
-                </>
-              )}
-
-              <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
+              <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2.5">
                 <button
                   type="button"
+                  disabled={isSavingEdit}
                   onClick={() => setEditItem(null)}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 cursor-pointer"
+                  className="h-9 px-4 border border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 disabled:opacity-50 text-slate-700 rounded-[4px] text-xs font-semibold cursor-pointer transition-colors"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-[#1B5299] hover:bg-[#144078] text-white rounded-xl text-xs font-semibold shadow-sm cursor-pointer"
+                  disabled={isSavingEdit}
+                  className="h-9 px-5 bg-[#0B1E36] hover:bg-[#173A68] border border-[#0B1E36] hover:border-[#173A68] disabled:opacity-60 text-white rounded-[4px] text-xs font-semibold shadow-[0_1px_2px_rgba(11,30,54,0.2)] cursor-pointer transition-colors"
                 >
-                  Simpan Perubahan
+                  {isSavingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </button>
               </div>
             </form>

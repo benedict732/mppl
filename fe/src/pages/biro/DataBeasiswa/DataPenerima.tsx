@@ -16,6 +16,8 @@ import {
   UserPen,
   X,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   AlertTriangle,
   Lock,
   SquarePen,
@@ -42,8 +44,10 @@ import {
   type SemesterPeriode,
 } from '../../../services/backend/scholarshipService';
 import {
-  EVENT_PERIODE_UPDATED,
-  ambilPeriodeAktif,
+  ambilStatePeriodeModul,
+  berlanggananUpdatePeriode,
+  fetchPeriodeDariServer,
+  gabungDanUrutkanTahunPeriode,
   normalisasiTahunPeriode,
 } from '../../../utils/periodeStorage';
 import { endSession } from '../../../utils/authStorage';
@@ -82,7 +86,6 @@ interface EvaluatedExcelRow extends ParsedExcelRow {
   statusValidasi: 'valid' | 'duplikat' | 'invalid';
   pesanValidasi: string;
 }
-
 
 const ITEMS_PER_PAGE = 10;
 const UPLOAD_CHUNK_SIZE = 5;
@@ -222,9 +225,16 @@ const normalisasiSemesterPeriode = (beasiswa?: string, nilai?: string): Semester
 };
 
 const classBadgeSemesterPeriode = (semPeriode: SemesterPeriode): string => {
-  if (semPeriode === 'Ganjil') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-  if (semPeriode === 'Genap') return 'bg-cyan-50 text-cyan-700 border-cyan-200';
-  return 'bg-slate-50 text-slate-500 border-slate-200';
+  if (semPeriode === 'Ganjil') return 'bg-indigo-50 text-indigo-800 border-indigo-300';
+  if (semPeriode === 'Genap') return 'bg-cyan-50 text-cyan-800 border-cyan-300';
+  return 'bg-slate-100 text-slate-700 border-slate-300';
+};
+
+const classBadgeStatusPenerima = (status: string): string => {
+  if (status === 'Penerima') return 'bg-emerald-50 text-emerald-700 border border-emerald-300';
+  if (status === 'Selesai') return 'bg-blue-50 text-blue-700 border border-blue-300';
+  if (status === 'Calon Penerima') return 'bg-amber-50 text-amber-800 border border-amber-300';
+  return 'bg-rose-50 text-rose-700 border border-rose-300';
 };
 
 const deteksiBeasiswaDariNamaFile = (fileName: string): string => {
@@ -244,19 +254,6 @@ const deteksiBeasiswaDariNamaFile = (fileName: string): string => {
     return 'Kebanksentralan';
   }
   return '';
-};
-
-const buatPeriodeDasarTahunAkademik = (sekarang: Date = new Date()): string[] => {
-  const tahunMulaiPertama = 2026;
-  const tahunMulaiTerakhirMinimum = 2030;
-  const tahunAkademikBerjalan =
-    sekarang.getMonth() >= 7 ? sekarang.getFullYear() : sekarang.getFullYear() - 1;
-  const tahunMulaiTertinggi = Math.max(tahunMulaiTerakhirMinimum, tahunAkademikBerjalan);
-  const hasil: string[] = [];
-  for (let tahun = tahunMulaiPertama; tahun <= tahunMulaiTertinggi; tahun += 1) {
-    hasil.push(`${tahun}/${tahun + 1}`);
-  }
-  return hasil;
 };
 
 const normalisasiStatusPenerima = (status?: string): StatusPenerimaBaru => {
@@ -416,14 +413,17 @@ const formatTanggalIndonesia = (tanggal: Date = new Date()): string =>
     year: 'numeric',
   });
 
+const cardClass =
+  'bg-white rounded-none border border-slate-300 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_6px_16px_-4px_rgba(15,23,42,0.07)]';
+
 const inputFieldClass =
-  'w-full px-3.5 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 placeholder:text-gray-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 transition-colors disabled:bg-slate-100/90 disabled:text-slate-600 disabled:font-semibold disabled:cursor-not-allowed';
+  'w-full px-3.5 py-2.5 bg-slate-50/90 border border-slate-300 rounded-none text-xs font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/15 transition-colors disabled:bg-slate-100 disabled:text-slate-600 disabled:font-semibold disabled:cursor-not-allowed';
 
 const selectFieldClass =
-  'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-xl text-xs font-medium text-gray-800 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none focus:bg-white focus:border-[#1B5299] focus:ring-2 focus:ring-[#1B5299]/15 cursor-pointer transition-colors disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed';
+  'w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50/90 border border-slate-300 rounded-none text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/15 cursor-pointer transition-colors disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed';
 
 const disabledFieldClass =
-  'w-full px-3.5 py-2.5 bg-slate-100/90 border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 shadow-[inset_0_1px_2px_rgba(15,23,42,0.03)] outline-none cursor-not-allowed';
+  'w-full px-3.5 py-2.5 bg-slate-100 border border-slate-300 rounded-none text-xs font-semibold text-slate-600 outline-none cursor-not-allowed';
 
 export const DataPenerima: React.FC = () => {
   const location = useLocation();
@@ -435,17 +435,15 @@ export const DataPenerima: React.FC = () => {
   const hasRedirectedRef = useRef(false);
   const isBatchBusyRef = useRef(false);
   const lastFetchAtRef = useRef(0);
+  const userPickedPeriodeRef = useRef(Boolean(stateNavigasi?.periode));
+  const periodeAwal = useMemo(() => ambilStatePeriodeModul('biro'), []);
 
   const [search, setSearch] = useState('');
-  const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(() =>
-    buatPeriodeDasarTahunAkademik()
-  );
+  const [daftarPeriodeMaster, setDaftarPeriodeMaster] = useState<string[]>(periodeAwal.daftar);
   const [periode, setPeriode] = useState<string>(() => {
-    const dasar = buatPeriodeDasarTahunAkademik();
     const dariState = stateNavigasi?.periode ? normalisasiTahunPeriode(stateNavigasi.periode) : '';
-    if (dariState && dasar.includes(dariState)) return dariState;
-    const aktif = ambilPeriodeAktif();
-    return dasar.includes(aktif) ? aktif : dasar[0];
+    if (dariState && periodeAwal.daftar.includes(dariState)) return dariState;
+    return periodeAwal.aktif;
   });
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -465,11 +463,7 @@ export const DataPenerima: React.FC = () => {
   const [isExcelOpen, setIsExcelOpen] = useState(false);
   const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState(false);
   const [lapBeasiswa, setLapBeasiswa] = useState<string>('');
-  const [lapPeriode, setLapPeriode] = useState<string>(() => {
-    const dasar = buatPeriodeDasarTahunAkademik();
-    const aktif = ambilPeriodeAktif();
-    return dasar.includes(aktif) ? aktif : dasar[0];
-  });
+  const [lapPeriode, setLapPeriode] = useState<string>(periodeAwal.aktif);
   const [lapSemester, setLapSemester] = useState<SemesterPeriode | ''>('');
   const [lapStatus, setLapStatus] = useState<FilterStatusLaporan>('');
   const [lapError, setLapError] = useState('');
@@ -512,17 +506,13 @@ export const DataPenerima: React.FC = () => {
     fakultas: '',
     prodi: '',
     beasiswa: '',
-    periode: buatPeriodeDasarTahunAkademik()[0],
+    periode: periodeAwal.aktif,
     semesterPeriode: '',
   }));
   const [manualError, setManualError] = useState('');
 
   const [uploadBeasiswa, setUploadBeasiswa] = useState<string>('');
-  const [uploadPeriode, setUploadPeriode] = useState<string>(() => {
-    const dasar = buatPeriodeDasarTahunAkademik();
-    const aktif = ambilPeriodeAktif();
-    return dasar.includes(aktif) ? aktif : dasar[0];
-  });
+  const [uploadPeriode, setUploadPeriode] = useState<string>(periodeAwal.aktif);
   const [uploadSemesterPeriode, setUploadSemesterPeriode] = useState<SemesterPeriode | ''>('');
   const [uploadFileName, setUploadFileName] = useState<string>('');
   const [parsedUploadRows, setParsedUploadRows] = useState<ParsedExcelRow[]>([]);
@@ -553,7 +543,7 @@ export const DataPenerima: React.FC = () => {
     prodi: 'Informatika',
     beasiswa: 'KIP Kuliah',
     status: 'Penerima',
-    periode: buatPeriodeDasarTahunAkademik()[0],
+    periode: periodeAwal.aktif,
     semesterPeriode: 'Tahunan',
   });
 
@@ -578,6 +568,7 @@ export const DataPenerima: React.FC = () => {
     }));
 
     if (periodeTerpilih) {
+      userPickedPeriodeRef.current = true;
       setDaftarPeriodeMaster((prev) =>
         prev.includes(periodeTerpilih) ? prev : [...prev, periodeTerpilih]
       );
@@ -617,6 +608,23 @@ export const DataPenerima: React.FC = () => {
     window.location.href = '/biro/login';
   }, []);
 
+  const terapkanPeriodeDariCache = useCallback(() => {
+    const { daftar, aktif } = ambilStatePeriodeModul('biro');
+    setDaftarPeriodeMaster(daftar);
+    setPeriode((prev) => {
+      if (userPickedPeriodeRef.current && prev && daftar.includes(prev)) {
+        return prev;
+      }
+      userPickedPeriodeRef.current = false;
+      return aktif;
+    });
+    setLapPeriode((prev) => (prev && daftar.includes(prev) ? prev : aktif));
+    setUploadPeriode((prev) => (prev && daftar.includes(prev) ? prev : aktif));
+    setManualForm((prev) =>
+      prev.periode && daftar.includes(prev.periode) ? prev : { ...prev, periode: aktif }
+    );
+  }, []);
+
   const muatPenerima = useCallback(
     async (opsi?: { force?: boolean }) => {
       if (hasRedirectedRef.current) return;
@@ -633,7 +641,16 @@ export const DataPenerima: React.FC = () => {
           hasMigratedRef.current = true;
           await migrateLegacyScholarshipData();
         }
-        const rows = await listScholarshipRecipients();
+        const [hasilPeriode, rows] = await Promise.all([
+          fetchPeriodeDariServer('biro').catch((err) => {
+            console.error('Gagal memuat daftar periode akademik:', err);
+            return null;
+          }),
+          listScholarshipRecipients(),
+        ]);
+        if (hasilPeriode) {
+          terapkanPeriodeDariCache();
+        }
         lastFetchAtRef.current = Date.now();
         const cleaned = bersihkanDummyDanDuplikat(rows);
         setDataMahasiswa(cleaned);
@@ -647,21 +664,11 @@ export const DataPenerima: React.FC = () => {
         console.error('Gagal memuat penerima beasiswa dari Supabase:', error);
       }
     },
-    [handleSessionExpired]
+    [handleSessionExpired, terapkanPeriodeDariCache]
   );
 
   useEffect(() => {
     void muatPenerima({ force: true });
-    const muatPeriode = () => {
-      const opsiBaru = buatPeriodeDasarTahunAkademik();
-      setDaftarPeriodeMaster((prev) => Array.from(new Set([...opsiBaru, ...prev])));
-      setPeriode((prev) => {
-        if (opsiBaru.includes(prev)) return prev;
-        const aktif = ambilPeriodeAktif();
-        return opsiBaru.includes(aktif) ? aktif : opsiBaru[0];
-      });
-    };
-    muatPeriode();
     const refreshFromFocus = () => {
       if (isBatchBusyRef.current) return;
       void muatPenerima();
@@ -670,15 +677,17 @@ export const DataPenerima: React.FC = () => {
       if (isBatchBusyRef.current) return;
       void muatPenerima({ force: true });
     };
+    const berhentiUpdatePeriode = berlanggananUpdatePeriode(terapkanPeriodeDariCache);
     window.addEventListener('focus', refreshFromFocus);
     window.addEventListener(EVENT_SCHOLARSHIP_UPDATED, refreshFromEvent);
-    window.addEventListener(EVENT_PERIODE_UPDATED, muatPeriode);
+    window.addEventListener('storage', terapkanPeriodeDariCache);
     return () => {
+      berhentiUpdatePeriode();
       window.removeEventListener('focus', refreshFromFocus);
       window.removeEventListener(EVENT_SCHOLARSHIP_UPDATED, refreshFromEvent);
-      window.removeEventListener(EVENT_PERIODE_UPDATED, muatPeriode);
+      window.removeEventListener('storage', terapkanPeriodeDariCache);
     };
-  }, [muatPenerima]);
+  }, [muatPenerima, terapkanPeriodeDariCache]);
 
   useEffect(() => {
     if (!isDetailOpen || !selectedMhs) {
@@ -721,19 +730,25 @@ export const DataPenerima: React.FC = () => {
     };
   }, [isDetailOpen, selectedMhs]);
 
-  const opsiPeriodeTersedia = Array.from(
-    new Set(
-      [
-        ...buatPeriodeDasarTahunAkademik(),
-        ...daftarPeriodeMaster,
+  const opsiPeriodeTersedia = useMemo(
+    () =>
+      gabungDanUrutkanTahunPeriode(daftarPeriodeMaster, [
         periode,
         lapPeriode,
         uploadPeriode,
         manualForm.periode,
         formData.periode,
-        ...dataMahasiswa.map((item) => normalisasiTahunPeriode(item.periode)),
-      ].filter((p) => p && p !== '2024/2025' && p !== '2025/2026')
-    )
+        ...dataMahasiswa.map((item) => item.periode),
+      ]),
+    [
+      daftarPeriodeMaster,
+      periode,
+      lapPeriode,
+      uploadPeriode,
+      manualForm.periode,
+      formData.periode,
+      dataMahasiswa,
+    ]
   );
 
   const resetFileInput = () => {
@@ -1235,6 +1250,7 @@ export const DataPenerima: React.FC = () => {
         if (!nim) masalahDasar.push('NIM kosong');
         else if (!/^\d+$/.test(nim)) {
           masalahDasar.push('NIM harus berupa angka murni (format kolom sebagai teks di Excel)');
+        }
 
         if (!nama) masalahDasar.push('Nama kosong');
         else if (nama.toLowerCase().includes('contoh mahasiswa')) {
@@ -1274,7 +1290,7 @@ export const DataPenerima: React.FC = () => {
           rawProdi,
           masalahDasar,
         });
-      }});
+      });
 
       if (parsed.length === 0) {
         setUploadError('File tidak berisi baris data mahasiswa. Pastikan data diisi mulai baris ke-2.');
@@ -2066,26 +2082,26 @@ export const DataPenerima: React.FC = () => {
         </div>
       </div>
 
-      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+      <div className="p-3.5 rounded-none bg-slate-50 border border-slate-300 space-y-2">
         <div className="flex items-center justify-between gap-2 text-[11px]">
           <span className="font-bold text-slate-700">Jumlah data siap diunduh:</span>
-          <span className="font-bold text-[#1B5299]">{dataLaporanTerfilter.length} Penerimaan</span>
+          <span className="font-bold text-[#0B1E36]">{dataLaporanTerfilter.length} Penerimaan</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-          <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span className="px-2.5 py-0.5 rounded-none bg-emerald-50 text-emerald-700 border border-emerald-300">
             Penerima: {ringkasanLaporan.penerima}
           </span>
-          <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
+          <span className="px-2.5 py-0.5 rounded-none bg-blue-50 text-blue-700 border border-blue-300">
             Selesai: {ringkasanLaporan.selesai}
           </span>
-          <span className="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+          <span className="px-2.5 py-0.5 rounded-none bg-rose-50 text-rose-700 border border-rose-300">
             Diberhentikan: {ringkasanLaporan.diberhentikan}
           </span>
         </div>
       </div>
 
       {dataLaporanTerfilter.length === 0 && (
-        <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] flex items-start gap-2">
+        <div className="p-3 rounded-none bg-amber-50 border border-amber-400 text-amber-900 text-[11px] flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <span>
             Tidak ada data penerima yang sesuai dengan kombinasi filter ini. Ubah filter terlebih dahulu untuk mengunduh laporan.
@@ -2094,7 +2110,7 @@ export const DataPenerima: React.FC = () => {
       )}
 
       {lapError && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-start gap-2">
+        <div className="p-3 rounded-none bg-rose-50 border border-rose-300 text-rose-700 text-[11px] font-medium flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{lapError}</span>
         </div>
@@ -2128,28 +2144,25 @@ export const DataPenerima: React.FC = () => {
       <main className="flex-1 min-w-0 h-full overflow-y-auto p-6 lg:p-8 flex flex-col">
         <header
           style={{ animationDelay: '0ms' }}
-          className="animate-card-enter relative z-50 bg-white rounded-xl border border-slate-300/80 shadow-[0_1px_3px_rgba(15,23,42,0.07),0_4px_12px_-2px_rgba(15,23,42,0.05)] px-5 py-4 mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shrink-0"
+          className={`animate-card-enter relative z-50 ${cardClass} border-l-4 border-l-[#0B1E36] bg-gradient-to-r from-[#0B1E36]/[0.03] via-white to-white px-5 py-4 mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shrink-0`}
         >
-          <div className="min-w-0 flex items-start gap-3">
-            <span className="hidden sm:block w-1 h-11 rounded-full bg-[#0B1E36] shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="min-w-0">
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-                <span>Beasiswa</span>
-                <span className="text-slate-300">/</span>
-                <span className="text-slate-700 font-semibold">Data Penerima</span>
-              </nav>
-              <h1 className="text-lg sm:text-[21px] font-bold text-slate-900 tracking-[-0.02em] mt-0.5 leading-tight">
-                Data Penerima
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Data mahasiswa penerima beasiswa, riwayat penerimaan, serta pengelolaan data.
-              </p>
-            </div>
+          <div className="min-w-0">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+              <span>Beasiswa</span>
+              <span className="text-slate-300">/</span>
+              <span className="text-[#0B1E36] font-semibold">Data Penerima</span>
+            </nav>
+            <h1 className="text-lg sm:text-[21px] font-bold text-[#0B1E36] tracking-[-0.02em] mt-0.5 leading-tight">
+              Data Penerima
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Data mahasiswa penerima beasiswa, riwayat penerimaan, serta pengelolaan data.
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="h-9 inline-flex items-center gap-2 bg-slate-50 border border-slate-300 hover:border-slate-400 rounded-lg px-3 transition-colors">
-              <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <div className="h-9 inline-flex items-center gap-2 bg-slate-50 border border-slate-300 hover:border-[#0B1E36]/60 rounded-none px-3 transition-colors">
+              <Calendar className="w-3.5 h-3.5 text-[#0B1E36] shrink-0" />
               <label htmlFor="filter-periode-penerima" className="text-[11px] font-medium text-slate-500 whitespace-nowrap">
                 Periode:
               </label>
@@ -2157,10 +2170,11 @@ export const DataPenerima: React.FC = () => {
                 id="filter-periode-penerima"
                 value={periode}
                 onChange={(e) => {
+                  userPickedPeriodeRef.current = true;
                   setPeriode(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer pr-1"
+                className="bg-transparent text-xs font-bold text-[#0B1E36] outline-none cursor-pointer pr-1"
               >
                 {opsiPeriodeTersedia.map((tahun) => (
                   <option key={tahun} value={tahun}>
@@ -2170,7 +2184,7 @@ export const DataPenerima: React.FC = () => {
               </select>
             </div>
 
-            <div className="h-9 inline-flex items-center gap-2 bg-slate-50 border border-slate-300 hover:border-slate-400 rounded-lg px-3 transition-colors">
+            <div className="h-9 inline-flex items-center gap-2 bg-slate-50 border border-slate-300 hover:border-[#0B1E36]/60 rounded-none px-3 transition-colors">
               <label htmlFor="filter-beasiswa-penerima" className="text-[11px] font-medium text-slate-500 whitespace-nowrap">
                 Beasiswa:
               </label>
@@ -2181,7 +2195,7 @@ export const DataPenerima: React.FC = () => {
                   setFilterState({ ...filterState, beasiswa: e.target.value });
                   setCurrentPage(1);
                 }}
-                className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer pr-1"
+                className="bg-transparent text-xs font-bold text-[#0B1E36] outline-none cursor-pointer pr-1"
               >
                 <option value="">Semua Beasiswa</option>
                 <option value="KIP Kuliah">KIP Kuliah</option>
@@ -2194,11 +2208,11 @@ export const DataPenerima: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsDownloadMenuOpen((prev) => !prev)}
-                disabled={dataLaporanTerfilter.length === 0 || isExporting}
+                disabled={dataMahasiswa.length === 0 || isExporting}
                 aria-haspopup="menu"
                 aria-expanded={isDownloadMenuOpen}
-                title={dataLaporanTerfilter.length === 0 ? 'Tidak ada data untuk diunduh' : 'Pilih format laporan yang akan diunduh'}
-                className="h-9 px-3.5 bg-white hover:bg-slate-50 disabled:bg-slate-100 text-slate-800 disabled:text-slate-400 border border-slate-300 hover:border-slate-400 disabled:border-slate-300 text-xs font-semibold rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
+                title={dataMahasiswa.length === 0 ? 'Tidak ada data untuk diunduh' : 'Pilih format laporan yang akan diunduh'}
+                className="h-9 px-3.5 bg-white hover:bg-slate-50 disabled:bg-slate-100 text-slate-800 disabled:text-slate-400 border border-slate-300 hover:border-[#0B1E36]/60 disabled:border-slate-300 text-xs font-semibold rounded-none transition-colors cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-2 whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{isExporting ? 'Membuat file...' : 'Unduh'}</span>
@@ -2209,7 +2223,7 @@ export const DataPenerima: React.FC = () => {
                 <div
                   role="menu"
                   aria-label="Pilih format unduhan"
-                  className="absolute left-0 lg:left-auto lg:right-0 mt-1.5 w-52 bg-white rounded-lg border border-slate-200 shadow-lg py-1.5 z-[60]"
+                  className="absolute left-0 lg:left-auto lg:right-0 mt-1.5 w-52 bg-white rounded-none border border-slate-300 shadow-[0_8px_24px_-4px_rgba(15,23,42,0.16)] py-1 z-[60]"
                 >
                   <button
                     type="button"
@@ -2218,9 +2232,9 @@ export const DataPenerima: React.FC = () => {
                       setIsDownloadMenuOpen(false);
                       bukaModalLaporan('pdf');
                     }}
-                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer flex items-center gap-2.5"
+                    className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer flex items-center gap-2.5 border-b border-slate-200"
                   >
-                    <span className="w-7 h-7 rounded-md bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-none bg-rose-50 border border-rose-300 text-rose-700 flex items-center justify-center shrink-0">
                       <FileText className="w-3.5 h-3.5" />
                     </span>
                     <span className="min-w-0">
@@ -2238,7 +2252,7 @@ export const DataPenerima: React.FC = () => {
                     }}
                     className="w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer flex items-center gap-2.5"
                   >
-                    <span className="w-7 h-7 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-none bg-emerald-50 border border-emerald-300 text-emerald-700 flex items-center justify-center shrink-0">
                       <FileSpreadsheet className="w-3.5 h-3.5" />
                     </span>
                     <span className="min-w-0">
@@ -2250,12 +2264,12 @@ export const DataPenerima: React.FC = () => {
               )}
             </div>
 
-            <span className="hidden sm:block h-5 w-px bg-slate-200 mx-0.5" aria-hidden="true" />
+            <span className="hidden sm:block h-5 w-px bg-slate-300 mx-0.5" aria-hidden="true" />
 
             <button
               type="button"
               onClick={() => handleOpenTambahData('manual')}
-              className="h-9 px-4 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-lg shadow-[0_2px_6px_rgba(11,30,54,0.22)] transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
+              className="h-9 px-4 bg-[#0B1E36] hover:bg-[#13335C] border border-[#0B1E36] text-white text-xs font-semibold rounded-none shadow-[0_2px_6px_rgba(11,30,54,0.22)] transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Tambah Data</span>
@@ -2264,12 +2278,12 @@ export const DataPenerima: React.FC = () => {
         </header>
 
         {pesanSukses && (
-          <div className="mb-5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-between gap-3 shrink-0">
+          <div className="mb-5 rounded-none border border-emerald-400 border-l-4 border-l-emerald-700 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex items-center justify-between gap-3 shrink-0">
             <span>{pesanSukses}</span>
             <button
               type="button"
               onClick={() => setPesanSukses('')}
-              className="text-emerald-600 cursor-pointer"
+              className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
               aria-label="Tutup pesan"
             >
               <X className="w-4 h-4" />
@@ -2280,7 +2294,7 @@ export const DataPenerima: React.FC = () => {
         {/* Kartu Pencarian & Filter */}
         <div
           style={{ animationDelay: '70ms' }}
-          className="animate-card-enter bg-white p-5 rounded-xl border border-slate-300/80 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-2px_rgba(15,23,42,0.06)] mb-6 shrink-0"
+          className={`animate-card-enter ${cardClass} p-5 mb-6 shrink-0`}
         >
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div className="md:col-span-8">
@@ -2297,7 +2311,7 @@ export const DataPenerima: React.FC = () => {
                     setCurrentPage(1);
                   }}
                   placeholder="Masukkan nama atau NIM..."
-                  className="w-full pl-10 pr-4 py-2.5 border border-slate-300 focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/15 rounded-lg text-xs outline-none bg-slate-50/70 focus:bg-white transition-colors"
+                  className="w-full pl-10 pr-4 py-2.5 border border-slate-300 focus:border-[#0B1E36] focus:ring-2 focus:ring-[#0B1E36]/15 rounded-none text-xs outline-none bg-slate-50/70 focus:bg-white transition-colors"
                 />
               </div>
             </div>
@@ -2307,7 +2321,7 @@ export const DataPenerima: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsFilterOpen(true)}
-                className="w-full px-4 py-2.5 border border-slate-300 hover:border-slate-400 rounded-lg text-xs flex justify-between items-center gap-2 cursor-pointer bg-slate-50/70 hover:bg-slate-100/70 text-slate-700 transition-colors"
+                className="w-full px-4 py-2.5 border border-slate-300 hover:border-[#0B1E36]/60 rounded-none text-xs flex justify-between items-center gap-2 cursor-pointer bg-slate-50/70 hover:bg-slate-100/80 text-slate-700 transition-colors"
               >
                 <span className="truncate font-medium">
                   {ringkasanFilter.length > 0 ? `Filter: ${ringkasanFilter.join(' · ')}` : 'Semua kriteria'}
@@ -2322,10 +2336,10 @@ export const DataPenerima: React.FC = () => {
         {selectedIds.length > 0 && (
           <div
             style={{ animationDelay: '105ms' }}
-            className="animate-card-enter bg-white rounded-xl border border-slate-300/80 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-2px_rgba(15,23,42,0.06)] px-4 py-3 mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0"
+            className={`animate-card-enter ${cardClass} border-l-4 border-l-[#0B1E36] px-4 py-3 mb-5 flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0`}
           >
             <div className="flex flex-wrap items-center gap-2.5 text-xs">
-              <span className="min-w-[26px] h-[26px] px-2 rounded-lg bg-[#0B1E36] text-white font-bold tabular-nums inline-flex items-center justify-center text-[11px] shrink-0">
+              <span className="min-w-[26px] h-[26px] px-2 rounded-none bg-[#0B1E36] text-white font-bold tabular-nums inline-flex items-center justify-center text-[11px] shrink-0">
                 {selectedIds.length}
               </span>
               <span className="font-medium text-slate-700">mahasiswa dipilih untuk pembaruan status</span>
@@ -2344,28 +2358,28 @@ export const DataPenerima: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleOpenBulkModal('Selesai')}
-                className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-1.5 rounded-none bg-emerald-700 hover:bg-emerald-800 border border-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 Tandai Selesai
               </button>
               <button
                 type="button"
                 onClick={() => handleOpenBulkModal('Diberhentikan')}
-                className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-1.5 rounded-none bg-rose-600 hover:bg-rose-700 border border-rose-600 text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 Tandai Diberhentikan
               </button>
               <button
                 type="button"
                 onClick={handleOpenBulkDeleteModal}
-                className="px-4 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-1.5 rounded-none bg-rose-800 hover:bg-rose-900 border border-rose-800 text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 Hapus Terpilih
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedIds([])}
-                className="px-4 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                className="px-4 py-1.5 rounded-none bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
               >
                 Batal
               </button>
@@ -2376,24 +2390,24 @@ export const DataPenerima: React.FC = () => {
         {/* Kartu Daftar Mahasiswa */}
         <section
           style={{ animationDelay: '140ms' }}
-          className="animate-card-enter bg-white p-6 rounded-xl border border-slate-300/80 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-2px_rgba(15,23,42,0.06)] mb-20 shrink-0"
+          className={`animate-card-enter ${cardClass} p-6 mb-20 shrink-0`}
         >
-          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-5">
+          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 pb-4 mb-5 border-b border-slate-200">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Daftar mahasiswa</h3>
+              <h3 className="text-sm font-bold text-[#0B1E36] tracking-[-0.01em]">Daftar mahasiswa</h3>
               <p className="text-[11px] text-slate-500 mt-0.5">Menampilkan data mahasiswa penerima beasiswa</p>
             </div>
-            <span className="text-xs bg-white border border-slate-300/80 text-slate-700 font-semibold px-4 py-1.5 rounded-full self-start sm:self-auto">
+            <span className="text-xs bg-slate-50 border border-slate-300 text-slate-700 font-semibold px-3.5 py-1.5 rounded-none self-start sm:self-auto">
               Total Data:{' '}
-              <span className="font-bold text-[#1B5299]">{totalBarisTerfilter} Penerimaan</span>
+              <span className="font-bold text-[#0B1E36]">{totalBarisTerfilter} Penerimaan</span>
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-slate-50/90 text-slate-500 font-bold uppercase text-[10px] tracking-wider border-y border-slate-200">
+          <div className="overflow-x-auto border border-slate-300 rounded-none">
+            <table className="w-full border-collapse text-left text-xs whitespace-nowrap">
+              <thead className="bg-[#0B1E36] text-white font-bold uppercase text-[10px] tracking-wider">
                 <tr>
-                  <th className="p-3.5 w-10 text-center">
+                  <th className="px-3.5 py-3 w-10 text-center border-r border-[#1F3A5E]">
                     <input
                       ref={selectAllRef}
                       type="checkbox"
@@ -2406,32 +2420,40 @@ export const DataPenerima: React.FC = () => {
                           ? 'Tidak ada penerima aktif di halaman ini'
                           : 'Pilih semua penerima aktif di halaman ini'
                       }
-                      className="w-4 h-4 rounded border-slate-300 accent-blue-600 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed align-middle"
+                      className="w-4 h-4 rounded-none border border-slate-300 accent-[#1B5299] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed align-middle"
                     />
                   </th>
-                  <th className="p-3.5 w-12 text-center">NO</th>
-                  <th className="p-3.5">NIM</th>
-                  <th className="p-3.5">NAMA LENGKAP</th>
-                  <th className="p-3.5 text-center">SEMESTER</th>
-                  <th className="p-3.5">FAKULTAS</th>
-                  <th className="p-3.5">PROGRAM STUDI</th>
-                  <th className="p-3.5">BEASISWA</th>
-                  <th className="p-3.5 text-center">KETERANGAN</th>
-                  <th className="p-3.5 text-center">AKSI</th>
+                  <th className="px-3.5 py-3 w-12 text-center border-r border-[#1F3A5E]">NO</th>
+                  <th className="px-3.5 py-3 border-r border-[#1F3A5E]">NIM</th>
+                  <th className="px-3.5 py-3 border-r border-[#1F3A5E]">NAMA LENGKAP</th>
+                  <th className="px-3.5 py-3 text-center border-r border-[#1F3A5E]">SEMESTER</th>
+                  <th className="px-3.5 py-3 border-r border-[#1F3A5E]">FAKULTAS</th>
+                  <th className="px-3.5 py-3 border-r border-[#1F3A5E]">PROGRAM STUDI</th>
+                  <th className="px-3.5 py-3 border-r border-[#1F3A5E]">BEASISWA</th>
+                  <th className="px-3.5 py-3 text-center border-r border-[#1F3A5E]">KETERANGAN</th>
+                  <th className="px-3.5 py-3 text-center">AKSI</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {dataHalaman.length > 0 ? (
                   dataHalaman.map((item: MahasiswaPenerima, index: number) => {
                     const nomorUrut = (safePage - 1) * ITEMS_PER_PAGE + index + 1;
                     const terkunci = item.status === 'Diberhentikan' || item.status === 'Selesai';
                     const isSelected = selectedIdSet.has(item.id);
+                    const isLastRow = index === dataHalaman.length - 1;
+                    const cellBorder = `border-r border-slate-300 last:border-r-0 ${
+                      isLastRow ? '' : 'border-b border-b-slate-300'
+                    }`;
                     return (
                       <tr
                         key={item.id}
-                        className={`transition-colors ${isSelected ? 'bg-blue-50/40 hover:bg-blue-50/70' : 'hover:bg-slate-50/80'}`}
+                        className={`transition-colors ${
+                          isSelected
+                            ? 'bg-blue-50/80 hover:bg-blue-100/70'
+                            : 'odd:bg-white even:bg-slate-50/70 hover:bg-slate-100/90'
+                        }`}
                       >
-                        <td className="p-3.5 text-center">
+                        <td className={`px-3.5 py-3 text-center ${cellBorder}`}>
                           <input
                             type="checkbox"
                             checked={isSelected}
@@ -2439,46 +2461,52 @@ export const DataPenerima: React.FC = () => {
                             onChange={() => handleToggleSelectRow(item.id)}
                             aria-label={`Pilih ${item.nama}`}
                             title={terkunci ? `Data terkunci (${item.status})` : `Pilih ${item.nama}`}
-                            className="w-4 h-4 rounded border-slate-300 accent-blue-600 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed align-middle"
+                            className="w-4 h-4 rounded-none border border-slate-300 accent-[#0B1E36] cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed align-middle"
                           />
                         </td>
-                        <td className="p-3.5 text-center text-slate-600 font-medium">{nomorUrut}</td>
-                        <td className="p-3.5 font-mono text-slate-700 font-semibold">{item.nim}</td>
-                        <td className="p-3.5 font-bold text-slate-900">{item.nama}</td>
-                        <td className="p-3.5 text-center text-slate-600">{item.semester}</td>
-                        <td className="p-3.5 text-slate-600">{item.fakultas}</td>
-                        <td className="p-3.5 text-slate-600">{item.prodi}</td>
-                        <td className="p-3.5">
+                        <td className={`px-3.5 py-3 text-center text-slate-600 font-medium tabular-nums ${cellBorder}`}>
+                          {nomorUrut}
+                        </td>
+                        <td className={`px-3.5 py-3 font-mono text-slate-800 font-semibold ${cellBorder}`}>
+                          {item.nim}
+                        </td>
+                        <td className={`px-3.5 py-3 font-bold text-slate-900 ${cellBorder}`}>
+                          {item.nama}
+                        </td>
+                        <td className={`px-3.5 py-3 text-center text-slate-700 font-medium tabular-nums ${cellBorder}`}>
+                          {item.semester}
+                        </td>
+                        <td className={`px-3.5 py-3 text-slate-700 ${cellBorder}`}>{item.fakultas}</td>
+                        <td className={`px-3.5 py-3 text-slate-700 ${cellBorder}`}>{item.prodi}</td>
+                        <td className={`px-3.5 py-3 ${cellBorder}`}>
                           <div className="inline-flex items-center gap-1.5">
-                            <span className="px-3 py-1 rounded-full text-[10px] font-semibold bg-white border border-slate-200 text-slate-700">
+                            <span className="px-2.5 py-1 rounded-none text-[10px] font-semibold bg-white border border-slate-300 text-slate-800">
                               {item.beasiswa}
                             </span>
                             <span
-                              className={`px-3 py-1 rounded-full text-[10px] font-semibold border ${classBadgeSemesterPeriode(item.semesterPeriode)}`}
+                              className={`px-2.5 py-1 rounded-none text-[10px] font-semibold border ${classBadgeSemesterPeriode(
+                                item.semesterPeriode
+                              )}`}
                             >
                               {item.semesterPeriode}
                             </span>
                           </div>
                         </td>
-                        <td className="p-3.5 text-center">
+                        <td className={`px-3.5 py-3 text-center ${cellBorder}`}>
                           <span
-                            className={`inline-flex items-center px-3.5 py-1 rounded-full text-[10px] font-semibold ${
-                              item.status === 'Penerima'
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : item.status === 'Selesai'
-                                ? 'bg-blue-50 text-blue-700'
-                                : 'bg-red-50 text-red-600'
-                            }`}
+                            className={`inline-flex items-center px-3 py-1 rounded-none text-[10px] font-semibold ${classBadgeStatusPenerima(
+                              item.status
+                            )}`}
                           >
                             {item.status}
                           </span>
                         </td>
-                        <td className="p-3.5 text-center">
+                        <td className={`px-3.5 py-3 text-center ${cellBorder}`}>
                           <div className="flex justify-center items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleOpenDetail(item)}
-                              className="px-3.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-lg font-semibold text-xs transition-all duration-200 cursor-pointer"
+                              className="px-3 py-1.5 bg-white hover:bg-[#0B1E36] border border-slate-300 hover:border-[#0B1E36] text-slate-700 hover:text-white rounded-none font-semibold text-xs transition-colors cursor-pointer"
                             >
                               Detail
                             </button>
@@ -2486,7 +2514,7 @@ export const DataPenerima: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleOpenKonfirmasiDaftarBaru(item)}
-                                className="w-8 h-8 inline-flex items-center justify-center bg-amber-500/12 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-400/35 hover:border-amber-500 rounded-lg transition-all duration-200 cursor-pointer"
+                                className="w-8 h-8 inline-flex items-center justify-center bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white border border-amber-300 hover:border-amber-500 rounded-none transition-colors cursor-pointer"
                                 title={`Data terkunci (${item.status}) · Klik untuk mendaftarkan beasiswa baru`}
                                 aria-label="Data terkunci"
                               >
@@ -2496,7 +2524,7 @@ export const DataPenerima: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleOpenEdit(item)}
-                                className="w-8 h-8 inline-flex items-center justify-center bg-[#0F294A]/10 hover:bg-[#0F294A] text-[#0F294A] hover:text-amber-300 border border-[#0F294A]/20 hover:border-[#0F294A] rounded-lg transition-all duration-200 cursor-pointer"
+                                className="w-8 h-8 inline-flex items-center justify-center bg-[#0B1E36]/5 hover:bg-[#0B1E36] text-[#0B1E36] hover:text-amber-300 border border-[#0B1E36]/30 hover:border-[#0B1E36] rounded-none transition-colors cursor-pointer"
                                 title="Edit"
                                 aria-label="Edit"
                               >
@@ -2506,7 +2534,7 @@ export const DataPenerima: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleOpenHapus(item)}
-                              className="w-8 h-8 inline-flex items-center justify-center bg-rose-500/12 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-400/30 hover:border-rose-600 rounded-lg transition-all duration-200 cursor-pointer"
+                              className="w-8 h-8 inline-flex items-center justify-center bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-300 hover:border-rose-600 rounded-none transition-colors cursor-pointer"
                               title="Hapus"
                               aria-label="Hapus"
                             >
@@ -2519,7 +2547,7 @@ export const DataPenerima: React.FC = () => {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={10} className="p-10 text-center">
+                    <td colSpan={10} className="p-10 text-center bg-white">
                       <p className="text-xs font-semibold text-slate-600">Belum ada data penerima beasiswa</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
                         Data mahasiswa penerima pada periode {periode} akan tampil di sini.
@@ -2531,34 +2559,67 @@ export const DataPenerima: React.FC = () => {
             </table>
           </div>
 
-          <div className="flex justify-between items-center mt-6 pt-4 border-t border-slate-200 text-xs text-slate-500">
-            <span>
-              Halaman {safePage} dari {totalPages}
+   <div className="flex flex-col sm:flex-row justify-between items-center gap-3 mt-5 pt-4 border-t border-slate-300 text-xs text-slate-600">
+            <span className="font-medium">
+              {totalBarisTerfilter > 0 ? (
+                <>
+                  Menampilkan{' '}
+                  <span className="font-bold text-[#0B1E36]">
+                    {(safePage - 1) * ITEMS_PER_PAGE + 1}–
+                    {Math.min(safePage * ITEMS_PER_PAGE, totalBarisTerfilter)}
+                  </span>{' '}
+                  dari <span className="font-bold text-[#0B1E36]">{totalBarisTerfilter}</span> data · TA{' '}
+                  {periode}
+                </>
+              ) : (
+                <>Menampilkan 0 data · TA {periode}</>
+              )}
             </span>
+
             <div className="flex items-center gap-1.5">
-              {safePage > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="w-8 h-8 bg-[#0B1E36] hover:bg-[#13335C] text-white rounded-lg flex items-center justify-center cursor-pointer shadow-sm transition-colors"
-                >
-                  ◄
-                </button>
-              )}
-              {safePage < totalPages && (
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  className="w-8 h-8 bg-[#0B1E36] hover:bg-[#13335C] text-white rounded-lg flex items-center justify-center cursor-pointer shadow-sm transition-colors"
-                >
-                  ►
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="h-9 px-3.5 bg-white hover:bg-slate-50 disabled:bg-white border border-slate-300 text-[#0B1E36] disabled:text-slate-400 text-xs font-semibold rounded-none inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Sebelumnya</span>
+              </button>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
+                const isActive = pageNum === safePage;
+                return (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    onClick={() => setCurrentPage(pageNum)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`w-9 h-9 text-xs font-bold rounded-none border inline-flex items-center justify-center transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#0B1E36] border-[#0B1E36] text-white'
+                        : 'bg-white hover:bg-slate-50 border-slate-300 text-[#0B1E36]'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="h-9 px-3.5 bg-white hover:bg-slate-50 disabled:bg-white border border-slate-300 text-[#0B1E36] disabled:text-slate-400 text-xs font-semibold rounded-none inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <span>Berikutnya</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
         </section>
 
-        <footer className="mt-auto pt-4 border-t border-slate-300/70 text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2 shrink-0">
+        <footer className="mt-auto pt-4 border-t border-slate-300 text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2 shrink-0">
           <span>© 2026 SI-BEO · Satu Akses.</span>
           <span>Biro Kemahasiswaan · Universitas Katolik De La Salle Manado</span>
         </footer>
@@ -2566,15 +2627,15 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL UNDUH LAPORAN PDF */}
       {isPdfOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
-            <div className="flex justify-between items-center px-6 py-4 bg-slate-50/90 border-b border-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-lg rounded-none shadow-2xl overflow-hidden border border-slate-300 border-t-4 border-t-[#0B1E36]">
+            <div className="flex justify-between items-center px-6 py-4 bg-slate-50 border-b border-slate-300">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#0B1E36] text-white flex items-center justify-center shadow-sm shrink-0">
+                <div className="w-9 h-9 rounded-none bg-[#0B1E36] text-white flex items-center justify-center shrink-0">
                   <Download className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Unduh Laporan PDF</h3>
+                  <h3 className="text-sm font-bold text-[#0B1E36]">Unduh Laporan PDF</h3>
                   <p className="text-[11px] text-slate-500">
                     Pilih program beasiswa, periode, dan status data yang akan diunduh
                   </p>
@@ -2584,7 +2645,7 @@ export const DataPenerima: React.FC = () => {
                 type="button"
                 onClick={() => tutupModalLaporan('pdf')}
                 disabled={isExporting}
-                className="w-8 h-8 rounded-lg hover:bg-slate-200/60 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer disabled:opacity-50"
+                className="w-8 h-8 rounded-none hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer disabled:opacity-50"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
@@ -2594,19 +2655,19 @@ export const DataPenerima: React.FC = () => {
             <form onSubmit={handleUnduhPdf} className="p-6 space-y-4 text-xs">
               {renderFormLaporan()}
 
-              <div className="flex justify-between items-center pt-4 border-t border-slate-200">
+              <div className="flex justify-between items-center pt-4 border-t border-slate-300">
                 <button
                   type="button"
                   onClick={() => tutupModalLaporan('pdf')}
                   disabled={isExporting}
-                  className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-none cursor-pointer disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isExporting || dataLaporanTerfilter.length === 0}
-                  className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] border border-[#0B1E36] text-white text-xs font-semibold rounded-none cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{isExporting ? 'Menyiapkan PDF...' : `Unduh PDF (${dataLaporanTerfilter.length})`}</span>
@@ -2619,15 +2680,15 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL UNDUH LAPORAN EXCEL */}
       {isExcelOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
-            <div className="flex justify-between items-center px-6 py-4 bg-slate-50/90 border-b border-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-lg rounded-none shadow-2xl overflow-hidden border border-slate-300 border-t-4 border-t-emerald-700">
+            <div className="flex justify-between items-center px-6 py-4 bg-slate-50 border-b border-slate-300">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center shadow-sm shrink-0">
+                <div className="w-9 h-9 rounded-none bg-emerald-700 text-white flex items-center justify-center shrink-0">
                   <FileSpreadsheet className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Unduh Laporan Excel</h3>
+                  <h3 className="text-sm font-bold text-[#0B1E36]">Unduh Laporan Excel</h3>
                   <p className="text-[11px] text-slate-500">
                     Pilih program beasiswa, periode, dan status data yang akan diunduh
                   </p>
@@ -2637,7 +2698,7 @@ export const DataPenerima: React.FC = () => {
                 type="button"
                 onClick={() => tutupModalLaporan('excel')}
                 disabled={isExporting}
-                className="w-8 h-8 rounded-lg hover:bg-slate-200/60 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer disabled:opacity-50"
+                className="w-8 h-8 rounded-none hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer disabled:opacity-50"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
@@ -2647,19 +2708,19 @@ export const DataPenerima: React.FC = () => {
             <form onSubmit={handleUnduhExcel} className="p-6 space-y-4 text-xs">
               {renderFormLaporan()}
 
-              <div className="flex justify-between items-center pt-4 border-t border-slate-200">
+              <div className="flex justify-between items-center pt-4 border-t border-slate-300">
                 <button
                   type="button"
                   onClick={() => tutupModalLaporan('excel')}
                   disabled={isExporting}
-                  className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-none cursor-pointer disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isExporting || dataLaporanTerfilter.length === 0}
-                  className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 border border-emerald-700 text-white text-xs font-semibold rounded-none cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
                   <span>{isExporting ? 'Menyiapkan Excel...' : `Unduh Excel (${dataLaporanTerfilter.length})`}</span>
@@ -2672,15 +2733,15 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL TAMBAH DATA (INPUT MANUAL & UNGGAH EXCEL) */}
       {isTambahOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden border border-slate-200 max-h-[90vh] flex flex-col">
-            <div className="flex justify-between items-center px-6 py-4 bg-slate-50/90 border-b border-slate-200 shrink-0">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-2xl rounded-none shadow-2xl overflow-hidden border border-slate-300 border-t-4 border-t-[#0B1E36] max-h-[90vh] flex flex-col">
+            <div className="flex justify-between items-center px-6 py-4 bg-slate-50 border-b border-slate-300 shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#0B1E36] text-white flex items-center justify-center shadow-sm shrink-0">
+                <div className="w-9 h-9 rounded-none bg-[#0B1E36] text-white flex items-center justify-center shrink-0">
                   <UserPlus className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Tambah Data Penerima</h3>
+                  <h3 className="text-sm font-bold text-[#0B1E36]">Tambah Data Penerima</h3>
                   <p className="text-[11px] text-slate-500">
                     Input mahasiswa satuan secara manual atau impor massal dari file Excel
                   </p>
@@ -2690,7 +2751,7 @@ export const DataPenerima: React.FC = () => {
                 type="button"
                 onClick={handleTutupTambahData}
                 disabled={isSubmittingTambah}
-                className="w-8 h-8 rounded-lg hover:bg-slate-200/60 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer disabled:opacity-50"
+                className="w-8 h-8 rounded-none hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer disabled:opacity-50"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
@@ -2698,7 +2759,7 @@ export const DataPenerima: React.FC = () => {
             </div>
 
             <div className="px-6 pt-4 shrink-0">
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-none border border-slate-300">
                 <button
                   type="button"
                   disabled={isSubmittingTambah}
@@ -2706,10 +2767,10 @@ export const DataPenerima: React.FC = () => {
                     setTabTambah('manual');
                     setManualError('');
                   }}
-                  className={`py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed ${
+                  className={`py-2 px-3 rounded-none text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
                     tabTambah === 'manual'
-                      ? 'bg-white text-[#0B1E36] shadow-sm border border-slate-200/80'
-                      : 'text-slate-500 hover:text-slate-800'
+                      ? 'bg-[#0B1E36] text-white border border-[#0B1E36]'
+                      : 'text-slate-600 hover:text-[#0B1E36] border border-transparent'
                   }`}
                 >
                   <UserPlus className="w-3.5 h-3.5" />
@@ -2722,10 +2783,10 @@ export const DataPenerima: React.FC = () => {
                     setTabTambah('excel');
                     setUploadError('');
                   }}
-                  className={`py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed ${
+                  className={`py-2 px-3 rounded-none text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed ${
                     tabTambah === 'excel'
-                      ? 'bg-white text-[#0B1E36] shadow-sm border border-slate-200/80'
-                      : 'text-slate-500 hover:text-slate-800'
+                      ? 'bg-[#0B1E36] text-white border border-[#0B1E36]'
+                      : 'text-slate-600 hover:text-[#0B1E36] border border-transparent'
                   }`}
                 >
                   <Upload className="w-3.5 h-3.5" />
@@ -2951,25 +3012,25 @@ export const DataPenerima: React.FC = () => {
                   </div>
 
                   {manualError && (
-                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-start gap-2">
+                    <div className="p-3 rounded-none bg-rose-50 border border-rose-300 text-rose-700 text-[11px] font-medium flex items-start gap-2">
                       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>{manualError}</span>
                     </div>
                   )}
 
-                  <div className="flex justify-between items-center pt-4 border-t border-slate-200">
+                  <div className="flex justify-between items-center pt-4 border-t border-slate-300">
                     <button
                       type="button"
                       onClick={handleTutupTambahData}
                       disabled={isSubmittingTambah}
-                      className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl cursor-pointer disabled:opacity-50"
+                      className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-none cursor-pointer disabled:opacity-50"
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
                       disabled={isSubmittingTambah}
-                      className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer disabled:opacity-60"
+                      className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] border border-[#0B1E36] text-white text-xs font-semibold rounded-none cursor-pointer disabled:opacity-60"
                     >
                       {isSubmittingTambah ? 'Menyimpan...' : 'Simpan Penerima'}
                     </button>
@@ -2977,9 +3038,9 @@ export const DataPenerima: React.FC = () => {
                 </form>
               ) : (
                 <form onSubmit={handleSimpanUploadExcel} className="space-y-4 text-xs">
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="p-3.5 rounded-none bg-slate-50 border border-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-bold text-slate-800 text-[11px]">Format Baku Excel (5 Kolom)</p>
+                      <p className="font-bold text-[#0B1E36] text-[11px]">Format Baku Excel (5 Kolom)</p>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         NIM, Nama Lengkap, Semester, Fakultas, Program Studi. Kolom lain otomatis diabaikan.
                       </p>
@@ -2987,7 +3048,7 @@ export const DataPenerima: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleUnduhTemplateExcel}
-                      className="px-3 py-2 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                      className="px-3 py-2 bg-white hover:bg-slate-100 border border-slate-300 hover:border-[#0B1E36]/60 text-slate-700 rounded-none text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Unduh Template</span>
@@ -3086,7 +3147,7 @@ export const DataPenerima: React.FC = () => {
                       type="file"
                       accept=".xlsx,.xls,.csv"
                       onChange={handleFileExcelChange}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-slate-50/70 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#0B1E36] file:text-white cursor-pointer"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-none bg-slate-50/70 text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-none file:border-0 file:text-xs file:font-semibold file:bg-[#0B1E36] file:text-white cursor-pointer"
                       required={parsedUploadRows.length === 0}
                     />
                     <p className="text-[10px] text-slate-500 mt-1">
@@ -3095,14 +3156,14 @@ export const DataPenerima: React.FC = () => {
                   </div>
 
                   {peringatanNamaFile && (
-                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] flex items-start gap-2">
+                    <div className="p-3 rounded-none bg-amber-50 border border-amber-400 text-amber-900 text-[11px] flex items-start gap-2">
                       <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                       <span>{peringatanNamaFile}</span>
                     </div>
                   )}
 
                   {uploadError && (
-                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-start gap-2">
+                    <div className="p-3 rounded-none bg-rose-50 border border-rose-300 text-rose-700 text-[11px] font-medium flex items-start gap-2">
                       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>{uploadError}</span>
                     </div>
@@ -3110,83 +3171,97 @@ export const DataPenerima: React.FC = () => {
 
                   {evaluasiUploadRows.length > 0 && (
                     <div className="space-y-2.5">
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="p-3 rounded-none bg-slate-50 border border-slate-300 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <div className="inline-flex items-center gap-2 min-w-0">
-                          <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
                           <span className="font-bold text-slate-800 truncate">{uploadFileName}</span>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 font-semibold">
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="px-2 py-0.5 rounded-none bg-emerald-50 text-emerald-700 border border-emerald-300">
                             {barisValidSiapSimpan.length} Valid
                           </span>
                           {jumlahDuplikatUpload > 0 && (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="px-2 py-0.5 rounded-none bg-amber-50 text-amber-800 border border-amber-300">
                               {jumlahDuplikatUpload} Duplikat
                             </span>
                           )}
                           {jumlahInvalidUpload > 0 && (
-                            <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                            <span className="px-2 py-0.5 rounded-none bg-rose-50 text-rose-700 border border-rose-300">
                               {jumlahInvalidUpload} Perlu Diperbaiki
                             </span>
                           )}
                         </div>
                       </div>
 
-                      <div className="border border-slate-200 rounded-xl overflow-hidden">
+                      <div className="border border-slate-300 rounded-none overflow-hidden">
                         <div className="overflow-x-auto max-h-52 overflow-y-auto">
-                          <table className="w-full text-left text-[11px] whitespace-nowrap">
-                            <thead className="bg-slate-50 text-slate-500 font-bold sticky top-0 border-b border-slate-200">
+                          <table className="w-full border-separate border-spacing-0 text-left text-[11px] whitespace-nowrap">
+                            <thead className="bg-[#0B1E36] text-white font-bold uppercase text-[10px] tracking-wider sticky top-0 z-10">
                               <tr>
-                                <th className="py-2 px-3">Baris</th>
-                                <th className="py-2 px-3">NIM</th>
-                                <th className="py-2 px-3">Nama</th>
-                                <th className="py-2 px-3 text-center">Smt</th>
-                                <th className="py-2 px-3">Fakultas / Prodi</th>
-                                <th className="py-2 px-3">Status</th>
+                                <th className="py-2.5 px-3 border-r border-[#1F3A5E] border-b border-b-[#0B1E36]">Baris</th>
+                                <th className="py-2.5 px-3 border-r border-[#1F3A5E] border-b border-b-[#0B1E36]">NIM</th>
+                                <th className="py-2.5 px-3 border-r border-[#1F3A5E] border-b border-b-[#0B1E36]">Nama</th>
+                                <th className="py-2.5 px-3 text-center border-r border-[#1F3A5E] border-b border-b-[#0B1E36]">Smt</th>
+                                <th className="py-2.5 px-3 border-r border-[#1F3A5E] border-b border-b-[#0B1E36]">Fakultas / Prodi</th>
+                                <th className="py-2.5 px-3 border-b border-b-[#0B1E36]">Status</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100">
-                              {evaluasiUploadRows.slice(0, 20).map((row) => (
-                                <tr
-                                  key={`${row.barisExcel}-${row.nim}`}
-                                  className={
-                                    row.statusValidasi === 'invalid'
-                                      ? 'bg-rose-50/40'
-                                      : row.statusValidasi === 'duplikat'
-                                      ? 'bg-amber-50/40'
-                                      : ''
-                                  }
-                                >
-                                  <td className="py-2 px-3 text-slate-400 font-mono">#{row.barisExcel}</td>
-                                  <td className="py-2 px-3 font-mono font-semibold text-slate-700">{row.nim || '—'}</td>
-                                  <td className="py-2 px-3 font-semibold text-slate-800 max-w-[160px] truncate">{row.nama || '—'}</td>
-                                  <td className="py-2 px-3 text-center text-slate-600">{row.semester ?? (row.rawSemester || '—')}</td>
-                                  <td className="py-2 px-3 text-slate-600">
-                                    {row.fakultas ?? (row.rawFakultas || '—')} / {row.prodi ?? (row.rawProdi || '—')}
-                                  </td>
-                                  <td className="py-2 px-3">
-                                    {row.statusValidasi === 'valid' ? (
-                                      <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                                        <CheckCircle2 className="w-3.5 h-3.5" />
-                                        Valid
-                                      </span>
-                                    ) : (
-                                      <span
-                                        className={`font-semibold ${
-                                          row.statusValidasi === 'duplikat' ? 'text-amber-700' : 'text-rose-700'
-                                        }`}
-                                      >
-                                        {row.pesanValidasi}
-                                      </span>
-                                    )}
-                                  </td>
-                                </tr>
-                              ))}
+                            <tbody>
+                              {evaluasiUploadRows.slice(0, 20).map((row, idx, arr) => {
+                                const isLastPreviewRow = idx === arr.length - 1;
+                                const previewCellBorder = `border-r border-slate-300 last:border-r-0 ${
+                                  isLastPreviewRow ? '' : 'border-b border-b-slate-300'
+                                }`;
+                                return (
+                                  <tr
+                                    key={`${row.barisExcel}-${row.nim}`}
+                                    className={
+                                      row.statusValidasi === 'invalid'
+                                        ? 'bg-rose-50/70'
+                                        : row.statusValidasi === 'duplikat'
+                                        ? 'bg-amber-50/70'
+                                        : 'odd:bg-white even:bg-slate-50/70'
+                                    }
+                                  >
+                                    <td className={`py-2 px-3 text-slate-500 font-mono ${previewCellBorder}`}>
+                                      #{row.barisExcel}
+                                    </td>
+                                    <td className={`py-2 px-3 font-mono font-semibold text-slate-800 ${previewCellBorder}`}>
+                                      {row.nim || '—'}
+                                    </td>
+                                    <td className={`py-2 px-3 font-semibold text-slate-900 max-w-[160px] truncate ${previewCellBorder}`}>
+                                      {row.nama || '—'}
+                                    </td>
+                                    <td className={`py-2 px-3 text-center text-slate-700 ${previewCellBorder}`}>
+                                      {row.semester ?? (row.rawSemester || '—')}
+                                    </td>
+                                    <td className={`py-2 px-3 text-slate-700 ${previewCellBorder}`}>
+                                      {row.fakultas ?? (row.rawFakultas || '—')} / {row.prodi ?? (row.rawProdi || '—')}
+                                    </td>
+                                    <td className={`py-2 px-3 ${previewCellBorder}`}>
+                                      {row.statusValidasi === 'valid' ? (
+                                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                                          <CheckCircle2 className="w-3.5 h-3.5" />
+                                          Valid
+                                        </span>
+                                      ) : (
+                                        <span
+                                          className={`font-semibold ${
+                                            row.statusValidasi === 'duplikat' ? 'text-amber-800' : 'text-rose-700'
+                                          }`}
+                                        >
+                                          {row.pesanValidasi}
+                                        </span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
                             </tbody>
                           </table>
                         </div>
                         {evaluasiUploadRows.length > 20 && (
-                          <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 text-[10px] text-slate-500">
+                          <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-300 text-[10px] text-slate-600">
                             Menampilkan 20 dari {evaluasiUploadRows.length} baris pertama.
                           </div>
                         )}
@@ -3194,19 +3269,19 @@ export const DataPenerima: React.FC = () => {
                     </div>
                   )}
 
-                  <div className="flex flex-col-reverse sm:flex-row justify-between sm:items-center gap-2 pt-4 border-t border-slate-200">
+                  <div className="flex flex-col-reverse sm:flex-row justify-between sm:items-center gap-2 pt-4 border-t border-slate-300">
                     <button
                       type="button"
                       onClick={handleTutupTambahData}
                       disabled={isSubmittingTambah}
-                      className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl cursor-pointer disabled:opacity-50"
+                      className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-none cursor-pointer disabled:opacity-50"
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
                       disabled={isSubmittingTambah || !uploadSemesterPeriodeValid || barisValidSiapSimpan.length === 0}
-                      className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-5 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] border border-[#0B1E36] text-white text-xs font-semibold rounded-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isSubmittingTambah
                         ? 'Menyimpan...'
@@ -3224,20 +3299,24 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL KONFIRMASI BULK STATUS */}
       {activeModal === 'bulk-status' && selectedIds.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 border border-slate-200 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div
+            className={`animate-card-enter bg-white w-full max-w-md rounded-none shadow-2xl p-6 border border-slate-300 border-t-4 ${
+              bulkTargetStatus === 'Selesai' ? 'border-t-blue-700' : 'border-t-rose-600'
+            } space-y-4`}
+          >
             <div className="flex items-start gap-3">
               <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                className={`w-10 h-10 rounded-none flex items-center justify-center shrink-0 border ${
                   bulkTargetStatus === 'Selesai'
-                    ? 'bg-blue-50 border-blue-200 text-blue-600'
-                    : 'bg-rose-50 border-rose-200 text-rose-600'
+                    ? 'bg-blue-50 border-blue-300 text-blue-700'
+                    : 'bg-rose-50 border-rose-300 text-rose-600'
                 }`}
               >
                 {bulkTargetStatus === 'Selesai' ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">
+                <h4 className="text-sm font-bold text-[#0B1E36]">
                   Tandai {selectedIds.length} Mahasiswa sebagai {bulkTargetStatus}?
                 </h4>
                 <p className="text-[11px] text-slate-500 mt-0.5">
@@ -3246,7 +3325,7 @@ export const DataPenerima: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50/80 divide-y divide-slate-200/70 text-[11px]">
+            <div className="rounded-none border border-slate-300 bg-slate-50 divide-y divide-slate-300 text-[11px]">
               {previewBulkRows.map((m) => (
                 <div key={m.id} className="px-3.5 py-2 flex items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -3258,20 +3337,20 @@ export const DataPenerima: React.FC = () => {
                 </div>
               ))}
               {selectedIds.length > previewBulkRows.length && (
-                <div className="px-3.5 py-2 text-[10px] font-semibold text-slate-500">
+                <div className="px-3.5 py-2 text-[10px] font-semibold text-slate-600">
                   + {selectedIds.length - previewBulkRows.length} mahasiswa lainnya
                 </div>
               )}
             </div>
 
             {bulkTargetStatus === 'Selesai' && (
-              <p className="text-[11px] text-slate-600 bg-blue-50/70 border border-blue-100 rounded-xl p-3 leading-relaxed">
+              <p className="text-[11px] text-slate-700 bg-blue-50 border border-blue-300 rounded-none p-3 leading-relaxed">
                 Setelah ditandai <span className="font-bold">Selesai</span>, mahasiswa ini otomatis bisa didaftarkan lagi pada batch berikutnya (misalnya Kebanksentralan <span className="font-semibold">Genap</span> di periode yang sama).
               </p>
             )}
 
             {bulkError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-start gap-2">
+              <div className="p-3 rounded-none bg-rose-50 border border-rose-300 text-rose-700 text-[11px] font-medium flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{bulkError}</span>
               </div>
@@ -3282,7 +3361,7 @@ export const DataPenerima: React.FC = () => {
                 type="button"
                 disabled={isSubmittingBulk}
                 onClick={() => setActiveModal(null)}
-                className="py-2.5 border border-slate-300 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+                className="py-2.5 border border-slate-300 text-slate-700 text-xs font-semibold rounded-none hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
@@ -3290,8 +3369,10 @@ export const DataPenerima: React.FC = () => {
                 type="button"
                 disabled={isSubmittingBulk}
                 onClick={() => void handleKonfirmasiBulkStatus()}
-                className={`py-2.5 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors cursor-pointer disabled:opacity-60 ${
-                  bulkTargetStatus === 'Selesai' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-rose-600 hover:bg-rose-700'
+                className={`py-2.5 text-white text-xs font-semibold rounded-none border transition-colors cursor-pointer disabled:opacity-60 ${
+                  bulkTargetStatus === 'Selesai'
+                    ? 'bg-blue-700 hover:bg-blue-800 border-blue-700'
+                    : 'bg-rose-600 hover:bg-rose-700 border-rose-600'
                 }`}
               >
                 {isSubmittingBulk ? 'Memproses...' : `Ya, Tandai ${bulkTargetStatus}`}
@@ -3303,14 +3384,14 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL KONFIRMASI BULK HAPUS */}
       {activeModal === 'bulk-delete' && selectedIds.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 border border-slate-200 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-md rounded-none shadow-2xl p-6 border border-slate-300 border-t-4 border-t-rose-600 space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-none bg-rose-50 border border-rose-300 text-rose-600 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">
+                <h4 className="text-sm font-bold text-[#0B1E36]">
                   Hapus {selectedIds.length} Data Penerima Terpilih?
                 </h4>
                 <p className="text-[11px] text-slate-500 mt-0.5">
@@ -3319,7 +3400,7 @@ export const DataPenerima: React.FC = () => {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50/80 divide-y divide-slate-200/70 text-[11px]">
+            <div className="rounded-none border border-slate-300 bg-slate-50 divide-y divide-slate-300 text-[11px]">
               {previewBulkRows.map((m) => (
                 <div key={m.id} className="px-3.5 py-2 flex items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -3331,14 +3412,14 @@ export const DataPenerima: React.FC = () => {
                 </div>
               ))}
               {selectedIds.length > previewBulkRows.length && (
-                <div className="px-3.5 py-2 text-[10px] font-semibold text-slate-500">
+                <div className="px-3.5 py-2 text-[10px] font-semibold text-slate-600">
                   + {selectedIds.length - previewBulkRows.length} mahasiswa lainnya
                 </div>
               )}
             </div>
 
             {bulkError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-start gap-2">
+              <div className="p-3 rounded-none bg-rose-50 border border-rose-300 text-rose-700 text-[11px] font-medium flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{bulkError}</span>
               </div>
@@ -3349,7 +3430,7 @@ export const DataPenerima: React.FC = () => {
                 type="button"
                 disabled={isSubmittingBulk}
                 onClick={() => setActiveModal(null)}
-                className="py-2.5 border border-slate-300 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+                className="py-2.5 border border-slate-300 text-slate-700 text-xs font-semibold rounded-none hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
@@ -3357,7 +3438,7 @@ export const DataPenerima: React.FC = () => {
                 type="button"
                 disabled={isSubmittingBulk}
                 onClick={() => void handleKonfirmasiBulkDelete()}
-                className="py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                className="py-2.5 bg-rose-600 hover:bg-rose-700 border border-rose-600 text-white text-xs font-semibold rounded-none transition-colors cursor-pointer disabled:opacity-60"
               >
                 {isSubmittingBulk ? 'Menghapus...' : `Ya, Hapus ${selectedIds.length} Data`}
               </button>
@@ -3368,140 +3449,130 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL DETAIL */}
       {isDetailOpen && selectedMhs && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-start border-b border-gray-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-lg rounded-none shadow-2xl overflow-hidden border border-slate-300 border-t-4 border-t-[#0B1E36] max-h-[90vh] flex flex-col">
+            <div className="flex justify-between items-center px-6 py-4 bg-slate-50 border-b border-slate-300 shrink-0">
               <div>
-                <p className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">INFORMASI &amp; RIWAYAT</p>
-                <h3 className="text-base font-bold text-[#0B2545] mt-0.5">Detail Penerima Beasiswa</h3>
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">INFORMASI &amp; RIWAYAT</p>
+                <h3 className="text-sm font-bold text-[#0B1E36] mt-0.5">Detail Penerima Beasiswa</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsDetailOpen(false)}
-                className="text-gray-400 font-bold text-xs cursor-pointer"
+                className="w-8 h-8 rounded-none hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                aria-label="Tutup"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex items-center justify-between gap-3 bg-slate-50/80 p-3.5 rounded-xl border border-slate-100">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-11 h-11 bg-[#0B2545] text-white rounded-full flex items-center justify-center font-bold text-sm shrink-0">
-                  {selectedMhs.nama
-                    .split(' ')
-                    .slice(0, 2)
-                    .map((bagian) => bagian[0])
-                    .join('')
-                    .toUpperCase() || 'M'}
-                </div>
-                <div className="min-w-0">
-                  <h4 className="font-bold text-sm text-gray-900 truncate">{selectedMhs.nama}</h4>
-                  <p className="text-[11px] text-gray-500">NIM {selectedMhs.nim}</p>
-                </div>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 ${
-                  selectedMhs.status === 'Penerima'
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : selectedMhs.status === 'Selesai'
-                    ? 'bg-blue-100 text-blue-700'
-                    : 'bg-red-100 text-red-600'
-                }`}
-              >
-                ● {selectedMhs.status}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3 text-xs">
-              <div className="p-3 rounded-xl border border-gray-100 bg-white">
-                <p className="text-[10px] font-semibold text-gray-400 uppercase">Fakultas</p>
-                <p className="font-bold text-gray-800 mt-0.5">{selectedMhs.fakultas}</p>
-              </div>
-              <div className="p-3 rounded-xl border border-gray-100 bg-white">
-                <p className="text-[10px] font-semibold text-gray-400 uppercase">Program Studi</p>
-                <p className="font-bold text-gray-800 mt-0.5">{selectedMhs.prodi}</p>
-              </div>
-              <div className="p-3 rounded-xl border border-gray-100 bg-white">
-                <p className="text-[10px] font-semibold text-gray-400 uppercase">Semester</p>
-                <p className="font-bold text-gray-800 mt-0.5">Semester {selectedMhs.semester}</p>
-              </div>
-            </div>
-
-            <div>
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">DATA PENERIMAAN SAAT INI</p>
-              <div className="p-3.5 border border-blue-100/80 bg-blue-50/40 rounded-xl flex justify-between items-center gap-3">
-                <div>
-                  <p className="font-bold text-xs text-gray-900">{selectedMhs.beasiswa}</p>
-                  <p className="text-[10px] text-gray-500 mt-0.5">
-                    Periode {selectedMhs.periode} · {selectedMhs.semesterPeriode} · Semester {selectedMhs.semester}
-                  </p>
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              <div className="flex items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-none border border-slate-300">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 bg-[#0B1E36] text-white rounded-none flex items-center justify-center font-bold text-sm shrink-0">
+                    {selectedMhs.nama
+                      .split(' ')
+                      .slice(0, 2)
+                      .map((bagian) => bagian[0])
+                      .join('')
+                      .toUpperCase() || 'M'}
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="font-bold text-sm text-slate-900 truncate">{selectedMhs.nama}</h4>
+                    <p className="text-[11px] font-mono text-slate-600">NIM {selectedMhs.nim}</p>
+                  </div>
                 </div>
                 <span
-                  className={`px-3 py-1 rounded-full text-[10px] font-semibold shrink-0 ${
-                    selectedMhs.status === 'Penerima'
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : selectedMhs.status === 'Selesai'
-                      ? 'bg-blue-100 text-blue-700'
-                      : 'bg-red-100 text-red-600'
-                  }`}
+                  className={`px-3 py-1 rounded-none text-[10px] font-semibold shrink-0 inline-flex items-center gap-1.5 ${classBadgeStatusPenerima(
+                    selectedMhs.status
+                  )}`}
                 >
+                  <span className="w-1.5 h-1.5 bg-current inline-block" aria-hidden="true" />
                   {selectedMhs.status}
                 </span>
               </div>
-            </div>
 
-            <div>
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5">RIWAYAT BEASISWA &amp; SELEKSI LAIN</p>
+              <div className="grid grid-cols-3 border border-slate-300 divide-x divide-slate-300 bg-white text-xs">
+                <div className="p-3">
+                  <p className="text-[10px] font-semibold text-slate-500 uppercase">Fakultas</p>
+                  <p className="font-bold text-slate-900 mt-0.5">{selectedMhs.fakultas}</p>
+                </div>
+                <div className="p-3">
+                  <p className="text-[10px] font-semibold text-slate-500 uppercase">Program Studi</p>
+                  <p className="font-bold text-slate-900 mt-0.5">{selectedMhs.prodi}</p>
+                </div>
+                <div className="p-3">
+                  <p className="text-[10px] font-semibold text-slate-500 uppercase">Semester</p>
+                  <p className="font-bold text-slate-900 mt-0.5">Semester {selectedMhs.semester}</p>
+                </div>
+              </div>
 
-              {isLoadingRiwayat ? (
-                <div className="p-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/60 text-[11px] text-gray-500">
-                  Memuat riwayat beasiswa...
+              <div>
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">DATA PENERIMAAN SAAT INI</p>
+                <div className="p-3.5 border border-slate-300 border-l-4 border-l-[#0B1E36] bg-slate-50 rounded-none flex justify-between items-center gap-3">
+                  <div>
+                    <p className="font-bold text-xs text-slate-900">{selectedMhs.beasiswa}</p>
+                    <p className="text-[10px] text-slate-600 mt-0.5">
+                      Periode {selectedMhs.periode} · {selectedMhs.semesterPeriode} · Semester {selectedMhs.semester}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-none text-[10px] font-semibold shrink-0 ${classBadgeStatusPenerima(
+                      selectedMhs.status
+                    )}`}
+                  >
+                    {selectedMhs.status}
+                  </span>
                 </div>
-              ) : riwayatError ? (
-                <div className="p-3 rounded-xl border border-rose-200 bg-rose-50 text-[11px] text-rose-700">
-                  {riwayatError}
-                </div>
-              ) : riwayatTerpadu.length === 0 ? (
-                <div className="p-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/60 text-[11px] text-gray-400">
-                  Belum ada catatan riwayat beasiswa lain atau seleksi tambahan untuk NIM ini.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {riwayatTerpadu.map((item) => (
-                    <div
-                      key={item.key}
-                      className="p-3 rounded-xl border border-gray-100 bg-gray-50/60 flex justify-between items-center gap-3 text-xs"
-                    >
-                      <div>
-                        <p className="font-bold text-gray-800">{item.beasiswa}</p>
-                        <p className="text-[10px] text-gray-500">
-                          {item.sumberLabel} · {item.periode} ({item.semesterPeriode}) · Semester {item.semester ?? '-'}
-                        </p>
-                      </div>
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
-                          item.status === 'Penerima'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : item.status === 'Selesai'
-                            ? 'bg-blue-100 text-blue-700'
-                            : item.status === 'Calon Penerima'
-                            ? 'bg-amber-100 text-amber-700'
-                            : 'bg-red-100 text-red-600'
-                        }`}
+              </div>
+
+              <div>
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">RIWAYAT BEASISWA &amp; SELEKSI LAIN</p>
+
+                {isLoadingRiwayat ? (
+                  <div className="p-3 rounded-none border border-dashed border-slate-300 bg-slate-50 text-[11px] text-slate-500">
+                    Memuat riwayat beasiswa...
+                  </div>
+                ) : riwayatError ? (
+                  <div className="p-3 rounded-none border border-rose-300 bg-rose-50 text-[11px] text-rose-700">
+                    {riwayatError}
+                  </div>
+                ) : riwayatTerpadu.length === 0 ? (
+                  <div className="p-3 rounded-none border border-dashed border-slate-300 bg-slate-50 text-[11px] text-slate-500">
+                    Belum ada catatan riwayat beasiswa lain atau seleksi tambahan untuk NIM ini.
+                  </div>
+                ) : (
+                  <div className="border border-slate-300 divide-y divide-slate-300">
+                    {riwayatTerpadu.map((item) => (
+                      <div
+                        key={item.key}
+                        className="p-3 bg-white odd:bg-white even:bg-slate-50/70 flex justify-between items-center gap-3 text-xs"
                       >
-                        {item.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+                        <div>
+                          <p className="font-bold text-slate-800">{item.beasiswa}</p>
+                          <p className="text-[10px] text-slate-500">
+                            {item.sumberLabel} · {item.periode} ({item.semesterPeriode}) · Semester {item.semester ?? '-'}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-none text-[10px] font-semibold shrink-0 ${classBadgeStatusPenerima(
+                            item.status
+                          )}`}
+                        >
+                          {item.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="pt-2 flex justify-end border-t border-gray-100">
+            <div className="px-6 py-3.5 bg-slate-50 flex justify-end border-t border-slate-300 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsDetailOpen(false)}
-                className="px-5 py-2 bg-[#1B5299] text-white rounded-lg font-semibold text-xs cursor-pointer"
+                className="px-5 py-2 bg-[#0B1E36] hover:bg-[#13335C] border border-[#0B1E36] text-white rounded-none font-semibold text-xs cursor-pointer transition-colors"
               >
                 Tutup
               </button>
@@ -3512,25 +3583,26 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL EDIT DATA */}
       {activeModal === 'edit' && selectedMhs && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-gray-100 p-6">
-            <div className="flex justify-between items-center pb-4 border-b border-gray-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-xl rounded-none shadow-2xl overflow-hidden border border-slate-300 border-t-4 border-t-[#0B1E36]">
+            <div className="flex justify-between items-center px-6 py-4 bg-slate-50 border-b border-slate-300">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#1B5299] text-white flex items-center justify-center shadow-sm">
+                <div className="w-9 h-9 rounded-none bg-[#0B1E36] text-white flex items-center justify-center shrink-0">
                   <UserPen className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-gray-900">Edit Data Penerima</h3>
-                  <p className="text-[10px] text-gray-500">Perbarui data dan status keterangan penerima beasiswa</p>
+                  <h3 className="text-sm font-bold text-[#0B1E36]">Edit Data Penerima</h3>
+                  <p className="text-[11px] text-slate-500">Perbarui data dan status keterangan penerima beasiswa</p>
                 </div>
               </div>
               <button
                 type="button"
                 disabled={isSubmittingEdit}
                 onClick={() => setActiveModal(null)}
-                className="text-gray-400 font-bold text-sm cursor-pointer disabled:opacity-50"
+                className="w-8 h-8 rounded-none hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer disabled:opacity-50"
+                aria-label="Tutup"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -3572,11 +3644,11 @@ export const DataPenerima: React.FC = () => {
                   }
                 }
               }}
-              className="space-y-4 pt-4"
+              className="p-6 space-y-4"
             >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Nama Lengkap</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Nama Lengkap</label>
                   <input
                     type="text"
                     value={formData.nama}
@@ -3589,7 +3661,7 @@ export const DataPenerima: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">NIM</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">NIM</label>
                   <input
                     type="text"
                     value={formData.nim}
@@ -3602,7 +3674,7 @@ export const DataPenerima: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Fakultas</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Fakultas</label>
                   <div className="relative">
                     <input
                       type="text"
@@ -3615,7 +3687,7 @@ export const DataPenerima: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Program Studi</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Program Studi</label>
                   <div className="relative">
                     <input
                       type="text"
@@ -3628,7 +3700,7 @@ export const DataPenerima: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Semester</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Semester</label>
                   <div className="relative">
                     <select
                       value={formData.semester}
@@ -3641,11 +3713,11 @@ export const DataPenerima: React.FC = () => {
                         </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Beasiswa</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Beasiswa</label>
                   <div className="relative">
                     <input
                       type="text"
@@ -3658,7 +3730,7 @@ export const DataPenerima: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Periode Penerimaan</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Periode Penerimaan</label>
                   <div className="relative">
                     <input
                       type="text"
@@ -3671,7 +3743,7 @@ export const DataPenerima: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Semester Periode</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Semester Periode</label>
                   <div className="relative">
                     <input
                       type="text"
@@ -3684,7 +3756,7 @@ export const DataPenerima: React.FC = () => {
                   </div>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1">Status Keterangan</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Status Keterangan</label>
                   <div className="relative">
                     <select
                       value={formData.status}
@@ -3695,13 +3767,13 @@ export const DataPenerima: React.FC = () => {
                       <option value="Selesai">Selesai</option>
                       <option value="Diberhentikan">Diberhentikan</option>
                     </select>
-                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
               </div>
 
               {(formData.status === 'Selesai' || formData.status === 'Diberhentikan') && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] flex items-start gap-2">
+                <div className="p-3 rounded-none bg-amber-50 border border-amber-400 text-amber-900 text-[11px] flex items-start gap-2">
                   <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
                   <span>
                     Perhatian: Setelah disimpan sebagai <span className="font-bold">{formData.status}</span>, baris ini akan terkunci.
@@ -3711,30 +3783,30 @@ export const DataPenerima: React.FC = () => {
               )}
 
               {editError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-start gap-2">
+                <div className="p-3 rounded-none bg-rose-50 border border-rose-300 text-rose-700 text-[11px] font-medium flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{editError}</span>
                 </div>
               )}
 
-              <div className="flex justify-between items-center pt-4 border-t border-gray-100 mt-6">
+              <div className="flex flex-wrap justify-between items-center gap-2 pt-4 border-t border-slate-300">
                 <button
                   type="button"
                   disabled={isSubmittingEdit}
                   onClick={() => setActiveModal(null)}
-                  className="px-6 py-2 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-none cursor-pointer disabled:opacity-50"
                 >
                   Batal
                 </button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setActiveModal(null);
                       bukaModalLaporan('excel');
                     }}
-                    disabled={dataLaporanTerfilter.length === 0}
-                    className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={dataMahasiswa.length === 0}
+                    className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 border border-emerald-700 text-white text-xs font-semibold rounded-none cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
                     <span>Unduh Excel</span>
@@ -3745,8 +3817,8 @@ export const DataPenerima: React.FC = () => {
                       setActiveModal(null);
                       bukaModalLaporan('pdf');
                     }}
-                    disabled={dataLaporanTerfilter.length === 0}
-                    className="px-4 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={dataMahasiswa.length === 0}
+                    className="px-4 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] border border-[#0B1E36] text-white text-xs font-semibold rounded-none cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Unduh PDF</span>
@@ -3754,7 +3826,7 @@ export const DataPenerima: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isSubmittingEdit}
-                    className="px-5 py-2.5 bg-[#1B5299] hover:bg-[#15427c] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer disabled:opacity-60"
+                    className="px-5 py-2.5 bg-[#1B5299] hover:bg-[#15427c] border border-[#1B5299] text-white text-xs font-semibold rounded-none cursor-pointer disabled:opacity-60"
                   >
                     {isSubmittingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
                   </button>
@@ -3767,41 +3839,41 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL KONFIRMASI SAAT KLIK GEMBOK */}
       {activeModal === 'konfirmasi-baru' && selectedMhs && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 border border-gray-100 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-md rounded-none shadow-2xl p-6 border border-slate-300 border-t-4 border-t-amber-500 space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-700 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-none bg-amber-50 border border-amber-300 text-amber-700 flex items-center justify-center shrink-0">
                 <Lock className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-gray-900">Data Beasiswa Terkunci ({selectedMhs.status})</h4>
-                <p className="text-[11px] text-gray-500 mt-0.5">
+                <h4 className="text-sm font-bold text-[#0B1E36]">Data Beasiswa Terkunci ({selectedMhs.status})</h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
                   {selectedMhs.nama} ({selectedMhs.nim}) · {selectedMhs.beasiswa} ({selectedMhs.periode} · {selectedMhs.semesterPeriode})
                 </p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-gray-700 space-y-1.5 leading-relaxed">
+            <div className="p-3.5 rounded-none bg-slate-50 border border-slate-300 text-[11px] text-slate-700 space-y-1.5 leading-relaxed">
               <p>Data penerimaan ini sudah bersifat final dan tidak dapat diedit lagi.</p>
               <p>
                 Ingin mendaftarkan mahasiswa ini ke program atau batch baru? Data penerimaan lama tetap tersimpan pada periode
                 asalnya, dan pengajuan baru akan ditambahkan sebagai baris baru di{' '}
-                <span className="font-bold text-[#1B5299]">Data Calon Penerima</span>.
+                <span className="font-bold text-[#0B1E36]">Data Calon Penerima</span>.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-2">
+            <div className="grid grid-cols-2 gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer"
+                className="py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-none cursor-pointer"
               >
                 Tutup
               </button>
               <button
                 type="button"
                 onClick={() => handleOpenFormDaftarBaru(selectedMhs)}
-                className="py-2.5 bg-[#1B5299] text-white text-xs font-semibold rounded-xl cursor-pointer"
+                className="py-2.5 bg-[#0B1E36] hover:bg-[#13335C] border border-[#0B1E36] text-white text-xs font-semibold rounded-none cursor-pointer"
               >
                 Ya, Daftarkan Baru
               </button>
@@ -3812,16 +3884,16 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL FORM DAFTAR BEASISWA BARU */}
       {activeModal === 'daftar-baru' && selectedMhs && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden border border-gray-200/80">
-            <div className="flex justify-between items-center px-6 py-4 bg-slate-50/70 border-b border-gray-200/80">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-xl rounded-none shadow-2xl overflow-hidden border border-slate-300 border-t-4 border-t-[#0B1E36]">
+            <div className="flex justify-between items-center px-6 py-4 bg-slate-50 border-b border-slate-300">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#1B5299] text-white flex items-center justify-center shadow-sm">
+                <div className="w-9 h-9 rounded-none bg-[#0B1E36] text-white flex items-center justify-center shrink-0">
                   <UserPlus className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-gray-900">Pendaftaran Beasiswa Baru</h3>
-                  <p className="text-[10px] text-gray-500">
+                  <h3 className="text-sm font-bold text-[#0B1E36]">Pendaftaran Beasiswa Baru</h3>
+                  <p className="text-[11px] text-slate-500">
                     Data lama tetap tersimpan · Pengajuan baru masuk ke Data Calon Penerima
                   </p>
                 </div>
@@ -3830,7 +3902,7 @@ export const DataPenerima: React.FC = () => {
                 type="button"
                 disabled={isSubmittingDaftarBaru}
                 onClick={() => setActiveModal(null)}
-                className="w-7 h-7 rounded-lg text-gray-400 flex items-center justify-center cursor-pointer disabled:opacity-50"
+                className="w-8 h-8 rounded-none hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer disabled:opacity-50"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
@@ -3889,15 +3961,15 @@ export const DataPenerima: React.FC = () => {
             >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Nama Lengkap</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Nama Lengkap</label>
                   <input type="text" value={selectedMhs.nama} disabled className={disabledFieldClass} />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">NIM</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">NIM</label>
                   <input type="text" value={selectedMhs.nim} disabled className={disabledFieldClass} />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Semester</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Semester</label>
                   <div className="relative">
                     <select
                       value={formData.semester}
@@ -3910,11 +3982,11 @@ export const DataPenerima: React.FC = () => {
                         </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Fakultas</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Fakultas</label>
                   <div className="relative">
                     <select
                       value={formData.fakultas}
@@ -3930,11 +4002,11 @@ export const DataPenerima: React.FC = () => {
                         </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Program Studi</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Program Studi</label>
                   <div className="relative">
                     <select
                       value={formData.prodi}
@@ -3947,11 +4019,11 @@ export const DataPenerima: React.FC = () => {
                         </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Mendaftar Beasiswa Baru</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Mendaftar Beasiswa Baru</label>
                   <div className="relative">
                     <select
                       value={formData.beasiswa}
@@ -3970,11 +4042,11 @@ export const DataPenerima: React.FC = () => {
                       <option value="VDMI">VDMI</option>
                       <option value="Kebanksentralan">Program Bantuan Kebanksentralan</option>
                     </select>
-                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Periode</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Periode</label>
                   <div className="relative">
                     <select
                       value={formData.periode}
@@ -3987,11 +4059,11 @@ export const DataPenerima: React.FC = () => {
                         </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Semester Periode</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Semester Periode</label>
                   {isKebanksentralan(formData.beasiswa) ? (
                     <div className="relative">
                       <select
@@ -4007,7 +4079,7 @@ export const DataPenerima: React.FC = () => {
                         <option value="Ganjil">Ganjil</option>
                         <option value="Genap">Genap</option>
                       </select>
-                      <ChevronDown className="w-4 h-4 text-gray-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
                   ) : (
                     <div className="relative">
@@ -4017,31 +4089,31 @@ export const DataPenerima: React.FC = () => {
                   )}
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-[11px] font-bold text-gray-700 mb-1.5">Status Pengajuan</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Status Pengajuan</label>
                   <input type="text" value="Calon Penerima" disabled className={disabledFieldClass} />
                 </div>
               </div>
 
               {daftarBaruError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-start gap-2">
+                <div className="p-3 rounded-none bg-rose-50 border border-rose-300 text-rose-700 text-[11px] font-medium flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{daftarBaruError}</span>
                 </div>
               )}
 
-              <div className="flex justify-between items-center pt-4 border-t border-gray-200/80 mt-6">
+              <div className="flex justify-between items-center pt-4 border-t border-slate-300">
                 <button
                   type="button"
                   disabled={isSubmittingDaftarBaru}
                   onClick={() => setActiveModal(null)}
-                  className="px-5 py-2.5 border border-slate-300 bg-white text-gray-700 text-xs font-semibold rounded-xl cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 border border-slate-300 hover:bg-slate-50 bg-white text-slate-700 text-xs font-semibold rounded-none cursor-pointer disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingDaftarBaru}
-                  className="px-6 py-2.5 bg-[#1B5299] text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer disabled:opacity-60"
+                  className="px-6 py-2.5 bg-[#0B1E36] hover:bg-[#13335C] border border-[#0B1E36] text-white text-xs font-semibold rounded-none cursor-pointer disabled:opacity-60"
                 >
                   {isSubmittingDaftarBaru ? 'Memproses...' : 'Simpan Pengajuan Baru'}
                 </button>
@@ -4053,22 +4125,22 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL HAPUS */}
       {activeModal === 'hapus' && selectedMhs && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center border border-gray-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-md rounded-none shadow-2xl p-6 text-center border border-slate-300 border-t-4 border-t-rose-600">
             <div className="my-3 flex justify-center">
-              <div className="w-14 h-14 rounded-2xl bg-rose-500/12 border border-rose-400/25 flex items-center justify-center text-rose-600">
+              <div className="w-14 h-14 rounded-none bg-rose-50 border border-rose-300 flex items-center justify-center text-rose-600">
                 <AlertTriangle className="w-7 h-7" />
               </div>
             </div>
-            <h4 className="text-sm font-bold text-gray-900 mb-1">Hapus data penerima ini?</h4>
-            <p className="text-[11px] text-gray-500 mb-5">
+            <h4 className="text-sm font-bold text-[#0B1E36] mb-1">Hapus data penerima ini?</h4>
+            <p className="text-[11px] text-slate-500 mb-5">
               {selectedMhs.nama} ({selectedMhs.nim}) · {selectedMhs.beasiswa} ({selectedMhs.periode} · {selectedMhs.semesterPeriode})
             </p>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
-                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 transition-colors cursor-pointer"
+                className="py-2.5 border border-slate-300 text-slate-700 text-xs font-semibold rounded-none hover:bg-slate-50 transition-colors cursor-pointer"
               >
                 Batal
               </button>
@@ -4087,7 +4159,7 @@ export const DataPenerima: React.FC = () => {
                     window.alert(error instanceof Error ? error.message : 'Gagal menghapus data penerima.');
                   }
                 }}
-                className="py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-colors cursor-pointer"
+                className="py-2.5 bg-rose-600 hover:bg-rose-700 border border-rose-600 text-white text-xs font-semibold rounded-none transition-colors cursor-pointer"
               >
                 Hapus
               </button>
@@ -4098,131 +4170,147 @@ export const DataPenerima: React.FC = () => {
 
       {/* MODAL FILTER */}
       {isFilterOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="animate-card-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4 border border-gray-100">
-            <div className="flex justify-between items-center border-b border-gray-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="animate-card-enter bg-white w-full max-w-md rounded-none shadow-2xl overflow-hidden border border-slate-300 border-t-4 border-t-[#0B1E36]">
+            <div className="flex justify-between items-center px-6 py-4 bg-slate-50 border-b border-slate-300">
               <div>
-                <h3 className="text-sm font-bold text-gray-900">Filter Data Penerima</h3>
-                <p className="text-[11px] text-gray-400">Pilih satu atau beberapa kriteria sekaligus</p>
+                <h3 className="text-sm font-bold text-[#0B1E36]">Filter Data Penerima</h3>
+                <p className="text-[11px] text-slate-500">Pilih satu atau beberapa kriteria sekaligus</p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsFilterOpen(false)}
-                className="text-gray-400 font-bold text-xs cursor-pointer"
+                className="w-8 h-8 rounded-none hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                aria-label="Tutup"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="p-6 space-y-3.5 text-xs">
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 mb-1">Beasiswa</label>
-                <select
-                  value={filterState.beasiswa}
-                  onChange={(e) => {
-                    setFilterState({ ...filterState, beasiswa: e.target.value });
-                    setCurrentPage(1);
-                  }}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer"
-                >
-                  <option value="">Semua Beasiswa</option>
-                  <option value="KIP Kuliah">KIP Kuliah</option>
-                  <option value="VDMI">VDMI</option>
-                  <option value="Kebanksentralan">Kebanksentralan</option>
-                </select>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Beasiswa</label>
+                <div className="relative">
+                  <select
+                    value={filterState.beasiswa}
+                    onChange={(e) => {
+                      setFilterState({ ...filterState, beasiswa: e.target.value });
+                      setCurrentPage(1);
+                    }}
+                    className={selectFieldClass}
+                  >
+                    <option value="">Semua Beasiswa</option>
+                    <option value="KIP Kuliah">KIP Kuliah</option>
+                    <option value="VDMI">VDMI</option>
+                    <option value="Kebanksentralan">Kebanksentralan</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 mb-1">Semester Periode</label>
-                <select
-                  value={filterState.semesterPeriode}
-                  onChange={(e) => {
-                    setFilterState({ ...filterState, semesterPeriode: e.target.value as SemesterPeriode | '' });
-                    setCurrentPage(1);
-                  }}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer"
-                >
-                  <option value="">Semua Batch</option>
-                  <option value="Tahunan">Tahunan</option>
-                  <option value="Ganjil">Ganjil</option>
-                  <option value="Genap">Genap</option>
-                </select>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Semester Periode</label>
+                <div className="relative">
+                  <select
+                    value={filterState.semesterPeriode}
+                    onChange={(e) => {
+                      setFilterState({ ...filterState, semesterPeriode: e.target.value as SemesterPeriode | '' });
+                      setCurrentPage(1);
+                    }}
+                    className={selectFieldClass}
+                  >
+                    <option value="">Semua Batch</option>
+                    <option value="Tahunan">Tahunan</option>
+                    <option value="Ganjil">Ganjil</option>
+                    <option value="Genap">Genap</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 mb-1">Fakultas</label>
-                <select
-                  value={filterState.fakultas}
-                  onChange={(e) => {
-                    setFilterState({ ...filterState, fakultas: e.target.value, prodi: '' });
-                    setCurrentPage(1);
-                  }}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer"
-                >
-                  <option value="">Semua Fakultas</option>
-                  {Object.keys(prodiMapping).map((f: string) => (
-                    <option key={f} value={f}>
-                      {f}
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Fakultas</label>
+                <div className="relative">
+                  <select
+                    value={filterState.fakultas}
+                    onChange={(e) => {
+                      setFilterState({ ...filterState, fakultas: e.target.value, prodi: '' });
+                      setCurrentPage(1);
+                    }}
+                    className={selectFieldClass}
+                  >
+                    <option value="">Semua Fakultas</option>
+                    {Object.keys(prodiMapping).map((f: string) => (
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Program Studi</label>
+                <div className="relative">
+                  <select
+                    value={filterState.prodi}
+                    disabled={!filterState.fakultas}
+                    onChange={(e) => {
+                      setFilterState({ ...filterState, prodi: e.target.value });
+                      setCurrentPage(1);
+                    }}
+                    className={selectFieldClass}
+                  >
+                    <option value="">
+                      {filterState.fakultas ? 'Semua Program Studi' : 'Pilih fakultas terlebih dahulu'}
                     </option>
-                  ))}
-                </select>
+                    {availableProdi.map((p: string) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-gray-700 mb-1">Program Studi</label>
-                <select
-                  value={filterState.prodi}
-                  disabled={!filterState.fakultas}
-                  onChange={(e) => {
-                    setFilterState({ ...filterState, prodi: e.target.value });
-                    setCurrentPage(1);
-                  }}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
-                >
-                  <option value="">
-                    {filterState.fakultas ? 'Semua Program Studi' : 'Pilih fakultas terlebih dahulu'}
-                  </option>
-                  {availableProdi.map((p: string) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Status Keterangan</label>
+                <div className="relative">
+                  <select
+                    value={filterState.statusMahasiswa}
+                    onChange={(e) => {
+                      setFilterState({ ...filterState, statusMahasiswa: e.target.value });
+                      setCurrentPage(1);
+                    }}
+                    className={selectFieldClass}
+                  >
+                    <option value="">Semua Status</option>
+                    <option value="Penerima">Penerima</option>
+                    <option value="Selesai">Selesai</option>
+                    <option value="Diberhentikan">Diberhentikan</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-slate-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-gray-700 mb-1">Status Keterangan</label>
-                <select
-                  value={filterState.statusMahasiswa}
-                  onChange={(e) => {
-                    setFilterState({ ...filterState, statusMahasiswa: e.target.value });
-                    setCurrentPage(1);
-                  }}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white outline-none cursor-pointer"
+              <div className="flex justify-between items-center pt-4 border-t border-slate-300">
+                <button
+                  type="button"
+                  onClick={handleResetFilter}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold rounded-none cursor-pointer transition-colors"
                 >
-                  <option value="">Semua Status</option>
-                  <option value="Penerima">Penerima</option>
-                  <option value="Selesai">Selesai</option>
-                  <option value="Diberhentikan">Diberhentikan</option>
-                </select>
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFilterOpen(false)}
+                  className="px-5 py-2 bg-[#0B1E36] hover:bg-[#13335C] border border-[#0B1E36] text-white text-xs font-semibold rounded-none cursor-pointer transition-colors"
+                >
+                  Selesai
+                </button>
               </div>
-            </div>
-
-            <div className="flex justify-between items-center pt-4 border-t border-gray-100">
-              <button
-                type="button"
-                onClick={handleResetFilter}
-                className="px-4 py-2 bg-gray-100 text-gray-700 text-xs font-semibold rounded-xl cursor-pointer"
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsFilterOpen(false)}
-                className="px-5 py-2 bg-[#1B5299] text-white text-xs font-semibold rounded-xl cursor-pointer"
-              >
-                Selesai
-              </button>
             </div>
           </div>
         </div>

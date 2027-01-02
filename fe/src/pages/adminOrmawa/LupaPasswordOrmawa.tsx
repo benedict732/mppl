@@ -1,18 +1,33 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Shield,
-  Mail,
-  Lock,
-  KeyRound,
+  AlertCircle,
+  AlertTriangle,
   ArrowLeft,
-  GraduationCap,
-  Users,
+  CheckCircle2,
+  Clock,
+  KeyRound,
+  Lock,
+  Mail,
+  MailCheck,
+  RotateCcw,
+  Send,
+  X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { requestPasswordReset } from '../../services/backend/authService';
 
 type TahapReset = 'email' | 'verifikasi';
+type TipeToast = 'success' | 'warning' | 'error';
+
+interface ToastState {
+  id: number;
+  tipe: TipeToast;
+  judul: string;
+  pesan: string;
+}
+
+const DURASI_PENGINGAT_DETIK = 10;
 
 export const LupaPasswordOrmawa: React.FC = () => {
   const [tahap, setTahap] = useState<TahapReset>('email');
@@ -22,94 +37,142 @@ export const LupaPasswordOrmawa: React.FC = () => {
   const [info, setInfo] = useState('');
   const [sukses, setSukses] = useState('');
   const [loading, setLoading] = useState(false);
-  const [isCursorInside, setIsCursorInside] = useState(false);
 
-  const glowMainRef = useRef<HTMLDivElement | null>(null);
-  const glowTrail1Ref = useRef<HTMLDivElement | null>(null);
-  const glowTrail2Ref = useRef<HTMLDivElement | null>(null);
-  const glowTrail3Ref = useRef<HTMLDivElement | null>(null);
+  const [sisaDetik, setSisaDetik] = useState(0);
+  const [pengingatAktif, setPengingatAktif] = useState(false);
+  const [timerNonce, setTimerNonce] = useState(0);
+  const [toast, setToast] = useState<ToastState | null>(null);
 
-  const targetPos = useRef({ x: 0, y: 0 });
-  const posMain = useRef({ x: 0, y: 0 });
-  const posTrail1 = useRef({ x: 0, y: 0 });
-  const posTrail2 = useRef({ x: 0, y: 0 });
-  const posTrail3 = useRef({ x: 0, y: 0 });
+  const toastTimeoutRef = useRef<number | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const shouldFocusEmailRef = useRef(false);
 
-  useEffect(() => {
-    let animationFrameId: number;
-
-    const animateGlow = () => {
-      posMain.current.x += (targetPos.current.x - posMain.current.x) * 0.14;
-      posMain.current.y += (targetPos.current.y - posMain.current.y) * 0.14;
-
-      posTrail1.current.x += (posMain.current.x - posTrail1.current.x) * 0.16;
-      posTrail1.current.y += (posMain.current.y - posTrail1.current.y) * 0.16;
-
-      posTrail2.current.x += (posTrail1.current.x - posTrail2.current.x) * 0.16;
-      posTrail2.current.y += (posTrail1.current.y - posTrail2.current.y) * 0.16;
-
-      posTrail3.current.x += (posTrail2.current.x - posTrail3.current.x) * 0.16;
-      posTrail3.current.y += (posTrail2.current.y - posTrail3.current.y) * 0.16;
-
-      if (glowMainRef.current) {
-        glowMainRef.current.style.transform = `translate3d(${posMain.current.x - 40}px, ${posMain.current.y - 40}px, 0)`;
-      }
-      if (glowTrail1Ref.current) {
-        glowTrail1Ref.current.style.transform = `translate3d(${posTrail1.current.x - 30}px, ${posTrail1.current.y - 30}px, 0)`;
-      }
-      if (glowTrail2Ref.current) {
-        glowTrail2Ref.current.style.transform = `translate3d(${posTrail2.current.x - 22}px, ${posTrail2.current.y - 22}px, 0)`;
-      }
-      if (glowTrail3Ref.current) {
-        glowTrail3Ref.current.style.transform = `translate3d(${posTrail3.current.x - 14}px, ${posTrail3.current.y - 14}px, 0)`;
-      }
-
-      animationFrameId = requestAnimationFrame(animateGlow);
-    };
-
-    animationFrameId = requestAnimationFrame(animateGlow);
-    return () => cancelAnimationFrame(animationFrameId);
+  const handleTutupToast = useCallback(() => {
+    if (toastTimeoutRef.current !== null) {
+      window.clearTimeout(toastTimeoutRef.current);
+      toastTimeoutRef.current = null;
+    }
+    setToast(null);
   }, []);
 
-  const handlePanelMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+  const tampilkanNotifikasi = useCallback(
+    (tipe: TipeToast, judul: string, pesan: string, durasiMs = 6500) => {
+      if (toastTimeoutRef.current !== null) {
+        window.clearTimeout(toastTimeoutRef.current);
+      }
+      setToast({
+        id: Date.now(),
+        tipe,
+        judul,
+        pesan,
+      });
+      toastTimeoutRef.current = window.setTimeout(() => {
+        setToast(null);
+        toastTimeoutRef.current = null;
+      }, durasiMs);
+    },
+    []
+  );
 
-    if (!isCursorInside) {
-      posMain.current = { x, y };
-      posTrail1.current = { x, y };
-      posTrail2.current = { x, y };
-      posTrail3.current = { x, y };
-      setIsCursorInside(true);
+  // Bersihkan timer toast saat komponen dilepas
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current !== null) {
+        window.clearTimeout(toastTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Fokus otomatis ke kolom email saat kembali dari tombol "Isi Kembali Email"
+  useEffect(() => {
+    if (tahap === 'email' && shouldFocusEmailRef.current) {
+      shouldFocusEmailRef.current = false;
+      emailInputRef.current?.focus();
+      emailInputRef.current?.select();
     }
-    targetPos.current = { x, y };
+  }, [tahap]);
+
+  // Hitung mundur pengingat 10 detik setelah tautan dikirim
+  useEffect(() => {
+    if (tahap !== 'verifikasi' || timerNonce === 0) return;
+
+    let detikTersisa = DURASI_PENGINGAT_DETIK;
+    const intervalId = window.setInterval(() => {
+      detikTersisa -= 1;
+      setSisaDetik(Math.max(0, detikTersisa));
+
+      if (detikTersisa <= 0) {
+        window.clearInterval(intervalId);
+        setPengingatAktif(true);
+        tampilkanNotifikasi(
+          'warning',
+          'Belum menerima email dalam 10 detik?',
+          'Mohon isi kembali email Anda secara benar, atau periksa folder spam.',
+          9000
+        );
+      }
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [tahap, timerNonce, tampilkanNotifikasi]);
+
+  const emailBersih = email.trim();
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailBersih);
+
+  const mulaiTimerPengingat = () => {
+    setSisaDetik(DURASI_PENGINGAT_DETIK);
+    setPengingatAktif(false);
+    setTimerNonce((prev) => prev + 1);
   };
 
-  const handlePanelMouseLeave = () => {
-    setIsCursorInside(false);
+  const kembaliKeInputEmail = () => {
+    shouldFocusEmailRef.current = true;
+    setTahap('email');
+    setSisaDetik(0);
+    setPengingatAktif(false);
+    setError('');
+    setInfo('');
+    setSukses('');
+    handleTutupToast();
   };
-
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   const handleKirimKode = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setInfo('');
     setSukses('');
-    if (!email.trim() || !emailValid) {
-      setError('Masukkan alamat email yang valid.');
+
+    if (!emailBersih || !emailValid) {
+      const pesanError = 'Mohon isi kembali alamat email Anda dengan benar.';
+      setError(pesanError);
+      tampilkanNotifikasi('error', 'Email tidak valid', pesanError);
+      emailInputRef.current?.focus();
       return;
     }
 
     setLoading(true);
     try {
-      await requestPasswordReset(email.trim());
+      await requestPasswordReset(emailBersih);
       setTahap('verifikasi');
-      setSukses('Permintaan pemulihan kata sandi telah diproses.');
-      setInfo(`Jika email akun Ormawa terdaftar, tautan pemulihan akan dikirim ke email tersebut. Buka email dan ikuti tautan untuk membuat kata sandi baru.`);
+      setSukses('Silakan cek email Anda. Permintaan pemulihan kata sandi telah diproses.');
+      setInfo(
+        `Jika email ${emailBersih} terdaftar pada akun Ormawa, tautan pemulihan akan dikirim ke kotak masuk atau folder spam.`
+      );
+      tampilkanNotifikasi(
+        'success',
+        'Silakan cek email Anda',
+        `Tautan pemulihan dikirim ke ${emailBersih} jika akun terdaftar. Periksa kotak masuk atau folder spam.`
+      );
+      mulaiTimerPengingat();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengirim tautan pemulihan.');
+      const pesanError =
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengirim tautan pemulihan. Mohon isi kembali email Anda secara benar.';
+      setError(pesanError);
+      tampilkanNotifikasi('error', 'Pengiriman gagal', pesanError);
     } finally {
       setLoading(false);
     }
@@ -120,50 +183,165 @@ export const LupaPasswordOrmawa: React.FC = () => {
     setInfo('');
     setLoading(true);
     try {
-      await requestPasswordReset(email.trim());
-      setInfo('Jika akun ditemukan, tautan pemulihan baru akan dikirim. Periksa kotak masuk dan folder spam.');
+      await requestPasswordReset(emailBersih);
+      setSukses('Silakan cek email Anda. Tautan pemulihan baru telah dikirim.');
+      setInfo(
+        `Jika akun dengan email ${emailBersih} ditemukan, tautan pemulihan baru akan dikirim. Periksa kotak masuk dan folder spam.`
+      );
+      tampilkanNotifikasi(
+        'success',
+        'Silakan cek email Anda',
+        'Tautan pemulihan baru sedang dikirim ulang. Periksa kotak masuk atau folder spam.'
+      );
+      mulaiTimerPengingat();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengirim ulang tautan pemulihan.');
+      const pesanError =
+        err instanceof Error ? err.message : 'Gagal mengirim ulang tautan pemulihan.';
+      setError(pesanError);
+      tampilkanNotifikasi('error', 'Gagal kirim ulang', pesanError);
     } finally {
       setLoading(false);
     }
   };
 
   const langkahAktif = tahap === 'email' ? 1 : 2;
+  const persentaseCountdown = Math.max(
+    0,
+    Math.min(100, (sisaDetik / DURASI_PENGINGAT_DETIK) * 100)
+  );
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex flex-col">
-      <div className="flex-1 flex flex-col justify-center items-center p-4 py-10">
-        <div className="w-full max-w-4xl bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden flex flex-col md:flex-row min-h-[580px]">
-          {/* Sisi Kiri: Form Lupa Kata Sandi */}
-          <div className="w-full md:w-7/12 p-8 md:p-12 flex flex-col justify-between relative bg-white order-1">
-            <div className="flex justify-between items-center gap-2">
-              <Link
-                to="/ormawa/login"
-                title="Kembali ke Halaman Masuk"
-                className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 flex items-center justify-center shadow-sm transition duration-200 cursor-pointer shrink-0"
+    <div className="min-h-screen bg-[#EEF2F6] flex flex-col font-sans text-slate-800 relative">
+      <style>{`
+        @keyframes sibeoToastEnter {
+          0% {
+            opacity: 0;
+            transform: translateY(-8px) translateX(6px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) translateX(0);
+          }
+        }
+        @keyframes sibeoStepSwap {
+          0% {
+            opacity: 0.35;
+            transform: translateY(4px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .animate-toast-enter {
+          animation: sibeoToastEnter 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+        .animate-step-swap {
+          animation: sibeoStepSwap 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+      `}</style>
+
+      {/* Notifikasi Toast Mengambang */}
+      {toast && (
+        <div
+          key={toast.id}
+          role={toast.tipe === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+          className={`animate-toast-enter fixed top-5 right-5 z-50 w-[calc(100vw-2.5rem)] max-w-sm bg-white rounded-xl border border-slate-200 border-l-4 shadow-[0_14px_32px_-10px_rgba(7,22,42,0.22)] p-4 flex items-start gap-3 ${
+            toast.tipe === 'success'
+              ? 'border-l-emerald-600'
+              : toast.tipe === 'warning'
+                ? 'border-l-amber-500'
+                : 'border-l-rose-600'
+          }`}
+        >
+          <div
+            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+              toast.tipe === 'success'
+                ? 'bg-emerald-50 text-emerald-600'
+                : toast.tipe === 'warning'
+                  ? 'bg-amber-50 text-amber-600'
+                  : 'bg-rose-50 text-rose-600'
+            }`}
+          >
+            {toast.tipe === 'success' ? (
+              <CheckCircle2 className="w-4 h-4" />
+            ) : toast.tipe === 'warning' ? (
+              <AlertTriangle className="w-4 h-4" />
+            ) : (
+              <AlertCircle className="w-4 h-4" />
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold text-[#08172B] leading-snug">{toast.judul}</p>
+            <p className="text-[11px] text-slate-600 leading-relaxed mt-0.5">{toast.pesan}</p>
+            {toast.tipe === 'warning' && tahap === 'verifikasi' && (
+              <button
+                type="button"
+                onClick={kembaliKeInputEmail}
+                className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#08172B] hover:underline cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4 text-[#1B437C]" />
-              </Link>
+                <RotateCcw className="w-3 h-3" />
+                <span>Isi kembali email sekarang</span>
+              </button>
+            )}
+          </div>
 
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-[#1B437C] border border-blue-100">
-                <Shield className="w-3.5 h-3.5 shrink-0" />
-                Pemulihan kata sandi ormawa
-              </span>
-            </div>
+          <button
+            type="button"
+            onClick={handleTutupToast}
+            className="w-6 h-6 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="Tutup notifikasi"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
-            <div className="flex flex-col items-center mt-6">
-              <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-100 text-[#1B437C] flex items-center justify-center mb-4 shadow-2xs">
-                <KeyRound className="w-7 h-7" />
+      {/* Area Kartu Utama */}
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 py-10">
+        <div className="w-full max-w-[960px] bg-white rounded-2xl shadow-[0_20px_50px_-15px_rgba(7,22,42,0.12)] border border-slate-200/70 overflow-hidden flex flex-col md:flex-row min-h-[560px]">
+          {/* Panel Kiri: Form Lupa Kata Sandi */}
+          <div className="w-full md:w-[56%] p-8 sm:p-10 md:p-11 flex flex-col justify-between bg-white order-1">
+            <div>
+              {/* Bar Atas */}
+              <div className="flex items-center justify-between gap-3 pb-5 border-b border-slate-100">
+                <Link
+                  to="/ormawa/login"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-[#08172B] transition-colors"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Kembali ke Masuk</span>
+                </Link>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                  PORTAL ORMAWA
+                </span>
               </div>
 
-              <h3 className="text-2xl font-bold text-gray-800">Lupa Kata Sandi</h3>
-              <p className="text-xs text-gray-500 mt-1 text-center max-w-md">
-                Masukkan email akun untuk menerima tautan pemulihan kata sandi yang aman.
-              </p>
+              {/* Header Judul (Rata Kiri seperti Halaman Login) */}
+              <div className="mt-8 flex items-start gap-3.5">
+                <div className="w-11 h-11 rounded-xl border border-slate-200/90 bg-slate-50/70 flex items-center justify-center text-[#08172B] shrink-0 shadow-sm">
+                  {tahap === 'verifikasi' ? (
+                    <MailCheck className="w-5 h-5 text-emerald-700" />
+                  ) : (
+                    <KeyRound className="w-5 h-5" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-[22px] sm:text-2xl font-bold text-[#08172B] tracking-tight leading-snug">
+                    {tahap === 'email' ? 'Lupa Kata Sandi' : 'Silakan Cek Email Anda'}
+                  </h1>
+                  <p className="text-xs sm:text-[12.5px] text-slate-500 mt-1 leading-relaxed">
+                    {tahap === 'email'
+                      ? 'Masukkan email akun BEM, BPM, MPM, maupun akun bersama UKM untuk menerima tautan pemulihan.'
+                      : 'Buka email terdaftar Anda dan ikuti tautan pemulihan untuk menetapkan kata sandi baru.'}
+                  </p>
+                </div>
+              </div>
 
-              {/* Stepper pemulihan akun */}
-              <div className="w-full grid grid-cols-2 gap-2 mt-6 text-[11px]">
+              {/* Indikator Langkah */}
+              <div className="grid grid-cols-2 gap-2.5 mt-6 text-[11px]">
                 {[
                   { step: 1, label: '1. Email Akun' },
                   { step: 2, label: '2. Cek Email' },
@@ -173,47 +351,71 @@ export const LupaPasswordOrmawa: React.FC = () => {
                   return (
                     <div
                       key={item.step}
-                      className={`py-2 px-2.5 rounded-lg border text-center font-semibold transition ${
+                      className={`h-9 px-3 rounded-lg border flex items-center justify-center gap-1.5 font-semibold transition-colors ${
                         aktif
-                          ? 'bg-[#1B437C] text-white border-[#1B437C] shadow-2xs'
+                          ? 'bg-[#08172B] text-white border-[#08172B]'
                           : selesai
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-slate-50 text-gray-400 border-slate-200'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-slate-50 text-slate-400 border-slate-200'
                       }`}
                     >
-                      {item.label}
+                      {selesai && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                      <span>{item.label}</span>
                     </div>
                   );
                 })}
               </div>
 
+              {/* Pesan Error */}
               {error && (
-                <div className="w-full mt-4 p-3 bg-red-50 text-red-600 text-xs rounded-lg border border-red-200">
-                  {error}
+                <div
+                  role="alert"
+                  className="animate-step-swap mt-4 p-3 bg-rose-50 text-rose-700 text-xs rounded-lg border border-rose-200 flex items-start gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed">{error}</span>
                 </div>
               )}
 
+              {/* Pesan Sukses */}
               {sukses && (
-                <div className="w-full mt-4 p-3 bg-emerald-50 text-emerald-700 text-xs rounded-lg border border-emerald-200 font-medium">
-                  {sukses}
+                <div
+                  role="status"
+                  className="animate-step-swap mt-4 p-3 bg-emerald-50 text-emerald-800 text-xs rounded-lg border border-emerald-200 flex items-start gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span className="font-medium leading-relaxed">{sukses}</span>
                 </div>
               )}
 
-              {/* TAHAP 1: EMAIL */}
+              {/* TAHAP 1: INPUT EMAIL */}
               {tahap === 'email' && (
-                <form onSubmit={handleKirimKode} className="w-full mt-6 space-y-4">
+                <form
+                  onSubmit={handleKirimKode}
+                  noValidate
+                  className="animate-step-swap mt-6 space-y-5"
+                >
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      Email Terdaftar
+                    <label
+                      htmlFor="email-reset-ormawa"
+                      className="block text-xs font-semibold text-[#08172B] mb-1.5"
+                    >
+                      Email akun
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
+                        ref={emailInputRef}
+                        id="email-reset-ormawa"
                         type="email"
+                        autoComplete="email"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="Masukkan email akun Ormawa"
-                        className="w-full pl-9 pr-4 py-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-[#1B437C] outline-none bg-white"
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (error) setError('');
+                        }}
+                        placeholder="nama@kampus.ac.id"
+                        className="w-full h-11 pl-10 pr-4 bg-white border border-slate-300/90 rounded-lg text-xs sm:text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-[#08172B] focus:ring-2 focus:ring-[#08172B]/10 outline-none transition-colors"
                         required
                       />
                     </div>
@@ -222,170 +424,183 @@ export const LupaPasswordOrmawa: React.FC = () => {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-lg shadow transition duration-200 cursor-pointer"
+                    className="w-full h-11 inline-flex items-center justify-center gap-2 bg-[#08172B] hover:bg-[#10294A] disabled:opacity-60 text-white font-semibold text-xs sm:text-[13px] rounded-lg transition-colors cursor-pointer"
                   >
-                    {loading ? 'Mengirim tautan...' : 'Kirim Tautan Pemulihan'}
+                    <span>{loading ? 'Mengirim tautan...' : 'Kirim Tautan Pemulihan'}</span>
                   </button>
                 </form>
               )}
 
-              {/* TAHAP 2: TAUTAN PEMULIHAN */}
+              {/* TAHAP 2: CEK EMAIL & PENGINGAT 10 DETIK */}
               {tahap === 'verifikasi' && (
-                <div className="w-full mt-6 space-y-4">
+                <div className="animate-step-swap mt-5 space-y-3.5">
                   {info && (
-                    <div className="p-3 bg-blue-50/80 border border-blue-200/80 rounded-lg text-[11px] text-slate-700">
+                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 leading-relaxed">
                       <p>{info}</p>
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={handleKirimUlangKode}
-                    disabled={loading}
-                    className="w-full py-2.5 bg-[#1B437C] hover:bg-[#12365F] text-white font-medium text-xs rounded-lg shadow transition duration-200 cursor-pointer disabled:opacity-60"
-                  >
-                    {loading ? 'Mengirim ulang...' : 'Kirim Ulang Tautan Pemulihan'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setTahap('email'); setError(''); setInfo(''); setSukses(''); }}
-                    className="w-full py-2.5 border border-gray-300 text-gray-700 font-medium text-xs rounded-lg hover:bg-gray-50 transition cursor-pointer"
-                  >
-                    Ganti Email
-                  </button>
+
+                  {!pengingatAktif ? (
+                    <div className="p-3.5 bg-slate-50/70 border border-slate-200 rounded-lg space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                          <Clock className="w-3.5 h-3.5 text-[#08172B] shrink-0" />
+                          <span>Memantau penerimaan tautan...</span>
+                        </span>
+                        <span className="font-bold text-[#08172B] tabular-nums">
+                          {sisaDetik}d
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#08172B] transition-all duration-1000 ease-linear rounded-full"
+                          style={{ width: `${persentaseCountdown}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Jika dalam 10 detik belum masuk, Anda akan diingatkan untuk memeriksa kembali alamat email.
+                      </p>
+                    </div>
+                  ) : (
+                    <div
+                      role="alert"
+                      className="animate-step-swap p-3.5 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2.5"
+                    >
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold text-amber-900">
+                          Belum menerima email dalam 10 detik?
+                        </p>
+                        <p className="text-[11px] text-amber-800 leading-relaxed">
+                          Mohon isi kembali email Anda secara benar (pastikan penulisan{' '}
+                          <span className="font-semibold break-all">{emailBersih}</span> sudah tepat), atau periksa folder spam.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={kembaliKeInputEmail}
+                      className={`h-10 px-3 inline-flex items-center justify-center gap-1.5 border font-semibold text-xs rounded-lg transition-colors cursor-pointer ${
+                        pengingatAktif
+                          ? 'bg-amber-600 hover:bg-amber-700 border-amber-600 text-white'
+                          : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Isi Kembali Email</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleKirimUlangKode}
+                      disabled={loading}
+                      className="h-10 px-3 inline-flex items-center justify-center gap-1.5 bg-[#08172B] hover:bg-[#10294A] disabled:opacity-60 text-white font-semibold text-xs rounded-lg transition-colors cursor-pointer"
+                    >
+                      <Send className="w-3.5 h-3.5 shrink-0" />
+                      <span>{loading ? 'Mengirim...' : 'Kirim Ulang Tautan'}</span>
+                    </button>
+                  </div>
                 </div>
               )}
+            </div>
 
-              <p className="text-center text-xs text-gray-500 mt-5">
+            {/* Footer Kecil Panel Kiri */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 border-t border-slate-100 pt-5 mt-8">
+              <p>
                 Sudah ingat kata sandi?{' '}
                 <Link
                   to="/ormawa/login"
-                  className="text-[#1B437C] hover:underline font-semibold"
+                  className="font-semibold text-[#08172B] hover:underline"
                 >
-                  Kembali masuk
+                  Masuk
                 </Link>
               </p>
-            </div>
-
-            <div className="flex justify-between items-center text-[10px] text-gray-400 border-t border-gray-100 pt-4 mt-8">
-              <span className="flex items-center gap-1">
-                <Lock className="w-3 h-3" /> Hanya untuk pengelola berwenang
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
+                <Lock className="w-3.5 h-3.5" />
+                <span>Khusus pengelola terverifikasi</span>
               </span>
             </div>
           </div>
 
-          {/* Sisi Kanan: Panel Informasi Ormawa */}
-          <div
-            onMouseMove={handlePanelMouseMove}
-            onMouseLeave={handlePanelMouseLeave}
-            className="w-full md:w-5/12 relative overflow-hidden bg-linear-to-br from-[#0B1E36] via-[#12365F] to-[#1B437C] text-white p-8 flex flex-col justify-between order-2"
-          >
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div
-                className="absolute inset-0 opacity-[0.06]"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
-                  backgroundSize: '40px 40px',
-                }}
-              />
-              <div
-                ref={glowTrail3Ref}
-                className="absolute top-0 left-0 w-[28px] h-[28px] rounded-full blur-sm transition-opacity duration-500 will-change-transform"
-                style={{
-                  opacity: isCursorInside ? 1 : 0,
-                  background:
-                    'radial-gradient(circle, rgba(255, 255, 255, 0.28) 0%, transparent 75%)',
-                }}
-              />
-              <div
-                ref={glowTrail2Ref}
-                className="absolute top-0 left-0 w-[44px] h-[44px] rounded-full blur-sm transition-opacity duration-500 will-change-transform"
-                style={{
-                  opacity: isCursorInside ? 1 : 0,
-                  background:
-                    'radial-gradient(circle, rgba(255, 255, 255, 0.34) 0%, transparent 75%)',
-                }}
-              />
-              <div
-                ref={glowTrail1Ref}
-                className="absolute top-0 left-0 w-[60px] h-[60px] rounded-full blur-md transition-opacity duration-500 will-change-transform"
-                style={{
-                  opacity: isCursorInside ? 1 : 0,
-                  background:
-                    'radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.1) 55%, transparent 75%)',
-                }}
-              />
-              <div
-                ref={glowMainRef}
-                className="absolute top-0 left-0 w-[80px] h-[80px] rounded-full blur-md transition-opacity duration-500 will-change-transform"
-                style={{
-                  opacity: isCursorInside ? 1 : 0,
-                  background:
-                    'radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.15) 50%, transparent 75%)',
-                }}
-              />
-            </div>
+          {/* Panel Kanan: Identitas SI-BEO Midnight Navy */}
+          <div className="w-full md:w-[44%] bg-[#07162A] text-white p-8 sm:p-10 relative overflow-hidden flex flex-col justify-between order-2">
+            {/* Aksen Lengkungan Halus seperti Halaman Login */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full border border-white/[0.04]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-28 -left-24 w-80 h-80 rounded-full border border-white/[0.04]"
+            />
 
             <div className="relative z-10">
-              <div className="flex items-center gap-2.5 mb-2">
+              <div className="flex items-center gap-3">
                 <img
                   src="/logo sibeo.jpeg"
                   alt="Logo SI-BEO"
-                  className="w-8 h-8 object-contain rounded-lg bg-white p-0.5 shadow"
+                  className="w-9 h-9 object-contain rounded-lg bg-white p-0.5 shrink-0"
                 />
-                <span className="font-bold text-xl tracking-wide">SI-BEO</span>
+                <div>
+                  <p className="text-sm font-bold text-white leading-tight">SI-BEO</p>
+                  <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
+                    Biro Kemahasiswaan
+                  </p>
+                </div>
               </div>
 
-              <div className="mt-4 border-t border-white/15 pt-4">
-                <p className="text-xs font-semibold text-amber-300 tracking-wider uppercase">
-                  PEMULIHAN AKUN
-                </p>
-                <h1 className="text-lg font-bold">Organisasi Mahasiswa</h1>
-              </div>
+              <div className="border-t border-white/10 my-6" />
 
-              <div className="mt-10">
-                <div className="w-8 h-1 bg-amber-400 mb-4 rounded-full" />
-                <h2 className="text-2xl font-bold leading-tight">
-                  Atur ulang akses akun secara aman.
-                </h2>
-                <p className="text-sm text-blue-100 mt-3 leading-relaxed">
-                  Verifikasi email terdaftar dan tetapkan kata sandi baru untuk kembali mengelola proposal, laporan, dan struktur organisasi.
-                </p>
-              </div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+                PEMULIHAN AKUN
+              </p>
+              <h2 className="text-[22px] sm:text-2xl font-bold text-white leading-snug tracking-[-0.02em] mt-2.5">
+                Atur ulang akses akun secara aman dan terkendali.
+              </h2>
+              <p className="text-xs sm:text-[12.5px] text-slate-400 leading-relaxed mt-3">
+                Verifikasi email yang terdaftar untuk kembali mengelola dokumen kegiatan, revisi, struktur pengurus, dan pendataan anggota.
+              </p>
             </div>
 
-            <div className="relative z-10 space-y-4 pt-6 border-t border-white/15">
-              <div className="flex items-start gap-3">
-                <GraduationCap className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-semibold">Pengajuan &amp; Laporan</p>
-                  <p className="text-[11px] text-blue-200">
-                    Unggah proposal dan pertanggungjawaban
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <Users className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-semibold">Manajemen Anggota</p>
-                  <p className="text-[11px] text-blue-200">
-                    Pendataan struktur dan kepengurusan
-                  </p>
-                </div>
-              </div>
-
-              <p className="text-[10px] text-blue-200 italic pt-2">
-                Satu Akses, Beragam Peluang.
+            <div className="relative z-10 mt-8">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400 mb-3">
+                CAKUPAN HAK AKSES
               </p>
+
+              <div className="rounded-xl border border-white/10 bg-white/[0.02] overflow-hidden grid grid-cols-2">
+                <div className="p-3.5 border-r border-b border-white/10">
+                  <p className="text-xs font-bold text-white">BEM</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Eksekutif &amp; kegiatan</p>
+                </div>
+                <div className="p-3.5 border-b border-white/10">
+                  <p className="text-xs font-bold text-white">BPM</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Perwakilan mahasiswa</p>
+                </div>
+                <div className="p-3.5 border-r border-white/10">
+                  <p className="text-xs font-bold text-white">MPM</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Kegiatan &amp; Laporan</p>
+                </div>
+                <div className="p-3.5">
+                  <p className="text-xs font-bold text-white">UKM</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Satu akun bersama unit</p>
+                </div>
+              </div>
+
+              <div className="border-t border-white/10 pt-5 mt-6">
+                <p className="text-[11px] text-slate-400">Satu Akses, Beragam Peluang.</p>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <footer className="bg-white border-t border-gray-200 py-4 px-4 text-center">
-        <p className="text-xs font-semibold tracking-wider text-slate-600 uppercase">
-          © 2026 SI-BEO · SATU AKSES
+      {/* Footer */}
+      <footer className="bg-[#EEF2F6] border-t border-slate-200/80 py-4 px-4 text-center">
+        <p className="text-xs text-slate-500">
+          © 2026 SI-BEO · Sistem Informasi Beasiswa &amp; Ormawa
         </p>
       </footer>
     </div>

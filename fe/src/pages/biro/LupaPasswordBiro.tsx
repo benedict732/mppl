@@ -1,17 +1,35 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Mail,
-  Lock,
-  KeyRound,
+  AlertCircle,
+  AlertTriangle,
   ArrowLeft,
+  CheckCircle2,
+  Clock,
   GraduationCap,
-  Users,
+  KeyRound,
+  Lock,
+  Mail,
+  MailCheck,
   Megaphone,
+  RotateCcw,
+  Send,
+  Users,
+  X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { requestPasswordReset } from '../../services/backend/authService';
 
 type TahapReset = 'email' | 'verifikasi';
+type TipeToast = 'success' | 'warning' | 'error';
+
+interface ToastState {
+  id: number;
+  tipe: TipeToast;
+  judul: string;
+  pesan: string;
+}
+
+const DURASI_PENGINGAT_DETIK = 10;
 
 export const LupaPasswordBiro: React.FC = () => {
   const [tahap, setTahap] = useState<TahapReset>('email');
@@ -21,6 +39,12 @@ export const LupaPasswordBiro: React.FC = () => {
   const [info, setInfo] = useState('');
   const [sukses, setSukses] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const [sisaDetik, setSisaDetik] = useState(0);
+  const [pengingatAktif, setPengingatAktif] = useState(false);
+  const [timerNonce, setTimerNonce] = useState(0);
+  const [toast, setToast] = useState<ToastState | null>(null);
+
   const [isCursorInside, setIsCursorInside] = useState(false);
 
   const glowMainRef = useRef<HTMLDivElement | null>(null);
@@ -34,6 +58,82 @@ export const LupaPasswordBiro: React.FC = () => {
   const posTrail2 = useRef({ x: 0, y: 0 });
   const posTrail3 = useRef({ x: 0, y: 0 });
 
+  const toastTimeoutRef = useRef<number | null>(null);
+  const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const shouldFocusEmailRef = useRef(false);
+
+  const handleTutupToast = useCallback(() => {
+    if (toastTimeoutRef.current !== null) {
+      window.clearTimeout(toastTimeoutRef.current);
+      toastTimeoutRef.current = null;
+    }
+    setToast(null);
+  }, []);
+
+  const tampilkanNotifikasi = useCallback(
+    (tipe: TipeToast, judul: string, pesan: string, durasiMs = 6500) => {
+      if (toastTimeoutRef.current !== null) {
+        window.clearTimeout(toastTimeoutRef.current);
+      }
+      setToast({
+        id: Date.now(),
+        tipe,
+        judul,
+        pesan,
+      });
+      toastTimeoutRef.current = window.setTimeout(() => {
+        setToast(null);
+        toastTimeoutRef.current = null;
+      }, durasiMs);
+    },
+    []
+  );
+
+  // Bersihkan timer toast saat komponen dilepas
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current !== null) {
+        window.clearTimeout(toastTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Fokus otomatis ke kolom email saat kembali dari tombol "Isi Kembali Email"
+  useEffect(() => {
+    if (tahap === 'email' && shouldFocusEmailRef.current) {
+      shouldFocusEmailRef.current = false;
+      emailInputRef.current?.focus();
+      emailInputRef.current?.select();
+    }
+  }, [tahap]);
+
+  // Hitung mundur pengingat 10 detik setelah tautan pemulihan dikirim
+  useEffect(() => {
+    if (tahap !== 'verifikasi' || timerNonce === 0) return;
+
+    let detikTersisa = DURASI_PENGINGAT_DETIK;
+    const intervalId = window.setInterval(() => {
+      detikTersisa -= 1;
+      setSisaDetik(Math.max(0, detikTersisa));
+
+      if (detikTersisa <= 0) {
+        window.clearInterval(intervalId);
+        setPengingatAktif(true);
+        tampilkanNotifikasi(
+          'warning',
+          'Belum menerima email dalam 10 detik?',
+          'Mohon isi kembali email Anda secara benar, atau periksa folder spam.',
+          9000
+        );
+      }
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [tahap, timerNonce, tampilkanNotifikasi]);
+
+  // Cursor Glow Trail Effect (tidak diubah)
   useEffect(() => {
     let animationFrameId: number;
 
@@ -89,51 +189,191 @@ export const LupaPasswordBiro: React.FC = () => {
     setIsCursorInside(false);
   };
 
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const emailBersih = email.trim();
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailBersih);
 
-  const handleKirimKode = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const mulaiTimerPengingat = () => {
+    setSisaDetik(DURASI_PENGINGAT_DETIK);
+    setPengingatAktif(false);
+    setTimerNonce((prev) => prev + 1);
+  };
+
+  const kembaliKeInputEmail = () => {
+    shouldFocusEmailRef.current = true;
+    setTahap('email');
+    setSisaDetik(0);
+    setPengingatAktif(false);
     setError('');
     setInfo('');
     setSukses('');
-    if (!email.trim() || !emailValid) {
-      setError('Masukkan alamat email yang valid.');
+    handleTutupToast();
+  };
+
+  const handleKirimKode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+
+    setError('');
+    setInfo('');
+    setSukses('');
+
+    if (!emailBersih || !emailValid) {
+      const pesanError = 'Mohon isi kembali alamat email Anda dengan benar.';
+      setError(pesanError);
+      tampilkanNotifikasi('error', 'Email tidak valid', pesanError);
+      emailInputRef.current?.focus();
       return;
     }
 
     setLoading(true);
     try {
-      await requestPasswordReset(email.trim());
+      await requestPasswordReset(emailBersih);
       setTahap('verifikasi');
-      setSukses('Permintaan pemulihan kata sandi telah diproses.');
+      setSukses('Silakan cek email Anda. Permintaan pemulihan kata sandi telah diproses.');
       setInfo(
-        'Jika email akun Biro terdaftar, tautan pemulihan akan dikirim ke kotak masuk email tersebut. Buka email dan ikuti tautan untuk mengatur kata sandi baru.'
+        `Jika email ${emailBersih} terdaftar pada akun Biro, tautan pemulihan akan dikirim ke kotak masuk atau folder spam email tersebut.`
       );
+      tampilkanNotifikasi(
+        'success',
+        'Silakan cek email Anda',
+        `Tautan pemulihan dikirim ke ${emailBersih} jika akun terdaftar. Periksa kotak masuk atau folder spam.`
+      );
+      mulaiTimerPengingat();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengirim tautan pemulihan.');
+      const pesanError =
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengirim tautan pemulihan. Mohon isi kembali email Anda secara benar.';
+      setError(pesanError);
+      tampilkanNotifikasi('error', 'Pengiriman gagal', pesanError);
     } finally {
       setLoading(false);
     }
   };
 
   const handleKirimUlangKode = async () => {
+    if (loading) return;
+
     setError('');
     setInfo('');
     setLoading(true);
     try {
-      await requestPasswordReset(email.trim());
-      setInfo('Jika akun ditemukan, tautan pemulihan baru telah dikirim. Periksa kotak masuk maupun folder spam.');
+      await requestPasswordReset(emailBersih);
+      setSukses('Silakan cek email Anda. Tautan pemulihan baru telah dikirim.');
+      setInfo(
+        `Jika akun dengan email ${emailBersih} ditemukan, tautan pemulihan baru akan dikirim. Periksa kotak masuk maupun folder spam.`
+      );
+      tampilkanNotifikasi(
+        'success',
+        'Silakan cek email Anda',
+        'Tautan pemulihan baru sedang dikirim ulang. Periksa kotak masuk atau folder spam.'
+      );
+      mulaiTimerPengingat();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengirim ulang tautan pemulihan.');
+      const pesanError =
+        err instanceof Error ? err.message : 'Gagal mengirim ulang tautan pemulihan.';
+      setError(pesanError);
+      tampilkanNotifikasi('error', 'Gagal kirim ulang', pesanError);
     } finally {
       setLoading(false);
     }
   };
 
   const langkahAktif = tahap === 'email' ? 1 : 2;
+  const persentaseCountdown = Math.max(
+    0,
+    Math.min(100, (sisaDetik / DURASI_PENGINGAT_DETIK) * 100)
+  );
 
   return (
-    <div className="min-h-screen bg-[#EEF3F9] flex flex-col font-sans text-slate-800">
+    <div className="min-h-screen bg-[#EEF3F9] flex flex-col font-sans text-slate-800 relative">
+      <style>{`
+        @keyframes sibeoToastEnter {
+          0% {
+            opacity: 0;
+            transform: translateY(-8px) translateX(6px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0) translateX(0);
+          }
+        }
+        @keyframes sibeoStepSwap {
+          0% {
+            opacity: 0.35;
+            transform: translateY(4px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .animate-toast-enter {
+          animation: sibeoToastEnter 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+        .animate-step-swap {
+          animation: sibeoStepSwap 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+      `}</style>
+
+      {/* Notifikasi Toast Mengambang */}
+      {toast && (
+        <div
+          key={toast.id}
+          role={toast.tipe === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+          className={`animate-toast-enter fixed top-5 right-5 z-50 w-[calc(100vw-2.5rem)] max-w-sm bg-white rounded-xl border border-slate-200 border-l-4 shadow-[0_14px_32px_-10px_rgba(11,30,54,0.22)] p-4 flex items-start gap-3 ${
+            toast.tipe === 'success'
+              ? 'border-l-emerald-600'
+              : toast.tipe === 'warning'
+                ? 'border-l-amber-500'
+                : 'border-l-red-600'
+          }`}
+        >
+          <div
+            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+              toast.tipe === 'success'
+                ? 'bg-emerald-50 text-emerald-600'
+                : toast.tipe === 'warning'
+                  ? 'bg-amber-50 text-amber-600'
+                  : 'bg-red-50 text-red-600'
+            }`}
+          >
+            {toast.tipe === 'success' ? (
+              <CheckCircle2 className="w-4 h-4" />
+            ) : toast.tipe === 'warning' ? (
+              <AlertTriangle className="w-4 h-4" />
+            ) : (
+              <AlertCircle className="w-4 h-4" />
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold text-[#0B1E36] leading-snug">{toast.judul}</p>
+            <p className="text-[11px] text-slate-600 leading-relaxed mt-0.5">{toast.pesan}</p>
+            {toast.tipe === 'warning' && tahap === 'verifikasi' && (
+              <button
+                type="button"
+                onClick={kembaliKeInputEmail}
+                className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#0B1E36] hover:underline cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Isi kembali email sekarang</span>
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleTutupToast}
+            className="w-6 h-6 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="Tutup notifikasi"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       <div className="flex-1 flex flex-col justify-center items-center p-4 sm:p-6 py-10">
         {/* Card Container 2 Sisi */}
         <div className="w-full max-w-4xl bg-white rounded-2xl shadow-[0_18px_45px_-15px_rgba(11,30,54,0.14)] border border-slate-200 overflow-hidden grid grid-cols-1 md:grid-cols-12">
@@ -275,15 +515,27 @@ export const LupaPasswordBiro: React.FC = () => {
             <div className="my-auto py-6">
               {/* Header Form */}
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 text-[#0B1E36] flex items-center justify-center shrink-0">
-                  <KeyRound className="w-5 h-5" />
+                <div
+                  className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
+                    tahap === 'verifikasi'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      : 'bg-slate-100 border-slate-200 text-[#0B1E36]'
+                  }`}
+                >
+                  {tahap === 'verifikasi' ? (
+                    <MailCheck className="w-5 h-5" />
+                  ) : (
+                    <KeyRound className="w-5 h-5" />
+                  )}
                 </div>
                 <div>
                   <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-                    Atur Ulang Kata Sandi
+                    {tahap === 'email' ? 'Atur Ulang Kata Sandi' : 'Silakan Cek Email Anda'}
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Masukkan email akun Biro untuk menerima tautan pemulihan akses.
+                    {tahap === 'email'
+                      ? 'Masukkan email akun Biro untuk menerima tautan pemulihan akses.'
+                      : 'Buka email terdaftar Anda dan ikuti tautan untuk mengatur kata sandi baru.'}
                   </p>
                 </div>
               </div>
@@ -299,7 +551,7 @@ export const LupaPasswordBiro: React.FC = () => {
                   return (
                     <div
                       key={item.step}
-                      className={`py-2 px-3 rounded-lg border text-center font-bold transition ${
+                      className={`py-2 px-3 rounded-lg border flex items-center justify-center gap-1.5 font-bold transition ${
                         aktif
                           ? 'bg-[#0B1E36] text-white border-[#0B1E36]'
                           : selesai
@@ -307,37 +559,61 @@ export const LupaPasswordBiro: React.FC = () => {
                             : 'bg-slate-50 text-slate-400 border-slate-200'
                       }`}
                     >
-                      {item.label}
+                      {selesai && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                      <span>{item.label}</span>
                     </div>
                   );
                 })}
               </div>
 
+              {/* Pesan Error */}
               {error && (
-                <div className="w-full mt-4 p-3 bg-red-50 text-red-700 text-xs rounded-lg border border-red-200">
-                  {error}
+                <div
+                  role="alert"
+                  className="animate-step-swap w-full mt-4 p-3 bg-red-50 text-red-700 text-xs rounded-lg border border-red-200 flex items-start gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed">{error}</span>
                 </div>
               )}
 
+              {/* Pesan Sukses */}
               {sukses && (
-                <div className="w-full mt-4 p-3 bg-emerald-50 text-emerald-700 text-xs rounded-lg border border-emerald-200 font-medium">
-                  {sukses}
+                <div
+                  role="status"
+                  className="animate-step-swap w-full mt-4 p-3 bg-emerald-50 text-emerald-800 text-xs rounded-lg border border-emerald-200 font-medium flex items-start gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed">{sukses}</span>
                 </div>
               )}
 
               {/* TAHAP 1: EMAIL */}
               {tahap === 'email' && (
-                <form onSubmit={handleKirimKode} className="w-full mt-6 space-y-4">
+                <form
+                  onSubmit={handleKirimKode}
+                  noValidate
+                  className="animate-step-swap w-full mt-6 space-y-4"
+                >
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    <label
+                      htmlFor="email-reset-biro"
+                      className="block text-xs font-bold text-slate-700 mb-1.5"
+                    >
                       Email Institusi Terdaftar
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
+                        ref={emailInputRef}
+                        id="email-reset-biro"
                         type="email"
+                        autoComplete="email"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (error) setError('');
+                        }}
                         placeholder="nama@unikadelasalle.ac.id"
                         className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-[#0B1E36]/15 focus:border-[#0B1E36] outline-none bg-white transition"
                         required
@@ -355,34 +631,78 @@ export const LupaPasswordBiro: React.FC = () => {
                 </form>
               )}
 
-              {/* TAHAP 2: TAUTAN PEMULIHAN */}
+              {/* TAHAP 2: TAUTAN PEMULIHAN & PENGINGAT 10 DETIK */}
               {tahap === 'verifikasi' && (
-                <div className="w-full mt-6 space-y-3">
+                <div className="animate-step-swap w-full mt-5 space-y-3.5">
                   {info && (
                     <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 leading-relaxed">
                       <p>{info}</p>
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={handleKirimUlangKode}
-                    disabled={loading}
-                    className="w-full py-2.5 bg-[#0B1E36] hover:bg-[#13335C] text-white font-bold text-xs rounded-lg shadow-xs transition duration-200 cursor-pointer disabled:opacity-60"
-                  >
-                    {loading ? 'Mengirim ulang...' : 'Kirim Ulang Tautan Pemulihan'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTahap('email');
-                      setError('');
-                      setInfo('');
-                      setSukses('');
-                    }}
-                    className="w-full py-2.5 border border-slate-300 text-slate-700 font-bold text-xs rounded-lg hover:bg-slate-50 transition cursor-pointer"
-                  >
-                    Gunakan Alamat Email Lain
-                  </button>
+
+                  {!pengingatAktif ? (
+                    <div className="p-3.5 bg-slate-50/70 border border-slate-200 rounded-lg space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                          <Clock className="w-3.5 h-3.5 text-[#0B1E36] shrink-0" />
+                          <span>Memantau penerimaan tautan...</span>
+                        </span>
+                        <span className="font-bold text-[#0B1E36] tabular-nums">
+                          {sisaDetik}d
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#0B1E36] transition-all duration-1000 ease-linear rounded-full"
+                          style={{ width: `${persentaseCountdown}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Jika dalam 10 detik belum masuk, Anda akan diingatkan untuk memeriksa kembali alamat email.
+                      </p>
+                    </div>
+                  ) : (
+                    <div
+                      role="alert"
+                      className="animate-step-swap p-3.5 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2.5"
+                    >
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="space-y-1">
+                        <p className="text-xs font-bold text-amber-900">
+                          Belum menerima email dalam 10 detik?
+                        </p>
+                        <p className="text-[11px] text-amber-800 leading-relaxed">
+                          Mohon isi kembali email Anda secara benar (pastikan penulisan{' '}
+                          <span className="font-semibold break-all">{emailBersih}</span> sudah tepat), atau periksa folder spam.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={kembaliKeInputEmail}
+                      className={`py-2.5 px-3 inline-flex items-center justify-center gap-1.5 border font-bold text-xs rounded-lg transition cursor-pointer ${
+                        pengingatAktif
+                          ? 'bg-amber-600 hover:bg-amber-700 border-amber-600 text-white'
+                          : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Isi Kembali Email</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleKirimUlangKode}
+                      disabled={loading}
+                      className="py-2.5 px-3 inline-flex items-center justify-center gap-1.5 bg-[#0B1E36] hover:bg-[#13335C] text-white font-bold text-xs rounded-lg shadow-xs transition duration-200 cursor-pointer disabled:opacity-60"
+                    >
+                      <Send className="w-3.5 h-3.5 shrink-0" />
+                      <span>{loading ? 'Mengirim...' : 'Kirim Ulang Tautan'}</span>
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -397,7 +717,7 @@ export const LupaPasswordBiro: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-100 pt-4">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 border-t border-slate-100 pt-4">
               <span>Tautan pemulihan hanya berlaku untuk email terdaftar.</span>
               <span className="inline-flex items-center gap-1 shrink-0">
                 <Lock className="w-3 h-3" /> Akses Terbatas

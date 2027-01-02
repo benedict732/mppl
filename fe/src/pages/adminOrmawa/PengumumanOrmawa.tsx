@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { LogOut } from 'lucide-react';
 import { SidebarAdmin } from './components/SidebarAdmin';
 import { PengelolaPengumuman } from '../../components/pengumuman/PengelolaPengumuman';
 import { endSession } from '../../utils/authStorage';
@@ -24,7 +25,24 @@ export const PengumumanOrmawa: React.FC = () => {
   };
 
   return (
-    <div className="h-screen bg-[#F4F7FC] flex font-sans text-gray-800 relative overflow-hidden">
+    <div className="h-screen bg-[#EDF1F6] flex font-sans text-slate-800 relative overflow-hidden">
+      <style>{`
+        @keyframes sibeoPanelEnter {
+          0% {
+            opacity: 0;
+            transform: translateY(6px);
+          }
+          100% {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .animate-panel-enter {
+          opacity: 0;
+          animation: sibeoPanelEnter 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+      `}</style>
+
       <SidebarAdmin
         currentMenu="pengumuman"
         onLogoutClick={() => setIsLogoutModalOpen(true)}
@@ -36,30 +54,32 @@ export const PengumumanOrmawa: React.FC = () => {
 
       {/* ================= MODAL KONFIRMASI LOGOUT ================= */}
       {isLogoutModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 text-center animate-in fade-in zoom-in duration-200 border border-gray-100">
-            <div className="my-3 flex justify-center">
-              <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center text-red-600 text-2xl font-black border-4 border-red-50">
-                🚪
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+          <div className="animate-panel-enter bg-white w-full max-w-md rounded-[4px] border border-slate-300 shadow-xl p-6 text-center">
+            <div className="my-2 flex justify-center">
+              <div className="w-12 h-12 rounded-[4px] bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-700">
+                <LogOut className="w-5 h-5" />
               </div>
             </div>
-            <h4 className="text-base font-bold text-gray-900 mb-1">Konfirmasi Keluar</h4>
-            <p className="text-xs text-gray-500 mb-5 px-2">
+            <h4 className="text-sm font-bold text-slate-900 mt-3 mb-1">
+              Konfirmasi Keluar
+            </h4>
+            <p className="text-xs text-slate-500 mb-5 px-2 leading-relaxed">
               Apakah Anda yakin ingin keluar dari sesi admin <br />
-              <span className="font-bold text-gray-800">{role} SI-BEO</span>?
+              <span className="font-bold text-slate-900">{role} SI-BEO</span>?
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsLogoutModalOpen(false)}
-                className="py-2.5 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl hover:bg-gray-50 cursor-pointer transition"
+                className="py-2 border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400 text-slate-700 text-xs font-semibold rounded-[4px] cursor-pointer transition-colors"
               >
                 Batal
               </button>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow cursor-pointer transition"
+                className="py-2 bg-rose-600 hover:bg-rose-700 border border-rose-600 hover:border-rose-700 text-white text-xs font-semibold rounded-[4px] cursor-pointer transition-colors"
               >
                 Ya, Keluar
               </button>
